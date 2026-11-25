@@ -1,2 +1,3 @@
 # Lighter XX
-Lightweight PyTorch-like library using C++ and CUDA
+
+A lightweight PyTorch-like deep learning framework in C++ and CUDA

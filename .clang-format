@@ -1,0 +1,134 @@
+
+# ============================================================
+# Lighter++ Code Formatting
+# Based on LLVM with custom modifications
+# ============================================================
+
+BasedOnStyle: LLVM
+Language: Cpp
+Standard: c++23
+
+# ============================================================
+# Indentation and spacing
+# ============================================================
+
+IndentWidth: 4
+TabWidth: 4
+UseTab: Never
+
+ColumnLimit: 120
+
+SpacesInParentheses: false
+SpacesInSquareBrackets: false
+SpaceInEmptyParentheses: false
+SpaceAfterCStyleCast: false
+SpaceBeforeParens: ControlStatements
+
+# Pointer and reference alignment
+PointerAlignment: Left
+ReferenceAlignment: Left
+DerivePointerAlignment: false
+
+# ============================================================
+# Braces: Allman style
+# ============================================================
+
+BreakBeforeBraces: Custom
+
+BraceWrapping:
+  AfterClass: true
+  AfterControlStatement: Always
+  AfterEnum: true
+  AfterFunction: true
+  AfterNamespace: true
+  AfterStruct: true
+  AfterUnion: true
+  AfterExternBlock: true
+
+  BeforeElse: true
+  BeforeCatch: true
+
+  IndentBraces: false
+
+  SplitEmptyFunction: false
+  SplitEmptyRecord: false
+  SplitEmptyNamespace: false
+
+# ============================================================
+# Namespaces
+# ============================================================
+
+NamespaceIndentation: All
+FixNamespaceComments: true
+CompactNamespaces: false
+
+# ============================================================
+# Constructor initialization lists
+# ============================================================
+
+BreakConstructorInitializers: BeforeComma
+ConstructorInitializerIndentWidth: 4
+
+# ============================================================
+# Function declarations and calls
+# ============================================================
+
+BinPackArguments: true
+BinPackParameters: true
+
+AllowAllArgumentsOnNextLine: false
+AllowAllParametersOfDeclarationOnNextLine: false
+
+AllowShortFunctionsOnASingleLine: None
+AllowShortBlocksOnASingleLine: Never
+AllowShortIfStatementsOnASingleLine: Never
+AllowShortLoopsOnASingleLine: false
+AllowShortCaseLabelsOnASingleLine: false
+
+# ============================================================
+# Arrays and initializer lists
+# ============================================================
+
+Cpp11BracedListStyle: true
+BracedInitializerIndentWidth: 4
+AllowShortLambdasOnASingleLine: None
+
+# ============================================================
+# Operators and expressions
+# ============================================================
+
+SpaceBeforeAssignmentOperators: true
+BreakBeforeBinaryOperators: None
+BreakBeforeTernaryOperators: false
+
+# ============================================================
+# Class layout
+# ============================================================
+
+AccessModifierOffset: -4
+EmptyLineBeforeAccessModifier: Always
+EmptyLineAfterAccessModifier: Never
+
+# ============================================================
+# Includes
+# ============================================================
+
+SortIncludes: CaseSensitive
+IncludeBlocks: Regroup
+
+# ============================================================
+# Other conventions
+# ============================================================
+
+AlignAfterOpenBracket: Align
+AlignOperands: Align
+AlignConsecutiveAssignments: None
+AlignConsecutiveDeclarations: None
+
+ReflowComments: true
+KeepEmptyLinesAtTheStartOfBlocks: false
+KeepEmptyLinesAtTheEndOfFile: false
+MaxEmptyLinesToKeep: 1
+
+DeriveLineEnding: true
+InsertNewlineAtEOF: true

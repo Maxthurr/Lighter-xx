@@ -1,0 +1,40 @@
+{
+    "version": 6,
+    "cmakeMinimumRequired": {
+        "major": 3,
+        "minor": 27,
+        "patch": 0
+    },
+    "configurePresets": [
+        {
+            "name": "debug",
+            "displayName": "Debug",
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build/debug",
+            "toolchainFile": "${sourceDir}/build/conan/conan_toolchain.cmake",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Debug",
+                "CMAKE_CXX_COMPILER": "/usr/bin/g++-15",
+                "CMAKE_CUDA_COMPILER": "/usr/local/cuda-13.5/bin/nvcc",
+                "CMAKE_CUDA_HOST_COMPILER": "/usr/bin/g++-15",
+                "LIGHTER_ENABLE_CUDA": "ON",
+                "LIGHTER_BUILD_TESTS": "ON"
+            }
+        },
+        {
+            "name": "release",
+            "displayName": "Release",
+            "generator": "Ninja",
+            "binaryDir": "${sourceDir}/build/release",
+            "toolchainFile": "${sourceDir}/build/conan/conan_toolchain.cmake",
+            "cacheVariables": {
+                "CMAKE_BUILD_TYPE": "Release",
+                "CMAKE_CXX_COMPILER": "/usr/bin/g++-15",
+                "CMAKE_CUDA_COMPILER": "/usr/local/cuda-13.5/bin/nvcc",
+                "CMAKE_CUDA_HOST_COMPILER": "/usr/bin/g++-15",
+                "LIGHTER_ENABLE_CUDA": "ON",
+                "LIGHTER_BUILD_TESTS": "OFF"
+            }
+        }
+    ]
+}
