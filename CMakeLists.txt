@@ -52,13 +52,15 @@ target_include_directories(lighter_core
 # CPU backend
 # ============================================================
 
-add_library(lighter_cpu INTERFACE)
+add_library(lighter_cpu STATIC
+    src/memory/cpu/allocator.cpp
+)
 
 add_library(Lighter::CPU ALIAS lighter_cpu)
 
 target_link_libraries(lighter_cpu
-    INTERFACE
-        lighter_core
+    PUBLIC
+        Lighter::Core
         TBB::tbb
 )
 
@@ -84,35 +86,28 @@ if (LIGHTER_ENABLE_CUDA)
 
     enable_language(CUDA)
 
-    # Add CUDA sources here as the backend is implemented.
+    find_package(CUDAToolkit REQUIRED)
+
     set(LIGHTER_CUDA_SOURCES
-        # src/cuda/kernels/...
+        src/memory/gpu/allocator.cu
     )
 
-    if (LIGHTER_CUDA_SOURCES)
-        add_library(lighter_cuda STATIC
-            ${LIGHTER_CUDA_SOURCES}
-        )
+    add_library(lighter_cuda STATIC
+        ${LIGHTER_CUDA_SOURCES}
+    )
 
-        add_library(Lighter::CUDA ALIAS lighter_cuda)
+    add_library(Lighter::CUDA ALIAS lighter_cuda)
 
-        target_link_libraries(lighter_cuda
-            PUBLIC
-                lighter_core
-                CUDA::cudart
-        )
+    target_link_libraries(lighter_cuda
+        PUBLIC
+            Lighter::Core
+        PRIVATE
+            CUDA::cudart
+    )
 
-        find_package(CUDAToolkit REQUIRED)
-
-        target_include_directories(lighter_cuda
-            PUBLIC
-                ${PROJECT_SOURCE_DIR}/include
-        )
-
-        set_target_properties(lighter_cuda PROPERTIES
-            CUDA_ARCHITECTURES "${LIGHTER_CUDA_ARCHITECTURES}"
-        )
-    endif()
+    set_target_properties(lighter_cuda PROPERTIES
+        CUDA_ARCHITECTURES "${LIGHTER_CUDA_ARCHITECTURES}"
+    )
 
 endif()
 
