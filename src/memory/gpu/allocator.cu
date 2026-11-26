@@ -1,0 +1,25 @@
+#include "allocator.cuh"
+
+#include <new>
+
+namespace lighter::memory::gpu
+{
+    // TODO Would be better to use Aync functions and streams to avoid synchronization overhead
+    void* GPUAllocator::allocate(std::size_t size)
+    {
+        if (size == 0)
+            return nullptr;
+
+        void* ptr = nullptr;
+        cudaError_t err = cudaMalloc(&ptr, size);
+        if (err != cudaSuccess)
+            throw std::bad_alloc();
+
+        return ptr;
+    }
+
+    void GPUAllocator::deallocate(void* ptr) noexcept
+    {
+        cudaFree(ptr);
+    }
+} // namespace lighter::memory::gpu
