@@ -13,6 +13,16 @@ namespace lighter::memory
         Storage(std::size_t size, DeviceType::Type device_type_ = DeviceType::CPU);
         ~Storage() = default;
 
+        std::size_t size() const noexcept
+        {
+            return size_;
+        }
+
+        DeviceType::Type device() const noexcept
+        {
+            return device_type_;
+        }
+
     private:
         std::size_t size_;
         DeviceType::Type device_type_;
