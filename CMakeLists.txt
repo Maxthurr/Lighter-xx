@@ -37,7 +37,10 @@ find_package(TBB CONFIG REQUIRED)
 # Core library
 # ============================================================
 
-add_library(lighter_core INTERFACE)
+add_library(lighter_core STATIC
+    src/memory/storage.cpp
+    src/memory/allocator.cpp
+)
 
 add_library(Lighter::Core ALIAS lighter_core)
 
@@ -133,6 +136,7 @@ if (LIGHTER_BUILD_TESTS)
             PRIVATE
                 Lighter::Core
                 Lighter::CPU
+                Lighter::CUDA
                 GTest::gtest_main
         )
 
