@@ -4,7 +4,7 @@
 
 namespace lighter::memory::gpu
 {
-    class GPUAllocator : public Allocator
+    class GPUAllocator final : public Allocator
     {
     public:
         GPUAllocator() = default;
@@ -12,5 +12,11 @@ namespace lighter::memory::gpu
 
         void* allocate(std::size_t size) override;
         void deallocate(void* ptr) noexcept override;
+
+        static GPUAllocator& instance()
+        {
+            static GPUAllocator allocator;
+            return allocator;
+        }
     };
 } // namespace lighter::memory::gpu

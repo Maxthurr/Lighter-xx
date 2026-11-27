@@ -4,7 +4,7 @@
 
 namespace lighter::memory::cpu
 {
-    class CPUAllocator : public Allocator
+    class CPUAllocator final : public Allocator
     {
     public:
         CPUAllocator() = default;
@@ -12,5 +12,11 @@ namespace lighter::memory::cpu
 
         void* allocate(std::size_t size) override;
         void deallocate(void* ptr) noexcept override;
+
+        static CPUAllocator& instance()
+        {
+            static CPUAllocator allocator;
+            return allocator;
+        }
     };
 } // namespace lighter::memory::cpu
