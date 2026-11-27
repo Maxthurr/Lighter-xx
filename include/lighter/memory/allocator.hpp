@@ -10,9 +10,9 @@ namespace lighter::memory
     public:
         virtual ~Allocator() = default;
 
-        virtual void* allocate(std::size_t size) = 0;
-        virtual void deallocate(void* ptr) noexcept = 0;
+        virtual void* allocate(std::size_t size) const = 0;
+        virtual void deallocate(void* ptr) const noexcept = 0;
 
-        static Allocator& instance(DeviceType::Type device_type);
+        static Allocator& instance(Device device);
     };
 } // namespace lighter::memory

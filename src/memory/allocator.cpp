@@ -2,21 +2,21 @@
 
 #include "gpu/allocator.cuh"
 
+#include <lighter/core/device.hpp>
 #include <lighter/memory/allocator.hpp>
 
 namespace lighter::memory
 {
-    Allocator& Allocator::instance(DeviceType::Type device_type)
+    Allocator& Allocator::instance(Device device)
     {
-        switch (device_type)
+        switch (device)
         {
-        case DeviceType::CPU:
+        case Device::CPU:
             return cpu::CPUAllocator::instance();
-        case DeviceType::CUDA:
+        case Device::CUDA:
             return cuda::CUDAAllocator::instance();
         default:
-            // TODO Error handling
-            break;
+            throw std::invalid_argument("Invalid device type");
         }
     }
 } // namespace lighter::memory

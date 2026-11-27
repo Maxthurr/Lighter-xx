@@ -4,7 +4,7 @@
 
 namespace lighter::memory::cpu
 {
-    void* CPUAllocator::allocate(std::size_t size)
+    void* CPUAllocator::allocate(std::size_t size) const
     {
         if (!size)
             return nullptr;
@@ -12,7 +12,7 @@ namespace lighter::memory::cpu
         return ::operator new(size);
     }
 
-    void CPUAllocator::deallocate(void* ptr) noexcept
+    void CPUAllocator::deallocate(void* ptr) const noexcept
     {
         ::operator delete(ptr);
     }

@@ -44,10 +44,10 @@ add_library(lighter_core STATIC
 
 add_library(Lighter::Core ALIAS lighter_core)
 
-target_compile_features(lighter_core INTERFACE cxx_std_23)
+target_compile_features(lighter_core PUBLIC cxx_std_23)
 
 target_include_directories(lighter_core
-    INTERFACE
+    PUBLIC
         ${PROJECT_SOURCE_DIR}/include
 )
 

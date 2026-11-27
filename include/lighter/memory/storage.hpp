@@ -10,7 +10,7 @@ namespace lighter::memory
     class Storage
     {
     public:
-        Storage(std::size_t size, DeviceType::Type device_type_ = DeviceType::CPU);
+        Storage(std::size_t size, Device device = Device::CPU);
         ~Storage() = default;
 
         std::size_t size() const noexcept
@@ -18,14 +18,14 @@ namespace lighter::memory
             return size_;
         }
 
-        DeviceType::Type device() const noexcept
+        Device device() const noexcept
         {
-            return device_type_;
+            return device_;
         }
 
     private:
         std::size_t size_;
-        DeviceType::Type device_type_;
+        Device device_;
         std::shared_ptr<void> ptr_;
     };
 } // namespace lighter::memory

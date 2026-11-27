@@ -10,8 +10,8 @@ namespace lighter::memory::cpu
         CPUAllocator() = default;
         ~CPUAllocator() override = default;
 
-        void* allocate(std::size_t size) override;
-        void deallocate(void* ptr) noexcept override;
+        void* allocate(std::size_t size) const override;
+        void deallocate(void* ptr) const noexcept override;
 
         static CPUAllocator& instance()
         {

@@ -5,11 +5,11 @@
 
 namespace lighter::memory
 {
-    Storage::Storage(std::size_t size, DeviceType::Type device_type)
+    Storage::Storage(std::size_t size, Device device)
         : size_(size)
-        , device_type_(device_type)
+        , device_(device)
     {
-        auto& allocator = Allocator::instance(device_type_);
+        auto& allocator = Allocator::instance(device_);
         void* ptr = allocator.allocate(size_);
         ptr_ = std::shared_ptr<void>(ptr, [&allocator](void* p) noexcept {
             allocator.deallocate(p);

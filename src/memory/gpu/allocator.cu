@@ -5,7 +5,7 @@
 namespace lighter::memory::cuda
 {
     // TODO Would be better to use Aync functions and streams to avoid synchronization overhead
-    void* CUDAAllocator::allocate(std::size_t size)
+    void* CUDAAllocator::allocate(std::size_t size) const
     {
         if (size == 0)
             return nullptr;
@@ -18,7 +18,7 @@ namespace lighter::memory::cuda
         return ptr;
     }
 
-    void CUDAAllocator::deallocate(void* ptr) noexcept
+    void CUDAAllocator::deallocate(void* ptr) const noexcept
     {
         cudaFree(ptr);
     }

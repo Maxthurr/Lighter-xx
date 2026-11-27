@@ -1,29 +1,30 @@
 #pragma once
 
+#include <stdexcept>
+#include <string>
 #include <string_view>
 
 namespace lighter
 {
-    struct DeviceType
+    enum class Device
     {
-        enum Type
-        {
-            CPU,
-            CUDA,
-        };
+        CPU,
+        CUDA,
+    };
 
-        [[nodiscard]] static constexpr std::string_view name(Type device_type)
+    namespace device
+    {
+        [[nodiscard]] static constexpr Device name(Device device)
         {
-            switch (device_type)
+            switch (device)
             {
-            case CPU:
-                return "cpu";
-            case CUDA:
-                return "cuda";
+            case Device::CPU:
+                return Device::CPU;
+            case Device::CUDA:
+                return Device::CUDA;
             default:
-                // TODO Error handling
-                break;
+                throw std::invalid_argument("Invalid device type");
             }
         }
-    };
+    } // namespace device
 } // namespace lighter
