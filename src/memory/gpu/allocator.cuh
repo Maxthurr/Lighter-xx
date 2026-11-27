@@ -2,21 +2,21 @@
 
 #include <lighter/memory/allocator.hpp>
 
-namespace lighter::memory::gpu
+namespace lighter::memory::cuda
 {
-    class GPUAllocator final : public Allocator
+    class CUDAAllocator final : public Allocator
     {
     public:
-        GPUAllocator() = default;
-        ~GPUAllocator() override = default;
+        CUDAAllocator() = default;
+        ~CUDAAllocator() override = default;
 
         void* allocate(std::size_t size) override;
         void deallocate(void* ptr) noexcept override;
 
-        static GPUAllocator& instance()
+        static CUDAAllocator& instance()
         {
-            static GPUAllocator allocator;
+            static CUDAAllocator allocator;
             return allocator;
         }
     };
-} // namespace lighter::memory::gpu
+} // namespace lighter::memory::cuda

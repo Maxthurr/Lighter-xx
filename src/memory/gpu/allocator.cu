@@ -2,10 +2,10 @@
 
 #include <new>
 
-namespace lighter::memory::gpu
+namespace lighter::memory::cuda
 {
     // TODO Would be better to use Aync functions and streams to avoid synchronization overhead
-    void* GPUAllocator::allocate(std::size_t size)
+    void* CUDAAllocator::allocate(std::size_t size)
     {
         if (size == 0)
             return nullptr;
@@ -18,8 +18,8 @@ namespace lighter::memory::gpu
         return ptr;
     }
 
-    void GPUAllocator::deallocate(void* ptr) noexcept
+    void CUDAAllocator::deallocate(void* ptr) noexcept
     {
         cudaFree(ptr);
     }
-} // namespace lighter::memory::gpu
+} // namespace lighter::memory::cuda
