@@ -5,6 +5,9 @@
         "--background-index",
         "--clang-tidy",
         "--header-insertion=never",
-        "--query-driver=/usr/bin/g++-15,/usr/local/cuda-13.5/bin/nvcc"
-    ]
+        "--query-driver=/usr/bin/g++-15,/usr/local/cuda-13.5/bin/nvcc,/usr/bin/clang++"
+    ],
+    "clangd.enable": true,
+    "clangd.enableCodeCompletion": true,
+    "clangd.enableHover": true,
 }

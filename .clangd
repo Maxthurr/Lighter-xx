@@ -1,0 +1,39 @@
+# Global settings for all C++ and CUDA files
+CompileFlags:
+  Compiler: /usr/bin/clang++
+  Add:
+    - --cuda-path=/usr/local/cuda-13.5
+
+InlayHints:
+  Enabled: Yes
+  ParameterNames: Yes
+  DeducedTypes: Yes
+
+Hover:
+  ShowAKA: Yes
+
+Documentation:
+  CommentFormat: Doxygen
+
+---
+# CUDA-specific rules scoped to your CUDA backend
+If:
+  PathMatch: 'src/backends/cuda/.*\.(cu|cuh)$'
+CompileFlags:
+  Remove:
+    - -forward-unknown-to-host-compiler
+    - --generate-code*
+    - -gencode*
+    - -ccbin*
+    - -arch=*
+    - -rdc*
+    - -Xcompiler*
+    - -Xptxas*
+    - --expt-*
+    - -use_fast_math
+    - -x
+    - cu
+  Add:
+    - --cuda-gpu-arch=sm_86
+    - -x
+    - cuda
