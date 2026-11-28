@@ -114,6 +114,7 @@ if (LIGHTER_ENABLE_CUDA)
     add_library(lighter_cuda STATIC
         src/backends/cuda/allocator.cu
         src/backends/cuda/arithmetic.cu
+        src/backends/cuda/data_transfer.cu
     )
 
     add_library(Lighter::CUDA ALIAS lighter_cuda)

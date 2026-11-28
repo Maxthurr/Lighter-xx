@@ -21,15 +21,10 @@ namespace lighter::memory
         ~Storage() = default;
 
         std::size_t size() const noexcept { return size_; }
-
         Device device() const noexcept { return device_; }
-
         void* data() noexcept { return ptr_.get(); }
-
         const void* data() const noexcept { return ptr_.get(); }
-
         bool empty() const noexcept { return size_ == 0; }
-
         std::size_t use_count() const noexcept { return ptr_.use_count(); }
 
         void swap(Storage& other) noexcept;
