@@ -1,7 +1,6 @@
 #pragma once
 
 #include <stdexcept>
-#include <string>
 #include <string_view>
 
 namespace lighter
@@ -14,14 +13,14 @@ namespace lighter
 
     namespace device
     {
-        [[nodiscard]] static constexpr Device name(Device device)
+        [[nodiscard]] static constexpr std::string_view name(Device device)
         {
             switch (device)
             {
             case Device::CPU:
-                return Device::CPU;
+                return "cpu";
             case Device::CUDA:
-                return Device::CUDA;
+                return "cuda";
             default:
                 throw std::invalid_argument("Invalid device type");
             }
