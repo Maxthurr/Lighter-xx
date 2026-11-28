@@ -1,9 +1,12 @@
-#include "cpu/allocator.hpp"
+#include "backends/cpu/allocator.hpp"
 
-#include "gpu/allocator.cuh"
+#if defined(LIGHTER_ENABLE_CUDA)
+#include "backends/cuda/allocator.cuh"
+#endif
 
 #include <lighter/core/device.hpp>
 #include <lighter/memory/allocator.hpp>
+#include <stdexcept>
 
 namespace lighter::memory
 {
@@ -14,7 +17,11 @@ namespace lighter::memory
         case Device::CPU:
             return cpu::CPUAllocator::instance();
         case Device::CUDA:
+#if defined(LIGHTER_ENABLE_CUDA)
             return cuda::CUDAAllocator::instance();
+#else
+            throw std::runtime_error("CUDA support is not enabled");
+#endif
         default:
             throw std::invalid_argument("Invalid device type");
         }

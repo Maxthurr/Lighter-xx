@@ -36,12 +36,24 @@ set(CMAKE_CXX_USE_RESPONSE_FILE_FOR_INCLUDES 0)
 find_package(TBB CONFIG REQUIRED)
 
 # ============================================================
-# Core library
+# Memory and core libraries
 # ============================================================
 
-add_library(lighter_core STATIC
+add_library(lighter_memory STATIC
     src/memory/storage.cpp
-    src/memory/allocator.cpp
+)
+
+add_library(Lighter::Memory ALIAS lighter_memory)
+
+target_compile_features(lighter_memory PUBLIC cxx_std_23)
+
+target_include_directories(lighter_memory
+    PUBLIC
+        ${PROJECT_SOURCE_DIR}/include
+)
+
+add_library(lighter_core STATIC
+    src/core/tensor.cpp
 )
 
 add_library(Lighter::Core ALIAS lighter_core)
@@ -53,12 +65,18 @@ target_include_directories(lighter_core
         ${PROJECT_SOURCE_DIR}/include
 )
 
+target_link_libraries(lighter_core
+    PUBLIC
+        Lighter::Memory
+)
+
 # ============================================================
 # CPU backend
 # ============================================================
 
 add_library(lighter_cpu STATIC
-    src/memory/cpu/allocator.cpp
+    src/backends/cpu/allocator.cpp
+    src/backends/cpu/arithmetic.cpp
 )
 
 add_library(Lighter::CPU ALIAS lighter_cpu)
@@ -93,12 +111,9 @@ if (LIGHTER_ENABLE_CUDA)
 
     find_package(CUDAToolkit REQUIRED)
 
-    set(LIGHTER_CUDA_SOURCES
-        src/memory/gpu/allocator.cu
-    )
-
     add_library(lighter_cuda STATIC
-        ${LIGHTER_CUDA_SOURCES}
+        src/backends/cuda/allocator.cu
+        src/backends/cuda/arithmetic.cu
     )
 
     add_library(Lighter::CUDA ALIAS lighter_cuda)
@@ -117,28 +132,54 @@ if (LIGHTER_ENABLE_CUDA)
 endif()
 
 # ============================================================
+# Runtime dispatch
+# ============================================================
+
+add_library(lighter_runtime STATIC
+    src/memory/allocator.cpp
+)
+
+add_library(Lighter::Runtime ALIAS lighter_runtime)
+
+target_compile_features(lighter_runtime PUBLIC cxx_std_23)
+
+target_include_directories(lighter_runtime
+    PRIVATE
+        ${PROJECT_SOURCE_DIR}/src
+)
+
+target_link_libraries(lighter_runtime
+    PUBLIC
+        Lighter::Core
+        Lighter::CPU
+)
+
+if (LIGHTER_ENABLE_CUDA)
+    target_compile_definitions(lighter_runtime PRIVATE LIGHTER_ENABLE_CUDA)
+    target_link_libraries(lighter_runtime PUBLIC Lighter::CUDA)
+endif()
+
+# ============================================================
 # Tests
 # ============================================================
 
 if (LIGHTER_BUILD_TESTS)
     enable_testing()
 
-    find_package(GTest CONFIG REQUIRED)
-
     file(GLOB_RECURSE LIGHTER_TEST_SOURCES CONFIGURE_DEPENDS
         "${PROJECT_SOURCE_DIR}/tests/*.cpp"
     )
 
     if (LIGHTER_TEST_SOURCES)
+        find_package(GTest CONFIG REQUIRED)
+
         add_executable(lighter_tests
             ${LIGHTER_TEST_SOURCES}
         )
 
         target_link_libraries(lighter_tests
             PRIVATE
-                Lighter::Core
-                Lighter::CPU
-                Lighter::CUDA
+                Lighter::Runtime
                 GTest::gtest_main
         )
 
