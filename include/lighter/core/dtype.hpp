@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <string_view>
 
 namespace lighter
@@ -66,6 +67,50 @@ namespace lighter
                 break;
             }
         }
-    }; // namespace dtype
 
+        template <DType T> struct type_of;
+
+        template <> struct type_of<DType::BOOL>
+        {
+            using type = bool;
+        };
+
+        template <> struct type_of<DType::INT8>
+        {
+            using type = std::int8_t;
+        };
+
+        template <> struct type_of<DType::UINT8>
+        {
+            using type = std::uint8_t;
+        };
+
+        template <> struct type_of<DType::INT32>
+        {
+            using type = std::int32_t;
+        };
+
+        template <> struct type_of<DType::INT64>
+        {
+            using type = std::int64_t;
+        };
+
+        template <> struct type_of<DType::FLOAT32>
+        {
+            using type = float;
+        };
+
+        template <> struct type_of<DType::FLOAT64>
+        {
+            using type = double;
+        };
+
+        template <DType T> using type_of_t = typename type_of<T>::type;
+
+        template <DType T> [[nodiscard]] type_of_t<T>* cast(void* p)
+        {
+            return static_cast<type_of_t<T>*>(p);
+        }
+
+    }; // namespace dtype
 } // namespace lighter
