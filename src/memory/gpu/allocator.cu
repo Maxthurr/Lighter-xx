@@ -1,5 +1,7 @@
 #include "allocator.cuh"
 
+#include <cuda_runtime.h>
+
 #include <new>
 
 namespace lighter::memory::cuda
