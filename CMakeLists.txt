@@ -204,6 +204,15 @@ if (LIGHTER_BUILD_TESTS)
                 GTest::gtest_main
         )
 
+        target_include_directories(lighter_tests
+            PRIVATE
+                ${PROJECT_SOURCE_DIR}/src
+        )
+
+        if (LIGHTER_ENABLE_CUDA)
+            target_compile_definitions(lighter_tests PRIVATE LIGHTER_ENABLE_CUDA)
+        endif()
+
         include(GoogleTest)
         gtest_discover_tests(lighter_tests)
     else()
