@@ -81,6 +81,11 @@ add_library(lighter_cpu STATIC
 
 add_library(Lighter::CPU ALIAS lighter_cpu)
 
+target_include_directories(lighter_cpu
+    PRIVATE
+        ${PROJECT_SOURCE_DIR}/src
+)
+
 target_link_libraries(lighter_cpu
     PUBLIC
         Lighter::Core
@@ -119,6 +124,11 @@ if (LIGHTER_ENABLE_CUDA)
 
     add_library(Lighter::CUDA ALIAS lighter_cuda)
 
+    target_include_directories(lighter_cuda
+        PRIVATE
+            ${PROJECT_SOURCE_DIR}/src
+    )
+
     target_link_libraries(lighter_cuda
         PUBLIC
             Lighter::Core
@@ -130,6 +140,16 @@ if (LIGHTER_ENABLE_CUDA)
         CUDA_ARCHITECTURES "${LIGHTER_CUDA_ARCHITECTURES}"
     )
 
+endif()
+
+# ============================================================
+# CPU-only data transfer
+# ============================================================
+
+if (NOT LIGHTER_ENABLE_CUDA)
+    target_sources(lighter_cpu PRIVATE
+        src/backends/cpu/data_transfer.cpp
+    )
 endif()
 
 # ============================================================
