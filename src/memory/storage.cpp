@@ -1,3 +1,5 @@
+#include "data_transfer.hpp"
+
 #include <cstddef>
 #include <lighter/core/device.hpp>
 #include <lighter/memory/allocator.hpp>
@@ -30,5 +32,15 @@ namespace lighter::memory
         ptr_.reset();
         size_ = 0;
         device_ = Device::CPU;
+    }
+
+    Storage Storage::copy(const Storage& other)
+    {
+        Storage new_storage(other.size_, other.device());
+        auto& allocator = Allocator::instance(other.device());
+        lighter::memory::transfer_data(other.data(), other.device(),
+                                       new_storage.data(), other.device(),
+                                       other.size_);
+        return new_storage;
     }
 } // namespace lighter::memory

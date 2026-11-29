@@ -30,6 +30,8 @@ namespace lighter::memory
         void swap(Storage& other) noexcept;
         void reset() noexcept;
 
+        static Storage copy(const Storage& other);
+
     private:
         std::size_t size_;
         Device device_;
