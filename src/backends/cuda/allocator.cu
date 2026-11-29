@@ -5,7 +5,8 @@
 
 namespace lighter::memory::cuda
 {
-    // TODO Would be better to use Aync functions and streams to avoid synchronization overhead
+    // TODO Would be better to use Aync functions and streams to avoid
+    // TODO synchronization overhead
     void* CUDAAllocator::allocate(std::size_t size) const
     {
         if (size == 0)
