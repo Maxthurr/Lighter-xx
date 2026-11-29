@@ -63,6 +63,8 @@ target_compile_features(lighter_core PUBLIC cxx_std_23)
 target_include_directories(lighter_core
     PUBLIC
         ${PROJECT_SOURCE_DIR}/include
+    PRIVATE
+        ${PROJECT_SOURCE_DIR}/src
 )
 
 target_link_libraries(lighter_core

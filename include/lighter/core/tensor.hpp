@@ -1,0 +1,75 @@
+#pragma once
+
+#include <cstddef>
+#include <lighter/core/device.hpp>
+#include <lighter/core/dtype.hpp>
+#include <lighter/memory/storage.hpp>
+#include <vector>
+
+namespace lighter
+{
+    struct TensorMetadata
+    {
+        std::vector<std::size_t> shape;
+        std::vector<std::ptrdiff_t> strides;
+        std::size_t size = 0;
+    };
+
+    class Tensor
+    {
+    public:
+        Tensor(const std::vector<std::size_t>& shape,
+               DType dtype = DType::FLOAT32, Device device = Device::CPU);
+
+        template <typename T>
+        Tensor(const std::vector<T>& data,
+               const std::vector<std::size_t>& shape,
+               Device device = Device::CPU);
+
+        Tensor flatten() const;
+        Tensor T() const;
+        Tensor to(Device device) const;
+
+        [[nodiscard]] std::size_t size() const noexcept
+        {
+            return metadata_.size;
+        }
+        [[nodiscard]] std::size_t bytes() const noexcept
+        {
+            return metadata_.size * dtype::size(dtype_);
+        }
+        [[nodiscard]] std::size_t itemsize() const noexcept
+        {
+            return dtype::size(dtype_);
+        }
+        [[nodiscard]] std::size_t ndim() const noexcept
+        {
+            return metadata_.shape.size();
+        }
+        [[nodiscard]] const std::vector<std::size_t>& shape() const noexcept
+        {
+            return metadata_.shape;
+        }
+        [[nodiscard]] const std::vector<std::ptrdiff_t>&
+        strides() const noexcept
+        {
+            return metadata_.strides;
+        }
+        [[nodiscard]] DType dtype() const noexcept { return dtype_; }
+        [[nodiscard]] Device device() const noexcept
+        {
+            return storage_.device();
+        }
+
+        [[nodiscard]] void* data() noexcept { return storage_.data(); }
+        [[nodiscard]] const void* data() const noexcept
+        {
+            return storage_.data();
+        }
+
+    private:
+        DType dtype_;
+        TensorMetadata metadata_;
+        memory::Storage storage_;
+    };
+} // namespace lighter
