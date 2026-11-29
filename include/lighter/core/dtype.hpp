@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <stdexcept>
 #include <string_view>
 
 namespace lighter
@@ -37,8 +38,7 @@ namespace lighter
             case DType::FLOAT64:
                 return 8;
             default:
-                // TODO Error handling
-                break;
+                throw std::invalid_argument("Invalid data type");
             }
         }
 
@@ -63,8 +63,7 @@ namespace lighter
             case DType::FLOAT64:
                 return "float64";
             default:
-                // TODO Error handling
-                break;
+                throw std::invalid_argument("Invalid data type");
             }
         }
 
