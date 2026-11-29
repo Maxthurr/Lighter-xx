@@ -106,6 +106,46 @@ namespace lighter
 
         template <DType T> using type_of_t = typename type_of<T>::type;
 
+        template <typename T> struct dtype_of;
+
+        template <> struct dtype_of<bool>
+        {
+            static constexpr DType value = DType::BOOL;
+        };
+
+        template <> struct dtype_of<std::int8_t>
+        {
+            static constexpr DType value = DType::INT8;
+        };
+
+        template <> struct dtype_of<std::uint8_t>
+        {
+            static constexpr DType value = DType::UINT8;
+        };
+
+        template <> struct dtype_of<std::int32_t>
+        {
+            static constexpr DType value = DType::INT32;
+        };
+
+        template <> struct dtype_of<std::int64_t>
+        {
+            static constexpr DType value = DType::INT64;
+        };
+
+        template <> struct dtype_of<float>
+        {
+            static constexpr DType value = DType::FLOAT32;
+        };
+
+        template <> struct dtype_of<double>
+        {
+            static constexpr DType value = DType::FLOAT64;
+        };
+
+        template <typename T>
+        inline constexpr DType dtype_of_v = dtype_of<T>::value;
+
         template <DType T> [[nodiscard]] type_of_t<T>* cast(void* p)
         {
             return static_cast<type_of_t<T>*>(p);

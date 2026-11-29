@@ -59,3 +59,14 @@ TEST(DTypeTest, TypeMappingsMatchCxxTypes)
     EXPECT_EQ(cast, &value);
     EXPECT_EQ(*cast, 42);
 }
+
+TEST(DTypeTest, CxxTypesMapBackToDTypes)
+{
+    static_assert(lighter::dtype::dtype_of_v<bool> == lighter::DType::BOOL);
+    static_assert(lighter::dtype::dtype_of_v<std::int8_t> == lighter::DType::INT8);
+    static_assert(lighter::dtype::dtype_of_v<std::uint8_t> == lighter::DType::UINT8);
+    static_assert(lighter::dtype::dtype_of_v<std::int32_t> == lighter::DType::INT32);
+    static_assert(lighter::dtype::dtype_of_v<std::int64_t> == lighter::DType::INT64);
+    static_assert(lighter::dtype::dtype_of_v<float> == lighter::DType::FLOAT32);
+    static_assert(lighter::dtype::dtype_of_v<double> == lighter::DType::FLOAT64);
+}
