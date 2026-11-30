@@ -18,8 +18,9 @@ namespace lighter
             if (!shape.size())
                 throw std::invalid_argument("Tensor shape cannot be empty.");
 
+            std::vector<std::size_t> shape_values(shape);
             std::size_t size = 1;
-            for (const std::size_t dim : shape)
+            for (const std::size_t dim : shape_values)
             {
                 if (dim == 0)
                     throw std::invalid_argument(
@@ -27,6 +28,7 @@ namespace lighter
                 if (size > std::numeric_limits<std::size_t>::max() / dim)
                     throw std::overflow_error(
                         "Tensor element count overflows size_t.");
+
                 size *= dim;
             }
 
@@ -35,14 +37,12 @@ namespace lighter
                 throw std::overflow_error(
                     "Tensor element count exceeds ptrdiff_t range.");
 
-            std::vector<std::ptrdiff_t> strides(shape.size(), 1);
-            for (std::size_t i = shape.size() - 1; i > 0; --i)
-            {
+            std::vector<std::ptrdiff_t> strides(shape_values.size(), 1);
+            for (std::size_t i = shape_values.size() - 1; i > 0; --i)
                 strides[i - 1] =
-                    strides[i] * static_cast<std::ptrdiff_t>(shape[i]);
-            }
+                    strides[i] * static_cast<std::ptrdiff_t>(shape_values[i]);
 
-            return {std::vector<std::size_t>(shape), std::move(strides), size};
+            return {std::move(shape_values), std::move(strides), size};
         }
 
         std::size_t compute_bytes(std::size_t size, DType dtype)
@@ -50,6 +50,7 @@ namespace lighter
             const std::size_t itemsize = lighter::dtype::size(dtype);
             if (size > std::numeric_limits<std::size_t>::max() / itemsize)
                 throw std::overflow_error("Tensor byte size overflows size_t.");
+
             return size * itemsize;
         }
 
