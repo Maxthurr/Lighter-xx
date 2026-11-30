@@ -218,6 +218,17 @@ if (LIGHTER_BUILD_TESTS)
 
         include(GoogleTest)
         gtest_discover_tests(lighter_tests)
+
+        if (LIGHTER_ENABLE_CUDA)
+            add_test(
+                NAME TensorTest.CUDAUnavailable
+                COMMAND lighter_tests
+                    --gtest_filter=TensorTest.RejectsCUDAWhenNoDeviceIsAvailable
+            )
+            set_tests_properties(TensorTest.CUDAUnavailable PROPERTIES
+                ENVIRONMENT "CUDA_VISIBLE_DEVICES=-1"
+            )
+        endif()
     else()
         message(STATUS "No test sources found. Skipping test target.")
     endif()
