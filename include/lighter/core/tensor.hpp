@@ -20,6 +20,13 @@ namespace lighter
     public:
         Tensor(const std::vector<std::size_t>& shape,
                DType dtype = DType::FLOAT32, Device device = Device::CPU);
+        Tensor(const Tensor&) = default;
+        Tensor& operator=(const Tensor&) = default;
+
+        Tensor(Tensor&&) = default;
+        Tensor& operator=(Tensor&&) = default;
+
+        ~Tensor() = default;
 
         template <typename T>
         Tensor(const std::vector<T>& data,
@@ -29,6 +36,7 @@ namespace lighter
         Tensor flatten() const;
         Tensor T() const;
         Tensor to(Device device) const;
+        Tensor copy() const;
 
         [[nodiscard]] std::size_t size() const noexcept
         {
