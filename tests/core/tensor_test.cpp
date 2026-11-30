@@ -3,6 +3,7 @@
 #include <gtest/gtest.h>
 
 #include <cstddef>
+#include <initializer_list>
 #include <limits>
 #include <stdexcept>
 #include <vector>
@@ -31,9 +32,9 @@ TEST(TensorTest, ComputesContiguousRowMajorStrides)
 
 TEST(TensorTest, RejectsEmptyAndZeroSizedDimensions)
 {
-    EXPECT_THROW(lighter::Tensor(std::vector<std::size_t>{}),
+    EXPECT_THROW(lighter::Tensor(std::initializer_list<std::size_t>{}),
                  std::invalid_argument);
-    EXPECT_THROW(lighter::Tensor(std::vector<std::size_t>{2, 0, 3}),
+    EXPECT_THROW(lighter::Tensor({2, 0, 3}),
                  std::invalid_argument);
 }
 
@@ -41,8 +42,7 @@ TEST(TensorTest, RejectsElementCountOverflow)
 {
     const auto max = std::numeric_limits<std::size_t>::max();
     EXPECT_THROW(
-        lighter::Tensor(std::vector<std::size_t>{max, 2},
-                        lighter::DType::UINT8),
+        lighter::Tensor({max, 2}, lighter::DType::UINT8),
         std::overflow_error);
 }
 
@@ -51,8 +51,7 @@ TEST(TensorTest, RejectsByteCountOverflow)
     const auto max = std::numeric_limits<std::size_t>::max();
     const std::size_t count = max / sizeof(double) + 1;
     EXPECT_THROW(
-        lighter::Tensor(std::vector<std::size_t>{count},
-                        lighter::DType::FLOAT64),
+        lighter::Tensor({count}, lighter::DType::FLOAT64),
         std::overflow_error);
 }
 
@@ -63,16 +62,14 @@ TEST(TensorTest, RejectsCUDAWhenNoDeviceIsAvailable)
                         GTEST_SKIP() << "A CUDA device is available";
 
     EXPECT_THROW(
-                        lighter::Tensor(std::vector<std::size_t>{1},
-                                        lighter::DType::FLOAT32, lighter::Device::CUDA),
-                        std::runtime_error);
+        lighter::Tensor({1}, lighter::DType::FLOAT32, lighter::Device::CUDA),
+        std::runtime_error);
 }
 #else
 TEST(TensorTest, RejectsCUDAWhenSupportIsNotCompiled)
 {
     EXPECT_THROW(
-                        lighter::Tensor(std::vector<std::size_t>{1},
-                                        lighter::DType::FLOAT32, lighter::Device::CUDA),
-                        std::runtime_error);
+        lighter::Tensor({1}, lighter::DType::FLOAT32, lighter::Device::CUDA),
+        std::runtime_error);
 }
 #endif

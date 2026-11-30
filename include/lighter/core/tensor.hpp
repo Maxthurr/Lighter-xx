@@ -1,12 +1,11 @@
 #pragma once
 
 #include <cstddef>
+#include <initializer_list>
 #include <lighter/core/device.hpp>
 #include <lighter/core/dtype.hpp>
 #include <lighter/memory/storage.hpp>
 #include <vector>
-
-using lighter::dtype::dtype_of_v;
 
 namespace lighter
 {
@@ -21,12 +20,12 @@ namespace lighter
     class Tensor
     {
     public:
-        Tensor(const std::vector<std::size_t>& shape,
+        Tensor(std::initializer_list<std::size_t> shape,
                DType dtype = DType::FLOAT32, Device device = Device::CPU);
 
         template <typename T>
-        Tensor(const std::vector<T>& data,
-               const std::vector<std::size_t>& shape,
+        Tensor(std::initializer_list<T> data,
+               std::initializer_list<std::size_t> shape,
                Device device = Device::CPU);
 
         Tensor(const Tensor&) = default;
@@ -37,15 +36,17 @@ namespace lighter
 
         ~Tensor() = default;
 
+        Tensor copy() const;
+
+        // Tensor view operations
         Tensor flatten() const;
         Tensor T() const;
         Tensor to(Device device) const;
-        Tensor copy() const;
         Tensor operator[](std::size_t index) const;
 
         template <typename T>
         T item() const
-            requires requires { dtype_of_v<T>; };
+            requires requires { dtype::dtype_of_v<T>; };
 
         [[nodiscard]] std::size_t size() const noexcept
         {

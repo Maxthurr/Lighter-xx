@@ -1,4 +1,5 @@
 #include <cstddef>
+#include <initializer_list>
 #include <lighter/core/device.hpp>
 #include <lighter/core/dtype.hpp>
 #include <lighter/core/tensor.hpp>
@@ -12,9 +13,9 @@ namespace lighter
 {
     namespace
     {
-        TensorMetadata make_metadata(const std::vector<std::size_t>& shape)
+        TensorMetadata make_metadata(std::initializer_list<std::size_t> shape)
         {
-            if (shape.empty())
+            if (!shape.size())
                 throw std::invalid_argument("Tensor shape cannot be empty.");
 
             std::size_t size = 1;
@@ -41,7 +42,7 @@ namespace lighter
                     strides[i] * static_cast<std::ptrdiff_t>(shape[i]);
             }
 
-            return {shape, std::move(strides), size};
+            return {std::vector<std::size_t>(shape), std::move(strides), size};
         }
 
         std::size_t compute_bytes(std::size_t size, DType dtype)
@@ -54,10 +55,11 @@ namespace lighter
 
     } // namespace
 
-    Tensor::Tensor(const std::vector<std::size_t>& shape, DType dtype,
+    Tensor::Tensor(std::initializer_list<std::size_t> shape, DType dtype,
                    Device device)
         : dtype_(dtype)
         , metadata_(make_metadata(shape))
         , storage_(compute_bytes(metadata_.size, dtype), device)
     {}
+
 } // namespace lighter
