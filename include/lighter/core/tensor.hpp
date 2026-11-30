@@ -86,6 +86,8 @@ namespace lighter
         }
 
     private:
+        void get_item(void* dst, std::size_t size) const;
+
         DType dtype_;
         TensorMetadata metadata_;
         memory::Storage storage_;

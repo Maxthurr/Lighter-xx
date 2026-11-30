@@ -1,3 +1,5 @@
+#include "memory/data_transfer.hpp"
+
 #include <cstddef>
 #include <initializer_list>
 #include <lighter/core/device.hpp>
@@ -63,4 +65,11 @@ namespace lighter
         , storage_(compute_bytes(metadata_.size, dtype), device)
     {}
 
+    void Tensor::get_item(void* dst, std::size_t size) const
+    {
+        const std::size_t byte_offset = metadata_.offset * itemsize();
+        const auto* src = static_cast<const std::byte*>(data()) + byte_offset;
+
+        lighter::memory::transfer_data(src, device(), dst, Device::CPU, size);
+    }
 } // namespace lighter
