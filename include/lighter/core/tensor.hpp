@@ -6,6 +6,8 @@
 #include <lighter/memory/storage.hpp>
 #include <vector>
 
+using lighter::dtype::dtype_of_v;
+
 namespace lighter
 {
     struct TensorMetadata
@@ -13,6 +15,7 @@ namespace lighter
         std::vector<std::size_t> shape;
         std::vector<std::ptrdiff_t> strides;
         std::size_t size = 0;
+        std::size_t offset = 0;
     };
 
     class Tensor
@@ -20,6 +23,12 @@ namespace lighter
     public:
         Tensor(const std::vector<std::size_t>& shape,
                DType dtype = DType::FLOAT32, Device device = Device::CPU);
+
+        template <typename T>
+        Tensor(const std::vector<T>& data,
+               const std::vector<std::size_t>& shape,
+               Device device = Device::CPU);
+
         Tensor(const Tensor&) = default;
         Tensor& operator=(const Tensor&) = default;
 
@@ -28,15 +37,15 @@ namespace lighter
 
         ~Tensor() = default;
 
-        template <typename T>
-        Tensor(const std::vector<T>& data,
-               const std::vector<std::size_t>& shape,
-               Device device = Device::CPU);
-
         Tensor flatten() const;
         Tensor T() const;
         Tensor to(Device device) const;
         Tensor copy() const;
+        Tensor operator[](std::size_t index) const;
+
+        template <typename T>
+        T item() const
+            requires requires { dtype_of_v<T>; };
 
         [[nodiscard]] std::size_t size() const noexcept
         {
