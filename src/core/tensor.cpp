@@ -1,7 +1,6 @@
 #include "memory/data_transfer.hpp"
 
 #include <cstddef>
-#include <initializer_list>
 #include <lighter/core/device.hpp>
 #include <lighter/core/dtype.hpp>
 #include <lighter/core/tensor.hpp>
@@ -15,14 +14,13 @@ namespace lighter
 {
     namespace
     {
-        TensorMetadata make_metadata(std::initializer_list<std::size_t> shape)
+        TensorMetadata make_metadata(std::vector<std::size_t> shape)
         {
             if (!shape.size())
                 throw std::invalid_argument("Tensor shape cannot be empty.");
 
-            std::vector<std::size_t> shape_values(shape);
             std::size_t size = 1;
-            for (const std::size_t dim : shape_values)
+            for (const std::size_t dim : shape)
             {
                 if (dim == 0)
                     throw std::invalid_argument(
@@ -39,12 +37,12 @@ namespace lighter
                 throw std::overflow_error(
                     "Tensor element count exceeds ptrdiff_t range.");
 
-            std::vector<std::ptrdiff_t> strides(shape_values.size(), 1);
-            for (std::size_t i = shape_values.size() - 1; i > 0; --i)
+            std::vector<std::ptrdiff_t> strides(shape.size(), 1);
+            for (std::size_t i = shape.size() - 1; i > 0; --i)
                 strides[i - 1] =
-                    strides[i] * static_cast<std::ptrdiff_t>(shape_values[i]);
+                    strides[i] * static_cast<std::ptrdiff_t>(shape[i]);
 
-            return {std::move(shape_values), std::move(strides), size};
+            return {std::move(shape), std::move(strides), size};
         }
 
         std::size_t compute_bytes(std::size_t size, DType dtype)
@@ -58,12 +56,24 @@ namespace lighter
 
     } // namespace
 
-    Tensor::Tensor(std::initializer_list<std::size_t> shape, DType dtype,
-                   Device device)
+    Tensor::Tensor(std::vector<std::size_t> shape, DType dtype, Device device)
         : dtype_(dtype)
         , metadata_(make_metadata(shape))
         , storage_(compute_bytes(metadata_.size, dtype), device)
     {}
+
+    Tensor Tensor::to(Device device) const
+    {
+        if (device == this->device())
+            return *this;
+
+        Tensor t{metadata_.shape, dtype_, device};
+
+        lighter::memory::transfer_data(data(), this->device(), t.data(), device,
+                                       bytes());
+
+        return t;
+    }
 
     void Tensor::get_item(void* dst, std::size_t size) const
     {

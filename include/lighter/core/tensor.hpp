@@ -1,7 +1,6 @@
 #pragma once
 
 #include <cstddef>
-#include <initializer_list>
 #include <lighter/core/device.hpp>
 #include <lighter/core/dtype.hpp>
 #include <lighter/memory/storage.hpp>
@@ -20,12 +19,11 @@ namespace lighter
     class Tensor
     {
     public:
-        Tensor(std::initializer_list<std::size_t> shape,
-               DType dtype = DType::FLOAT32, Device device = Device::CPU);
+        Tensor(std::vector<std::size_t> shape, DType dtype = DType::FLOAT32,
+               Device device = Device::CPU);
 
         template <typename T>
-        Tensor(std::initializer_list<T> data,
-               std::initializer_list<std::size_t> shape,
+        Tensor(std::vector<T> data, std::vector<std::size_t> shape,
                Device device = Device::CPU);
 
         Tensor(const Tensor&) = default;
@@ -41,8 +39,9 @@ namespace lighter
         // Tensor view operations
         Tensor flatten() const;
         Tensor T() const;
-        Tensor to(Device device) const;
         Tensor operator[](std::size_t index) const;
+
+        Tensor to(Device device) const;
 
         template <typename T>
         T item() const
