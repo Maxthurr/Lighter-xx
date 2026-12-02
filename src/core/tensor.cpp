@@ -54,6 +54,37 @@ namespace lighter
             return size * itemsize;
         }
 
+        std::size_t get_last_flattenable_dim(const Tensor& tensor)
+        {
+            const auto& shape = tensor.shape();
+            const auto& strides = tensor.strides();
+
+            if (shape.empty())
+                return 0;
+
+            std::size_t last_non_singleton = shape.size();
+            while (last_non_singleton > 0 && shape[last_non_singleton - 1] == 1)
+                --last_non_singleton;
+
+            if (last_non_singleton == 0)
+                return 0;
+
+            --last_non_singleton;
+            std::ptrdiff_t expected_stride = strides[last_non_singleton];
+
+            // Find the first dimension that breaks contiguity
+            for (std::size_t i = last_non_singleton; i > 0; --i)
+            {
+                const std::size_t dim = i - 1;
+                expected_stride *= static_cast<std::ptrdiff_t>(shape[dim + 1]);
+
+                if (shape[dim] != 1 && strides[dim] != expected_stride)
+                    return dim + 1;
+            }
+
+            return 0;
+        }
+
     } // namespace
 
     Tensor::Tensor(std::vector<std::size_t> shape, DType dtype, Device device)
@@ -72,6 +103,32 @@ namespace lighter
         lighter::memory::transfer_data(data(), this->device(), t.data(), device,
                                        bytes());
 
+        return t;
+    }
+
+    Tensor Tensor::flatten() const
+    {
+        if (get_last_flattenable_dim(*this) != 0)
+            throw std::logic_error(
+                "Flattening this tensor requires a copy, which is not "
+                "implemented yet.");
+
+        Tensor t{*this};
+
+        // Compute flattened view stride
+        std::ptrdiff_t flattened_stride = 1;
+        for (std::size_t i = shape().size(); i > 0; --i)
+        {
+            const std::size_t dim = i - 1;
+            if (shape()[dim] != 1)
+            {
+                flattened_stride = strides()[dim];
+                break;
+            }
+        }
+
+        t.metadata_.shape = {size()};
+        t.metadata_.strides = {flattened_stride};
         return t;
     }
 

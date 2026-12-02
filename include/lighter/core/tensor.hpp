@@ -35,13 +35,12 @@ namespace lighter
         ~Tensor() = default;
 
         Tensor copy() const;
+        Tensor to(Device device) const;
 
         // Tensor view operations
         Tensor flatten() const;
         Tensor T() const;
         Tensor operator[](std::size_t index) const;
-
-        Tensor to(Device device) const;
 
         template <typename T>
         T item() const
