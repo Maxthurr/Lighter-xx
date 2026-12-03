@@ -1,4 +1,5 @@
 #include "memory/data_transfer.hpp"
+#include "memory/strided_copy.hpp"
 
 #include <cstddef>
 #include <lighter/core/device.hpp>
@@ -124,9 +125,12 @@ namespace lighter
     Tensor Tensor::flatten() const
     {
         if (get_last_flattenable_dim(*this) != 0)
-            throw std::logic_error(
-                "Flattening this tensor requires a copy, which is not "
-                "implemented yet.");
+        {
+            Tensor t{{metadata_.size}, dtype(), device()};
+            memory::strided_copy(data(), t.data(), shape(), strides(),
+                                 metadata_.offset, dtype(), device());
+            return t;
+        }
 
         Tensor t{*this};
 
