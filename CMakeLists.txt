@@ -193,6 +193,8 @@ endif()
 if (LIGHTER_BUILD_TESTS)
     enable_testing()
 
+    target_compile_definitions(lighter_core PUBLIC LIGHTER_ENABLE_TEST_ACCESS)
+
     file(GLOB_RECURSE LIGHTER_TEST_SOURCES CONFIGURE_DEPENDS
         "${PROJECT_SOURCE_DIR}/tests/*.cpp"
     )

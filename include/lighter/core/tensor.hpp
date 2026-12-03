@@ -85,6 +85,10 @@ namespace lighter
         }
 
     private:
+#ifdef LIGHTER_ENABLE_TEST_ACCESS
+        friend struct TensorTestAccess;
+#endif
+
         void get_item(void* dst, std::size_t size) const;
 
         DType dtype_;

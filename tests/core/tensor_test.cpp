@@ -1,16 +1,100 @@
+#include "memory/data_transfer.hpp"
+
 #include <lighter/core/tensor.hpp>
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <initializer_list>
 #include <limits>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 #ifdef LIGHTER_ENABLE_CUDA
 #include <lighter/backend/cuda/availability.hpp>
 #endif
+
+namespace lighter
+{
+    struct TensorTestAccess
+    {
+        static Tensor make_view(const Tensor& tensor,
+                                std::vector<std::size_t> shape,
+                                std::vector<std::ptrdiff_t> strides,
+                                std::size_t offset = 0)
+        {
+            Tensor view = tensor;
+            std::size_t size = 1;
+            for (const std::size_t dim : shape)
+                size *= dim;
+
+            view.metadata_ = {
+                std::move(shape), std::move(strides), size, offset};
+            return view;
+        }
+    };
+} // namespace lighter
+
+namespace
+{
+    void expect_flattened_view_copy(
+        lighter::Device device, const std::vector<float>& source,
+        std::vector<std::size_t> view_shape,
+        std::vector<std::ptrdiff_t> view_strides, std::size_t view_offset,
+        const std::vector<float>& expected)
+    {
+        lighter::Tensor backing({source.size()});
+        auto* backing_data = static_cast<float*>(backing.data());
+        std::copy(source.begin(), source.end(), backing_data);
+
+        if (device != lighter::Device::CPU)
+            backing = backing.to(device);
+
+        const lighter::Tensor view = lighter::TensorTestAccess::make_view(
+            backing, std::move(view_shape), std::move(view_strides),
+            view_offset);
+
+        try
+        {
+            const lighter::Tensor flattened = view.flatten();
+            EXPECT_EQ(flattened.shape(),
+                      (std::vector<std::size_t>{expected.size()}));
+            EXPECT_EQ(flattened.strides(),
+                      (std::vector<std::ptrdiff_t>{1}));
+            EXPECT_NE(flattened.data(), view.data());
+
+            std::vector<float> actual(expected.size());
+            if (device == lighter::Device::CPU)
+            {
+                std::copy_n(static_cast<const float*>(flattened.data()),
+                            actual.size(), actual.begin());
+            }
+#ifdef LIGHTER_ENABLE_CUDA
+            else
+            {
+                lighter::memory::transfer_data(
+                    flattened.data(), device, actual.data(),
+                    lighter::Device::CPU, actual.size() * sizeof(float));
+            }
+#endif
+            EXPECT_EQ(actual, expected);
+        }
+        catch (const std::exception& error)
+        {
+            ADD_FAILURE() << "flatten threw: " << error.what();
+        }
+    }
+
+#ifdef LIGHTER_ENABLE_CUDA
+    void require_cuda_device()
+    {
+        if (!lighter::cuda::is_available())
+            GTEST_SKIP() << "No CUDA device available";
+    }
+#endif
+} // namespace
 
 TEST(TensorTest, ComputesSizeAndStrideForOneDimensionalShape)
 {
@@ -28,6 +112,62 @@ TEST(TensorTest, ComputesContiguousRowMajorStrides)
     EXPECT_EQ(tensor.size(), 24);
     EXPECT_EQ(tensor.strides(),
               (std::vector<std::ptrdiff_t>{12, 4, 1}));
+}
+
+TEST(TensorTest, FlattenContiguousTensorReturnsSharedOneDimensionalView)
+{
+    lighter::Tensor tensor({2, 3});
+    auto* original_data = static_cast<float*>(tensor.data());
+    for (std::size_t i = 0; i < tensor.size(); ++i)
+        original_data[i] = static_cast<float>(i);
+
+    lighter::Tensor flattened = tensor.flatten();
+
+    EXPECT_EQ(flattened.shape(), (std::vector<std::size_t>{6}));
+    EXPECT_EQ(flattened.strides(), (std::vector<std::ptrdiff_t>{1}));
+    EXPECT_EQ(flattened.data(), tensor.data());
+    for (std::size_t i = 0; i < flattened.size(); ++i)
+        EXPECT_EQ(static_cast<const float*>(flattened.data())[i],
+                  static_cast<float>(i));
+
+    static_cast<float*>(flattened.data())[2] = 42.0f;
+    EXPECT_EQ(original_data[2], 42.0f);
+}
+
+TEST(TensorTest, FlattenSkipsSingletonDimensions)
+{
+    lighter::Tensor tensor({1, 2, 1, 3});
+
+    const lighter::Tensor flattened = tensor.flatten();
+
+    EXPECT_EQ(flattened.shape(), (std::vector<std::size_t>{6}));
+    EXPECT_EQ(flattened.strides(), (std::vector<std::ptrdiff_t>{1}));
+    EXPECT_EQ(flattened.data(), tensor.data());
+}
+
+TEST(TensorTest, FlattenSingleElementTensor)
+{
+    lighter::Tensor tensor({1, 1});
+
+    const lighter::Tensor flattened = tensor.flatten();
+
+    EXPECT_EQ(flattened.shape(), (std::vector<std::size_t>{1}));
+    EXPECT_EQ(flattened.strides(), (std::vector<std::ptrdiff_t>{1}));
+    EXPECT_EQ(flattened.data(), tensor.data());
+}
+
+TEST(TensorTest, FlattenGappedViewCopiesLogicalElements)
+{
+    expect_flattened_view_copy(
+        lighter::Device::CPU, {0, 1, 2, 3, 4, 5, 6, 7},
+        {2, 3}, {4, 1}, 1, {1, 2, 3, 5, 6, 7});
+}
+
+TEST(TensorTest, FlattenTransposedViewCopiesLogicalElements)
+{
+    expect_flattened_view_copy(
+        lighter::Device::CPU, {0, 1, 2, 3, 4, 5},
+        {2, 3}, {1, 2}, 0, {0, 2, 4, 1, 3, 5});
 }
 
 TEST(TensorTest, RejectsEmptyAndZeroSizedDimensions)
@@ -64,6 +204,37 @@ TEST(TensorTest, RejectsCUDAWhenNoDeviceIsAvailable)
     EXPECT_THROW(
         lighter::Tensor({1}, lighter::DType::FLOAT32, lighter::Device::CUDA),
         std::runtime_error);
+}
+
+TEST(TensorTest, FlattenCUDAContiguousTensorReturnsSharedView)
+{
+    if (!lighter::cuda::is_available())
+        GTEST_SKIP() << "No CUDA device available";
+
+    lighter::Tensor tensor({2, 3}, lighter::DType::FLOAT32,
+                           lighter::Device::CUDA);
+    const lighter::Tensor flattened = tensor.flatten();
+
+    EXPECT_EQ(flattened.shape(), (std::vector<std::size_t>{6}));
+    EXPECT_EQ(flattened.strides(), (std::vector<std::ptrdiff_t>{1}));
+    EXPECT_EQ(flattened.device(), lighter::Device::CUDA);
+    EXPECT_EQ(flattened.data(), tensor.data());
+}
+
+TEST(TensorTest, FlattenGappedCUDAViewCopiesLogicalElements)
+{
+    require_cuda_device();
+    expect_flattened_view_copy(
+        lighter::Device::CUDA, {0, 1, 2, 3, 4, 5, 6, 7},
+        {2, 3}, {4, 1}, 1, {1, 2, 3, 5, 6, 7});
+}
+
+TEST(TensorTest, FlattenTransposedCUDAViewCopiesLogicalElements)
+{
+    require_cuda_device();
+    expect_flattened_view_copy(
+        lighter::Device::CUDA, {0, 1, 2, 3, 4, 5},
+        {2, 3}, {1, 2}, 0, {0, 2, 4, 1, 3, 5});
 }
 #else
 TEST(TensorTest, RejectsCUDAWhenSupportIsNotCompiled)
