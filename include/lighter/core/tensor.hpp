@@ -71,6 +71,7 @@ namespace lighter
         {
             return metadata_.strides;
         }
+        [[nodiscard]] std::size_t offset() const { return metadata_.offset; }
         [[nodiscard]] DType dtype() const noexcept { return dtype_; }
         [[nodiscard]] Device device() const noexcept
         {
