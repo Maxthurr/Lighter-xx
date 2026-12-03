@@ -79,6 +79,7 @@ target_link_libraries(lighter_core
 add_library(lighter_cpu STATIC
     src/backends/cpu/allocator.cpp
     src/backends/cpu/arithmetic.cpp
+    src/backends/cpu/strided_copy.cpp
 )
 
 add_library(Lighter::CPU ALIAS lighter_cpu)
@@ -123,6 +124,7 @@ if (LIGHTER_ENABLE_CUDA)
         src/backends/cuda/arithmetic.cu
         src/backends/cuda/data_transfer.cu
         src/backends/cuda/availability.cu
+        src/backends/cuda/strided_copy.cu
     )
 
     add_library(Lighter::CUDA ALIAS lighter_cuda)
@@ -161,6 +163,7 @@ endif()
 
 add_library(lighter_runtime STATIC
     src/memory/allocator.cpp
+    src/memory/strided_copy.cpp
 )
 
 add_library(Lighter::Runtime ALIAS lighter_runtime)
