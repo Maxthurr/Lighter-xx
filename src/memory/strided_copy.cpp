@@ -15,17 +15,17 @@ namespace lighter::memory
 {
     void strided_copy(const void* src, void* dst,
                       std::span<const std::size_t> shape,
-                      std::span<const std::ptrdiff_t> src_strides,
+                      std::span<const std::ptrdiff_t> strides,
                       std::size_t src_offset, DType dtype, Device device)
     {
         switch (device)
         {
         case Device::CPU:
-            cpu::strided_copy(src, dst, shape, src_strides, src_offset, dtype);
+            cpu::strided_copy(src, dst, shape, strides, src_offset, dtype);
             return;
         case Device::CUDA:
 #if defined(LIGHTER_ENABLE_CUDA)
-            cuda::strided_copy(src, dst, shape, src_strides, src_offset, dtype);
+            cuda::strided_copy(src, dst, shape, strides, src_offset, dtype);
             return;
 #else
             throw std::runtime_error("CUDA support is not enabled");
