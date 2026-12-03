@@ -93,6 +93,21 @@ namespace lighter
         , storage_(compute_bytes(metadata_.size, dtype), device)
     {}
 
+    Tensor Tensor::copy() const
+    {
+        //! That thing is straight up wrong (most of the time)
+        if (get_last_flattenable_dim(*this) != 0)
+            throw std::logic_error(
+                "Flattening this tensor requires a copy, which is not "
+                "implemented yet.");
+
+        Tensor t{shape(), dtype(), device()};
+        lighter::memory::transfer_data(data(), device(), t.data(), device(),
+                                       bytes());
+
+        return t;
+    }
+
     Tensor Tensor::to(Device device) const
     {
         if (device == this->device())
