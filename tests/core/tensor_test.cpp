@@ -224,6 +224,29 @@ TEST(TensorTest, TReversesAllDimensionsAndPreservesOffset)
     EXPECT_EQ(transposed.data(), view.data());
 }
 
+TEST(TensorTest, TTransposesNoncontiguousOffsetViewLogically)
+{
+    lighter::Tensor backing({8});
+    auto* values = static_cast<float*>(backing.data());
+    for (std::size_t i = 0; i < backing.size(); ++i)
+        values[i] = static_cast<float>(i);
+
+    const lighter::Tensor view = lighter::TensorTestAccess::make_view(
+        backing, {2, 3}, {4, 1}, 1);
+    const lighter::Tensor transposed = view.T();
+
+    EXPECT_EQ(transposed.shape(), (std::vector<std::size_t>{3, 2}));
+    EXPECT_EQ(transposed.strides(), (std::vector<std::ptrdiff_t>{1, 4}));
+    EXPECT_EQ(transposed.offset(), view.offset());
+    EXPECT_EQ(transposed.data(), view.data());
+
+    const lighter::Tensor copied = transposed.copy();
+    EXPECT_EQ(std::vector<float>(
+                  static_cast<const float*>(copied.data()),
+                  static_cast<const float*>(copied.data()) + copied.size()),
+              (std::vector<float>{1.0f, 5.0f, 2.0f, 6.0f, 3.0f, 7.0f}));
+}
+
 TEST(TensorTest, CopyContiguousViewHonorsStorageOffset)
 {
     lighter::Tensor backing({8});
