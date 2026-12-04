@@ -156,6 +156,42 @@ TEST(TensorTest, FlattenSingleElementTensor)
     EXPECT_EQ(flattened.data(), tensor.data());
 }
 
+TEST(TensorTest, CopyContiguousViewHonorsStorageOffset)
+{
+    lighter::Tensor backing({8});
+    auto* values = static_cast<float*>(backing.data());
+    for (std::size_t i = 0; i < backing.size(); ++i)
+        values[i] = static_cast<float>(i);
+
+    const lighter::Tensor view = lighter::TensorTestAccess::make_view(
+        backing, {2, 3}, {3, 1}, 1);
+    const lighter::Tensor copied = view.copy();
+
+    EXPECT_EQ(copied.shape(), view.shape());
+    EXPECT_NE(copied.data(), view.data());
+    EXPECT_EQ(static_cast<const float*>(copied.data())[0], 1.0f);
+    EXPECT_EQ(static_cast<const float*>(copied.data())[5], 6.0f);
+}
+
+TEST(TensorTest, CopyNoncontiguousOneDimensionalViewUsesStride)
+{
+    lighter::Tensor backing({6});
+    auto* values = static_cast<float*>(backing.data());
+    for (std::size_t i = 0; i < backing.size(); ++i)
+        values[i] = static_cast<float>(i);
+
+    const lighter::Tensor view = lighter::TensorTestAccess::make_view(
+        backing, {3}, {2}, 1);
+    const lighter::Tensor copied = view.copy();
+
+    EXPECT_EQ(copied.shape(), view.shape());
+    EXPECT_NE(copied.data(), view.data());
+    EXPECT_EQ(
+        std::vector<float>(static_cast<const float*>(copied.data()),
+                           static_cast<const float*>(copied.data()) + 3),
+        (std::vector<float>{1.0f, 3.0f, 5.0f}));
+}
+
 TEST(TensorTest, FlattenGappedViewCopiesLogicalElements)
 {
     expect_flattened_view_copy(

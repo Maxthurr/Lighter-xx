@@ -55,6 +55,27 @@ namespace lighter
             return size * itemsize;
         }
 
+        bool is_contiguous(const Tensor& tensor)
+        {
+            const auto& shape = tensor.shape();
+            const auto& strides = tensor.strides();
+            std::ptrdiff_t expected_stride = 1;
+
+            for (std::size_t axis = shape.size(); axis > 0; --axis)
+            {
+                const std::size_t dim = axis - 1;
+                if (shape[dim] == 1)
+                    continue;
+
+                if (strides[dim] != expected_stride)
+                    return false;
+
+                expected_stride *= static_cast<std::ptrdiff_t>(shape[dim]);
+            }
+
+            return true;
+        }
+
         std::size_t get_last_flattenable_dim(const Tensor& tensor)
         {
             const auto& shape = tensor.shape();
@@ -96,15 +117,18 @@ namespace lighter
 
     Tensor Tensor::copy() const
     {
-        //! That thing is straight up wrong (most of the time)
-        if (get_last_flattenable_dim(*this) != 0)
-            throw std::logic_error(
-                "Flattening this tensor requires a copy, which is not "
-                "implemented yet.");
-
         Tensor t{shape(), dtype(), device()};
-        lighter::memory::transfer_data(data(), device(), t.data(), device(),
-                                       bytes());
+
+        if (is_contiguous(*this))
+        {
+            const auto* src =
+                static_cast<const std::byte*>(data()) + offset() * itemsize();
+            lighter::memory::transfer_data(src, device(), t.data(), device(),
+                                           bytes());
+        }
+        else
+            lighter::memory::strided_copy(data(), t.data(), shape(), strides(),
+                                          offset(), dtype(), device());
 
         return t;
     }
