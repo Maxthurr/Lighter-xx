@@ -1,4 +1,5 @@
 #include "strided_copy.hpp"
+#include "memory/strided_copy_utils.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -9,53 +10,12 @@
 #include <oneapi/tbb/blocked_range.h>
 #include <oneapi/tbb/parallel_for.h>
 #include <span>
-#include <utility>
 #include <vector>
 
 namespace lighter::memory::cpu
 {
     namespace
     {
-        std::pair<std::size_t, std::size_t>
-        get_chunk_size(std::span<const std::size_t> shape,
-                       std::span<const std::ptrdiff_t> strides)
-        {
-            std::size_t chunk_size = 1;
-            std::size_t chunk_begin_axis = shape.size();
-
-            std::size_t innermost_axis = shape.size();
-            while (innermost_axis > 0 && shape[innermost_axis - 1] == 1)
-                --innermost_axis;
-
-            if (innermost_axis > 0)
-            {
-                --innermost_axis;
-                if (strides[innermost_axis] == 1)
-                {
-                    chunk_size = shape[innermost_axis];
-                    chunk_begin_axis = innermost_axis;
-                    for (std::size_t i = innermost_axis; i > 0; --i)
-                    {
-                        const std::size_t axis = i - 1;
-                        if (shape[axis] == 1)
-                        {
-                            chunk_begin_axis = axis;
-                            continue;
-                        }
-
-                        if (strides[axis] !=
-                            static_cast<std::ptrdiff_t>(chunk_size))
-                            break;
-
-                        chunk_begin_axis = axis;
-                        chunk_size *= shape[axis];
-                    }
-                }
-            }
-
-            return {chunk_size, chunk_begin_axis};
-        }
-
         std::vector<std::size_t>
         get_chunk_coordinates(std::size_t chunk_id,
                               std::span<const std::size_t> outer_shape)
@@ -163,9 +123,10 @@ namespace lighter::memory::cpu
                       std::span<const std::ptrdiff_t> strides,
                       std::size_t src_offset, DType dtype)
     {
-        const auto [chunk_size, chunk_begin_axis] =
-            get_chunk_size(shape, strides);
-        copy_chunks(src, dst, shape, strides, src_offset, chunk_size,
-                    chunk_begin_axis, dtype::size(dtype));
+        const auto chunk_layout =
+            detail::get_strided_copy_chunk_layout(shape, strides);
+        copy_chunks(src, dst, shape, strides, src_offset,
+                    chunk_layout.size, chunk_layout.begin_axis,
+                    dtype::size(dtype));
     }
 } // namespace lighter::memory::cpu
