@@ -1,4 +1,5 @@
 #include "memory/data_transfer.hpp"
+#include "cuda_utils.cuh"
 
 #include <cstddef>
 #include <cstring>
@@ -19,8 +20,8 @@ namespace lighter::memory
             return;
         }
 
-        cudaError_t e = cudaMemcpy(dst, src, size, cudaMemcpyDefault);
-        if (e != cudaSuccess)
-            throw std::runtime_error(cudaGetErrorString(e));
+        lighter::cuda::check_cuda_error(
+            cudaMemcpy(dst, src, size, cudaMemcpyDefault),
+            "CUDA data transfer failed");
     }
 } // namespace lighter::memory

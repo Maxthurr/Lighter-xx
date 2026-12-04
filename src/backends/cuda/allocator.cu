@@ -1,8 +1,8 @@
 #include "allocator.cuh"
+#include "cuda_utils.cuh"
 
 #include <cuda_runtime.h>
 #include <lighter/backend/cuda/availability.hpp>
-#include <new>
 #include <stdexcept>
 
 namespace lighter::memory::cuda
@@ -27,9 +27,8 @@ namespace lighter::memory::cuda
             throw std::runtime_error("CUDA is unavailable on this device.");
 
         void* ptr = nullptr;
-        cudaError_t err = cudaMalloc(&ptr, size);
-        if (err != cudaSuccess)
-            throw std::bad_alloc();
+        lighter::cuda::check_cuda_error(cudaMalloc(&ptr, size),
+                                        "Failed to allocate CUDA memory");
 
         return ptr;
     }

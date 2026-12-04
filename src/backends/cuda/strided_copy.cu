@@ -1,4 +1,5 @@
 #include "memory/strided_copy_utils.hpp"
+#include "cuda_utils.cuh"
 #include "strided_copy.cuh"
 
 #include <algorithm>
@@ -8,37 +9,30 @@
 #include <lighter/core/dtype.hpp>
 #include <numeric>
 #include <span>
-#include <stdexcept>
-#include <string>
 
 namespace lighter::memory::cuda
 {
     namespace
     {
-        void check_cuda_error(cudaError_t error, const char* operation)
-        {
-            if (error != cudaSuccess)
-                throw std::runtime_error(std::string(operation) + ": " +
-                                         cudaGetErrorString(error));
-        }
-
         template <class T> T* copy_to_device(std::span<const T> source)
         {
             void* device_memory = nullptr;
             const std::size_t bytes = source.size_bytes();
 
             cudaError_t error = cudaMalloc(&device_memory, bytes);
-            check_cuda_error(error, "Failed to allocate CUDA metadata");
+            lighter::cuda::check_cuda_error(
+                error, "Failed to allocate CUDA metadata");
 
             error = cudaMemcpy(device_memory, source.data(), bytes,
                                cudaMemcpyHostToDevice);
             if (error != cudaSuccess)
             {
                 const cudaError_t free_error = cudaFree(device_memory);
-                check_cuda_error(free_error,
-                                 "Failed to free CUDA metadata after copy "
-                                 "failure");
-                check_cuda_error(error, "Failed to copy metadata to CUDA");
+                lighter::cuda::check_cuda_error(
+                    free_error,
+                    "Failed to free CUDA metadata after copy failure");
+                lighter::cuda::check_cuda_error(
+                    error, "Failed to copy metadata to CUDA");
             }
 
             return static_cast<T*>(device_memory);
@@ -114,12 +108,13 @@ namespace lighter::memory::cuda
         std::size_t get_block_count(std::size_t numel)
         {
             int device = 0;
-            check_cuda_error(cudaGetDevice(&device),
-                             "Failed to get CUDA device");
+            lighter::cuda::check_cuda_error(cudaGetDevice(&device),
+                                            "Failed to get CUDA device");
 
             cudaDeviceProp properties{};
-            check_cuda_error(cudaGetDeviceProperties(&properties, device),
-                             "Failed to get CUDA device properties");
+            lighter::cuda::check_cuda_error(
+                cudaGetDeviceProperties(&properties, device),
+                "Failed to get CUDA device properties");
 
             const std::size_t max_grid_x =
                 static_cast<std::size_t>(properties.maxGridSize[0]);
@@ -151,12 +146,12 @@ namespace lighter::memory::cuda
             const cudaError_t shape_free_error = cudaFree(device_shape);
             const cudaError_t strides_free_error = cudaFree(device_strides);
 
-            check_cuda_error(launch_error,
-                             "Failed to launch strided-copy kernel");
-            check_cuda_error(shape_free_error,
-                             "Failed to free CUDA shape metadata");
-            check_cuda_error(strides_free_error,
-                             "Failed to free CUDA stride metadata");
+            lighter::cuda::check_cuda_error(
+                launch_error, "Failed to launch strided-copy kernel");
+            lighter::cuda::check_cuda_error(
+                shape_free_error, "Failed to free CUDA shape metadata");
+            lighter::cuda::check_cuda_error(
+                strides_free_error, "Failed to free CUDA stride metadata");
         }
     } // namespace
 
