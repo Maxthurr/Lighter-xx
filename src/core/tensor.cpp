@@ -1,6 +1,7 @@
 #include "memory/data_transfer.hpp"
 #include "memory/strided_copy.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <lighter/core/device.hpp>
 #include <lighter/core/dtype.hpp>
@@ -17,9 +18,6 @@ namespace lighter
     {
         TensorMetadata make_metadata(std::vector<std::size_t> shape)
         {
-            if (!shape.size())
-                throw std::invalid_argument("Tensor shape cannot be empty.");
-
             std::size_t size = 1;
             for (const std::size_t dim : shape)
             {
@@ -39,9 +37,10 @@ namespace lighter
                     "Tensor element count exceeds ptrdiff_t range.");
 
             std::vector<std::ptrdiff_t> strides(shape.size(), 1);
-            for (std::size_t i = shape.size() - 1; i > 0; --i)
-                strides[i - 1] =
-                    strides[i] * static_cast<std::ptrdiff_t>(shape[i]);
+            for (std::size_t i = shape.size(); i > 1; --i)
+                strides[i - 2] =
+                    strides[i - 1] *
+                    static_cast<std::ptrdiff_t>(shape[i - 1]);
 
             return {std::move(shape), std::move(strides), size};
         }
@@ -172,6 +171,14 @@ namespace lighter
 
         t.metadata_.shape = {size()};
         t.metadata_.strides = {flattened_stride};
+        return t;
+    }
+
+    Tensor Tensor::T() const
+    {
+        Tensor t{*this};
+        std::reverse(t.metadata_.shape.begin(), t.metadata_.shape.end());
+        std::reverse(t.metadata_.strides.begin(), t.metadata_.strides.end());
         return t;
     }
 
