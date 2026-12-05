@@ -59,7 +59,8 @@ namespace lighter
         // Tensor view operations
         Tensor flatten() const;
         Tensor T() const;
-        Tensor squeeze(std::ptrdiff_t dim) const;
+        Tensor
+        squeeze(const std::optional<std::ptrdiff_t> dim = std::nullopt) const;
         Tensor unsqueeze(std::ptrdiff_t dim) const;
 
         template <typename... Indices>

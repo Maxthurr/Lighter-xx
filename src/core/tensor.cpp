@@ -226,6 +226,75 @@ namespace lighter
         return t;
     }
 
+    Tensor Tensor::squeeze(const std::optional<std::ptrdiff_t> dim) const
+    {
+        if (dim.has_value())
+        {
+            std::ptrdiff_t d = dim.value();
+            const auto ndims = static_cast<std::ptrdiff_t>(ndim());
+            if (d < 0)
+                d += ndims;
+
+            if (d < 0 || d >= ndims)
+                throw std::invalid_argument("Index out of bounds");
+
+            Tensor t{*this};
+            if (metadata_.shape[d] == 1)
+            {
+                t.metadata_.shape.erase(t.metadata_.shape.begin() + d);
+                t.metadata_.strides.erase(t.metadata_.strides.begin() + d);
+            }
+
+            return t;
+        }
+        else
+        {
+            Tensor t{*this};
+
+            std::vector<std::size_t> new_shape;
+            std::vector<std::ptrdiff_t> new_strides;
+
+            for (std::size_t i = 0; i < ndim(); ++i)
+            {
+                const auto d = shape()[i];
+                if (d != 1)
+                {
+                    new_shape.push_back(d);
+                    new_strides.push_back(strides()[i]);
+                }
+            }
+
+            t.metadata_.shape = new_shape;
+            t.metadata_.strides = new_strides;
+
+            return t;
+        }
+    }
+
+    Tensor Tensor::unsqueeze(std::ptrdiff_t dim) const
+    {
+        const auto ndims = static_cast<std::ptrdiff_t>(ndim());
+        if (dim < 0)
+            dim += ndims + 1;
+
+        if (dim < 0 || dim > ndims)
+            throw std::invalid_argument("Index out of bounds");
+
+        Tensor t{*this};
+
+        const auto stride =
+            dim < ndims ?
+                checked_multiply(strides()[dim],
+                                 static_cast<std::ptrdiff_t>(shape()[dim]),
+                                 "the unsqueeze stride") :
+                1;
+
+        t.metadata_.shape.emplace(t.shape().begin() + dim, 1);
+        t.metadata_.strides.emplace(t.strides().begin() + dim, stride);
+
+        return t;
+    }
+
     void Tensor::get_item(void* dst, std::size_t size) const
     {
         const std::size_t byte_offset = metadata_.offset * itemsize();
