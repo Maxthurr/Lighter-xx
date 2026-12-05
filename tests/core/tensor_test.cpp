@@ -311,6 +311,70 @@ TEST(TensorTest, SupportsZeroSizedDimensions)
     EXPECT_EQ(tensor.bytes(), 0);
 }
 
+TEST(TensorTest, IntegerIndexRemovesAxisAndUpdatesOffset)
+{
+    const lighter::Tensor tensor({3, 4});
+
+    const lighter::Tensor view = tensor[1];
+
+    EXPECT_EQ(view.shape(), (std::vector<std::size_t>{4}));
+    EXPECT_EQ(view.strides(), (std::vector<std::ptrdiff_t>{1}));
+    EXPECT_EQ(view.offset(), 4);
+    EXPECT_EQ(view.size(), 4);
+}
+
+TEST(TensorTest, IntegerIndexSupportsNegativeIndices)
+{
+    const lighter::Tensor tensor({3, 4});
+
+    const lighter::Tensor view = tensor[-1];
+
+    EXPECT_EQ(view.shape(), (std::vector<std::size_t>{4}));
+    EXPECT_EQ(view.offset(), 8);
+}
+
+TEST(TensorTest, MultipleIntegerIndicesProduceScalarView)
+{
+    const lighter::Tensor tensor({3, 4});
+
+    const lighter::Tensor view = tensor[1, 2];
+
+    EXPECT_TRUE(view.shape().empty());
+    EXPECT_TRUE(view.strides().empty());
+    EXPECT_EQ(view.offset(), 6);
+    EXPECT_EQ(view.size(), 1);
+}
+
+TEST(TensorTest, IntegerIndexRejectsOutOfBoundsValues)
+{
+    const lighter::Tensor tensor({3});
+
+    EXPECT_THROW((tensor[3]), std::out_of_range);
+    EXPECT_THROW((tensor[-4]), std::out_of_range);
+    EXPECT_THROW((tensor[std::numeric_limits<std::size_t>::max()]),
+                 std::out_of_range);
+}
+
+TEST(TensorTest, NewAxisInsertsDimensionAtRequestedPosition)
+{
+    const lighter::Tensor tensor({2, 3});
+
+    const lighter::Tensor leading_axis = tensor[lighter::NewAxis{}, 1];
+    EXPECT_EQ(leading_axis.shape(), (std::vector<std::size_t>{1, 3}));
+    EXPECT_EQ(leading_axis.strides(), (std::vector<std::ptrdiff_t>{6, 1}));
+    EXPECT_EQ(leading_axis.offset(), 3);
+
+    const lighter::Tensor middle_axis = tensor[1, lighter::NewAxis{}];
+    EXPECT_EQ(middle_axis.shape(), (std::vector<std::size_t>{1, 3}));
+    EXPECT_EQ(middle_axis.strides(), (std::vector<std::ptrdiff_t>{3, 1}));
+    EXPECT_EQ(middle_axis.offset(), 3);
+
+    const lighter::Tensor trailing_axis = tensor[1, 2, lighter::NewAxis{}];
+    EXPECT_EQ(trailing_axis.shape(), (std::vector<std::size_t>{1}));
+    EXPECT_EQ(trailing_axis.strides(), (std::vector<std::ptrdiff_t>{1}));
+    EXPECT_EQ(trailing_axis.offset(), 5);
+}
+
 TEST(TensorTest, SliceUsesClampedBoundsAndStep)
 {
     const lighter::Tensor tensor({4, 5});
