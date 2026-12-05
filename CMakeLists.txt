@@ -39,17 +39,26 @@ find_package(TBB CONFIG REQUIRED)
 # Memory and core libraries
 # ============================================================
 
+add_library(lighter_base INTERFACE)
+
+add_library(Lighter::Base ALIAS lighter_base)
+
+target_compile_features(lighter_base INTERFACE cxx_std_23)
+
+target_include_directories(lighter_base
+    INTERFACE
+        ${PROJECT_SOURCE_DIR}/include
+)
+
 add_library(lighter_memory STATIC
     src/memory/storage.cpp
 )
 
 add_library(Lighter::Memory ALIAS lighter_memory)
 
-target_compile_features(lighter_memory PUBLIC cxx_std_23)
-
-target_include_directories(lighter_memory
+target_link_libraries(lighter_memory
     PUBLIC
-        ${PROJECT_SOURCE_DIR}/include
+        Lighter::Base
 )
 
 add_library(lighter_core STATIC
@@ -58,11 +67,7 @@ add_library(lighter_core STATIC
 
 add_library(Lighter::Core ALIAS lighter_core)
 
-target_compile_features(lighter_core PUBLIC cxx_std_23)
-
 target_include_directories(lighter_core
-    PUBLIC
-        ${PROJECT_SOURCE_DIR}/include
     PRIVATE
         ${PROJECT_SOURCE_DIR}/src
 )
@@ -92,7 +97,7 @@ target_include_directories(lighter_cpu
 
 target_link_libraries(lighter_cpu
     PUBLIC
-        Lighter::Core
+        Lighter::Base
         TBB::tbb
 )
 
@@ -138,7 +143,7 @@ if (LIGHTER_ENABLE_CUDA)
 
     target_link_libraries(lighter_cuda
         PUBLIC
-            Lighter::Core
+            Lighter::Base
         PRIVATE
             CUDA::cudart
     )
@@ -171,8 +176,6 @@ add_library(lighter_runtime STATIC
 
 add_library(Lighter::Runtime ALIAS lighter_runtime)
 
-target_compile_features(lighter_runtime PUBLIC cxx_std_23)
-
 target_include_directories(lighter_runtime
     PRIVATE
         ${PROJECT_SOURCE_DIR}/src
@@ -180,8 +183,28 @@ target_include_directories(lighter_runtime
 
 target_link_libraries(lighter_runtime
     PUBLIC
-        Lighter::Core
+        Lighter::Base
         Lighter::CPU
+)
+
+target_link_libraries(lighter_core
+    PUBLIC
+        Lighter::Runtime
+)
+
+target_link_libraries(lighter_memory
+    PUBLIC
+        Lighter::Runtime
+)
+
+add_library(lighter INTERFACE)
+
+add_library(Lighter::Lighter ALIAS lighter)
+
+target_link_libraries(lighter
+    INTERFACE
+        Lighter::Core
+        Lighter::Runtime
 )
 
 if (LIGHTER_ENABLE_CUDA)
@@ -211,7 +234,7 @@ if (LIGHTER_BUILD_TESTS)
 
         target_link_libraries(lighter_tests
             PRIVATE
-                Lighter::Runtime
+                Lighter::Lighter
                 GTest::gtest_main
         )
 
