@@ -133,6 +133,11 @@ namespace lighter
         , storage_(compute_bytes(metadata_.size, dtype), device)
     {}
 
+    void Tensor::copy_from_host(const void* source)
+    {
+        memory::transfer_data(source, Device::CPU, data(), device(), bytes());
+    }
+
     Tensor Tensor::empty(std::vector<std::size_t> shape, DType dtype,
                          Device device)
     {

@@ -11,6 +11,7 @@
 #include <lighter/core/dtype.hpp>
 #include <lighter/memory/storage.hpp>
 #include <limits>
+#include <memory>
 #include <stdexcept>
 #include <string_view>
 #include <type_traits>
@@ -59,6 +60,21 @@ namespace lighter
                     "Tensor indexing overflow while calculating the offset.");
 
             return lhs + rhs;
+        }
+
+        template <typename T, typename CopyToStorage>
+        void vector_to_storage(const std::vector<T>& source,
+                               CopyToStorage&& copy_to_storage)
+        {
+            if constexpr (std::same_as<T, bool>)
+            {
+                auto contiguous_source = std::make_unique<bool[]>(source.size());
+                std::copy(source.begin(), source.end(),
+                          contiguous_source.get());
+                copy_to_storage(contiguous_source.get());
+            }
+            else
+                copy_to_storage(source.data());
         }
 
         inline std::ptrdiff_t normalize_index(std::ptrdiff_t index,
@@ -233,6 +249,24 @@ namespace lighter
                           "Unsupported tensor index type.");
         }
     } // namespace
+
+    template <typename DataType>
+    Tensor::Tensor(std::vector<DataType> data,
+                   std::vector<std::size_t> shape,
+                   Device device)
+        requires requires { dtype::dtype_of_v<DataType>; }
+        : Tensor(std::move(shape), dtype::dtype_of_v<DataType>, device)
+    {
+        if (size() != data.size())
+            throw std::invalid_argument(
+                std::format("Data size does not match given shape, expected {} "
+                            "but got {} elements",
+                            size(), data.size()));
+
+        vector_to_storage(data, [this](const void* source) {
+            copy_from_host(source);
+        });
+    }
 
     template <typename... Indices>
     Tensor Tensor::operator[](Indices&&... indices) const

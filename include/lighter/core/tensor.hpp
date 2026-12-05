@@ -35,7 +35,8 @@ namespace lighter
 
         template <typename T>
         Tensor(std::vector<T> data, std::vector<std::size_t> shape,
-               Device device = Device::CPU);
+               Device device = Device::CPU)
+            requires requires { dtype::dtype_of_v<T>; };
 
         Tensor(const Tensor&) = default;
         Tensor& operator=(const Tensor&) = default;
@@ -113,6 +114,7 @@ namespace lighter
 #endif
 
         void get_item(void* dst, std::size_t size) const;
+        void copy_from_host(const void* source);
 
         DType dtype_;
         TensorMetadata metadata_;
