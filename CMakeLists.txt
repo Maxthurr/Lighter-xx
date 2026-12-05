@@ -59,11 +59,9 @@ target_compile_options(lighter_project_warnings
         "$<$<COMPILE_LANG_AND_ID:CUDA,NVIDIA>:--Werror=all-warnings>"
 )
 
-add_library(lighter_memory STATIC
+add_library(lighter_memory OBJECT
     src/memory/storage.cpp
 )
-
-add_library(Lighter::Memory ALIAS lighter_memory)
 
 target_link_libraries(lighter_memory
     PUBLIC
@@ -72,11 +70,9 @@ target_link_libraries(lighter_memory
         lighter_project_warnings
 )
 
-add_library(lighter_core STATIC
+add_library(lighter_core OBJECT
     src/core/tensor.cpp
 )
-
-add_library(Lighter::Core ALIAS lighter_core)
 
 target_include_directories(lighter_core
     PRIVATE
@@ -85,7 +81,7 @@ target_include_directories(lighter_core
 
 target_link_libraries(lighter_core
     PUBLIC
-        Lighter::Memory
+        lighter_memory
     PRIVATE
         lighter_project_warnings
 )
@@ -94,14 +90,12 @@ target_link_libraries(lighter_core
 # CPU backend
 # ============================================================
 
-add_library(lighter_cpu STATIC
+add_library(lighter_cpu OBJECT
     src/backends/cpu/allocator.cpp
     src/backends/cpu/arithmetic.cpp
     src/backends/cpu/strided_copy.cpp
     src/backends/cpu/zero_memory.cpp
 )
-
-add_library(Lighter::CPU ALIAS lighter_cpu)
 
 target_include_directories(lighter_cpu
     PRIVATE
@@ -140,7 +134,7 @@ if (LIGHTER_ENABLE_CUDA)
 
     find_package(CUDAToolkit REQUIRED)
 
-    add_library(lighter_cuda STATIC
+    add_library(lighter_cuda OBJECT
         src/backends/cuda/allocator.cu
         src/backends/cuda/arithmetic.cu
         src/backends/cuda/data_transfer.cu
@@ -148,8 +142,6 @@ if (LIGHTER_ENABLE_CUDA)
         src/backends/cuda/strided_copy.cu
         src/backends/cuda/zero_memory.cu
     )
-
-    add_library(Lighter::CUDA ALIAS lighter_cuda)
 
     target_include_directories(lighter_cuda
         PRIVATE
@@ -184,13 +176,11 @@ endif()
 # Runtime dispatch
 # ============================================================
 
-add_library(lighter_runtime STATIC
+add_library(lighter_runtime OBJECT
     src/memory/allocator.cpp
     src/memory/strided_copy.cpp
     src/memory/zero_memory.cpp
 )
-
-add_library(Lighter::Runtime ALIAS lighter_runtime)
 
 target_include_directories(lighter_runtime
     PRIVATE
@@ -200,34 +190,54 @@ target_include_directories(lighter_runtime
 target_link_libraries(lighter_runtime
     PUBLIC
         Lighter::Base
-        Lighter::CPU
+        lighter_cpu
     PRIVATE
         lighter_project_warnings
 )
 
 target_link_libraries(lighter_core
     PUBLIC
-        Lighter::Runtime
+        lighter_runtime
 )
 
 target_link_libraries(lighter_memory
     PUBLIC
-        Lighter::Runtime
+        lighter_runtime
 )
 
-add_library(lighter INTERFACE)
+set(LIGHTER_COMPONENT_TARGETS
+    lighter_memory
+    lighter_core
+    lighter_cpu
+    lighter_runtime
+)
+
+if (LIGHTER_ENABLE_CUDA)
+    list(APPEND LIGHTER_COMPONENT_TARGETS lighter_cuda)
+endif()
+
+set_target_properties(${LIGHTER_COMPONENT_TARGETS} PROPERTIES
+    POSITION_INDEPENDENT_CODE ON
+)
+
+add_library(lighter SHARED)
 
 add_library(Lighter::Lighter ALIAS lighter)
 
+foreach(component_target IN LISTS LIGHTER_COMPONENT_TARGETS)
+    target_sources(lighter PRIVATE "$<TARGET_OBJECTS:${component_target}>")
+endforeach()
+
 target_link_libraries(lighter
-    INTERFACE
-        Lighter::Core
-        Lighter::Runtime
+    PUBLIC
+        Lighter::Base
+    PRIVATE
+        TBB::tbb
 )
 
 if (LIGHTER_ENABLE_CUDA)
     target_compile_definitions(lighter_runtime PRIVATE LIGHTER_ENABLE_CUDA)
-    target_link_libraries(lighter_runtime PUBLIC Lighter::CUDA)
+    target_link_libraries(lighter PRIVATE CUDA::cudart)
 endif()
 
 # ============================================================
@@ -237,7 +247,8 @@ endif()
 if (LIGHTER_BUILD_TESTS)
     enable_testing()
 
-    target_compile_definitions(lighter_core PUBLIC LIGHTER_ENABLE_TEST_ACCESS)
+    target_compile_definitions(lighter_core PRIVATE LIGHTER_ENABLE_TEST_ACCESS)
+    target_compile_definitions(lighter PUBLIC LIGHTER_ENABLE_TEST_ACCESS)
 
     file(GLOB_RECURSE LIGHTER_TEST_SOURCES CONFIGURE_DEPENDS
         "${PROJECT_SOURCE_DIR}/tests/*.cpp"
@@ -264,6 +275,7 @@ if (LIGHTER_BUILD_TESTS)
 
         if (LIGHTER_ENABLE_CUDA)
             target_compile_definitions(lighter_tests PRIVATE LIGHTER_ENABLE_CUDA)
+            target_link_libraries(lighter_tests PRIVATE CUDA::cudart)
         endif()
 
         include(GoogleTest)
