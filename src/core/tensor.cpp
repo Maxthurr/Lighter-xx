@@ -18,17 +18,20 @@ namespace lighter
     {
         TensorMetadata make_metadata(std::vector<std::size_t> shape)
         {
-            std::size_t size = 1;
-            for (const std::size_t dim : shape)
-            {
-                if (dim == 0)
-                    throw std::invalid_argument(
-                        "Tensor shape cannot contain zero dimensions.");
-                if (size > std::numeric_limits<std::size_t>::max() / dim)
-                    throw std::overflow_error(
-                        "Tensor element count overflows size_t.");
+            const bool has_zero_dimension =
+                std::ranges::find(shape, 0) != shape.end();
 
-                size *= dim;
+            std::size_t size = has_zero_dimension ? 0 : 1;
+            if (!has_zero_dimension)
+            {
+                for (const std::size_t dim : shape)
+                {
+                    if (size > std::numeric_limits<std::size_t>::max() / dim)
+                        throw std::overflow_error(
+                            "Tensor element count overflows size_t.");
+
+                    size *= dim;
+                }
             }
 
             if (size > static_cast<std::size_t>(
@@ -37,10 +40,25 @@ namespace lighter
                     "Tensor element count exceeds ptrdiff_t range.");
 
             std::vector<std::ptrdiff_t> strides(shape.size(), 1);
-            for (std::size_t i = shape.size(); i > 1; --i)
-                strides[i - 2] =
-                    strides[i - 1] *
-                    static_cast<std::ptrdiff_t>(shape[i - 1]);
+            std::ptrdiff_t stride = 1;
+            for (std::size_t i = shape.size(); i > 0; --i)
+            {
+                const std::size_t axis = i - 1;
+                if (shape[axis] >
+                    static_cast<std::size_t>(
+                        std::numeric_limits<std::ptrdiff_t>::max()))
+                    throw std::overflow_error(
+                        "Tensor dimension exceeds ptrdiff_t range.");
+
+                strides[axis] = stride;
+                const auto dimension = static_cast<std::ptrdiff_t>(shape[axis]);
+                if (dimension != 0 &&
+                    stride >
+                        std::numeric_limits<std::ptrdiff_t>::max() / dimension)
+                    throw std::overflow_error("Tensor stride overflows.");
+
+                stride *= dimension;
+            }
 
             return {std::move(shape), std::move(strides), size};
         }
@@ -117,6 +135,8 @@ namespace lighter
     Tensor Tensor::copy() const
     {
         Tensor t{shape(), dtype(), device()};
+        if (size() == 0)
+            return t;
 
         if (is_contiguous(*this))
         {
@@ -138,6 +158,8 @@ namespace lighter
             return *this;
 
         Tensor t{metadata_.shape, dtype_, device};
+        if (bytes() == 0)
+            return t;
 
         lighter::memory::transfer_data(data(), this->device(), t.data(), device,
                                        bytes());
