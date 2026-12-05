@@ -375,6 +375,53 @@ TEST(TensorTest, NewAxisInsertsDimensionAtRequestedPosition)
     EXPECT_EQ(trailing_axis.offset(), 5);
 }
 
+TEST(TensorTest, SqueezeWithoutDimensionRemovesAllSingletonDimensions)
+{
+    const lighter::Tensor tensor({1, 2, 1, 3});
+
+    const lighter::Tensor view = tensor.squeeze();
+
+    EXPECT_EQ(view.shape(), (std::vector<std::size_t>{2, 3}));
+    EXPECT_EQ(view.strides(), (std::vector<std::ptrdiff_t>{3, 1}));
+    EXPECT_EQ(view.size(), tensor.size());
+    EXPECT_EQ(view.data(), tensor.data());
+}
+
+TEST(TensorTest, UnsqueezeInsertsDimensionAndStride)
+{
+    const lighter::Tensor tensor({2, 3});
+
+    const lighter::Tensor leading = tensor.unsqueeze(0);
+    EXPECT_EQ(leading.shape(), (std::vector<std::size_t>{1, 2, 3}));
+    EXPECT_EQ(leading.strides(), (std::vector<std::ptrdiff_t>{6, 3, 1}));
+
+    const lighter::Tensor middle = tensor.unsqueeze(1);
+    EXPECT_EQ(middle.shape(), (std::vector<std::size_t>{2, 1, 3}));
+    EXPECT_EQ(middle.strides(), (std::vector<std::ptrdiff_t>{3, 3, 1}));
+
+    const lighter::Tensor trailing = tensor.unsqueeze(2);
+    EXPECT_EQ(trailing.shape(), (std::vector<std::size_t>{2, 3, 1}));
+    EXPECT_EQ(trailing.strides(), (std::vector<std::ptrdiff_t>{3, 1, 1}));
+
+    const lighter::Tensor negative_trailing = tensor.unsqueeze(-1);
+    EXPECT_EQ(negative_trailing.shape(), trailing.shape());
+    EXPECT_EQ(negative_trailing.strides(), trailing.strides());
+
+    const lighter::Tensor negative_leading = tensor.unsqueeze(-3);
+    EXPECT_EQ(negative_leading.shape(), leading.shape());
+    EXPECT_EQ(negative_leading.strides(), leading.strides());
+
+    EXPECT_EQ(trailing.data(), tensor.data());
+}
+
+TEST(TensorTest, UnsqueezeRejectsDimensionsOutsideValidRange)
+{
+    const lighter::Tensor tensor({2, 3});
+
+    EXPECT_THROW(tensor.unsqueeze(-4), std::invalid_argument);
+    EXPECT_THROW(tensor.unsqueeze(3), std::invalid_argument);
+}
+
 TEST(TensorTest, SliceUsesClampedBoundsAndStep)
 {
     const lighter::Tensor tensor({4, 5});
