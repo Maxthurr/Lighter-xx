@@ -111,6 +111,16 @@ TEST(TensorTest, ComputesContiguousRowMajorStrides)
     EXPECT_EQ(tensor.strides(), (std::vector<std::ptrdiff_t>{12, 4, 1}));
 }
 
+TEST(TensorTest, ZerosInitializesTensorData)
+{
+    const lighter::Tensor tensor = lighter::Tensor::zeros({2, 3});
+
+    EXPECT_EQ(tensor.shape(), (std::vector<std::size_t>{2, 3}));
+    EXPECT_EQ(tensor.size(), 6);
+    for (std::size_t i = 0; i < tensor.size(); ++i)
+        EXPECT_FLOAT_EQ(static_cast<const float*>(tensor.data())[i], 0.0f);
+}
+
 TEST(TensorTest, SupportsZeroDimensionalScalar)
 {
     lighter::Tensor scalar(std::vector<std::size_t>{});
