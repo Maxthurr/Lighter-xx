@@ -45,12 +45,21 @@ namespace lighter
 
         ~Tensor() = default;
 
+        static Tensor empty(std::vector<std::size_t> shape,
+                            DType dtype = DType::FLOAT32,
+                            Device device = Device::CPU);
+        static Tensor zeros(std::vector<std::size_t> shape,
+                            DType dtype = DType::FLOAT32,
+                            Device device = Device::CPU);
+
         Tensor copy() const;
         Tensor to(Device device) const;
 
         // Tensor view operations
         Tensor flatten() const;
         Tensor T() const;
+        Tensor squeeze(std::ptrdiff_t dim) const;
+        Tensor unsqueeze(std::ptrdiff_t dim) const;
 
         template <typename... Indices>
         Tensor operator[](Indices&&... indices) const

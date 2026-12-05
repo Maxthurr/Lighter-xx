@@ -1,5 +1,6 @@
 #include "memory/data_transfer.hpp"
 #include "memory/strided_copy.hpp"
+#include "memory/zero_memory.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -131,6 +132,22 @@ namespace lighter
         , metadata_(make_metadata(shape))
         , storage_(compute_bytes(metadata_.size, dtype), device)
     {}
+
+    Tensor Tensor::empty(std::vector<std::size_t> shape, DType dtype,
+                         Device device)
+    {
+        return {shape, dtype, device};
+    }
+
+    Tensor Tensor::zeros(std::vector<std::size_t> shape, DType dtype,
+                         Device device)
+    {
+        Tensor t{shape, dtype, device};
+        if (t.bytes())
+            memory::zero_memory(t.data(), device, t.bytes());
+
+        return t;
+    }
 
     Tensor Tensor::copy() const
     {
