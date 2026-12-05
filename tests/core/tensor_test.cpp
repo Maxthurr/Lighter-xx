@@ -1,12 +1,10 @@
 #include "memory/data_transfer.hpp"
 
-#include <lighter/core/tensor.hpp>
-
-#include <gtest/gtest.h>
-
 #include <algorithm>
 #include <cstddef>
+#include <gtest/gtest.h>
 #include <initializer_list>
+#include <lighter/core/tensor.hpp>
 #include <limits>
 #include <stdexcept>
 #include <utility>
@@ -30,8 +28,8 @@ namespace lighter
             for (const std::size_t dim : shape)
                 size *= dim;
 
-            view.metadata_ = {
-                std::move(shape), std::move(strides), size, offset};
+            view.metadata_ = {std::move(shape), std::move(strides), size,
+                              offset};
             return view;
         }
     };
@@ -39,11 +37,12 @@ namespace lighter
 
 namespace
 {
-    void expect_flattened_view_copy(
-        lighter::Device device, const std::vector<float>& source,
-        std::vector<std::size_t> view_shape,
-        std::vector<std::ptrdiff_t> view_strides, std::size_t view_offset,
-        const std::vector<float>& expected)
+    void expect_flattened_view_copy(lighter::Device device,
+                                    const std::vector<float>& source,
+                                    std::vector<std::size_t> view_shape,
+                                    std::vector<std::ptrdiff_t> view_strides,
+                                    std::size_t view_offset,
+                                    const std::vector<float>& expected)
     {
         lighter::Tensor backing({source.size()});
         auto* backing_data = static_cast<float*>(backing.data());
@@ -61,8 +60,7 @@ namespace
             const lighter::Tensor flattened = view.flatten();
             EXPECT_EQ(flattened.shape(),
                       (std::vector<std::size_t>{expected.size()}));
-            EXPECT_EQ(flattened.strides(),
-                      (std::vector<std::ptrdiff_t>{1}));
+            EXPECT_EQ(flattened.strides(), (std::vector<std::ptrdiff_t>{1}));
             EXPECT_NE(flattened.data(), view.data());
 
             std::vector<float> actual(expected.size());
@@ -110,8 +108,7 @@ TEST(TensorTest, ComputesContiguousRowMajorStrides)
     const lighter::Tensor tensor({2, 3, 4});
 
     EXPECT_EQ(tensor.size(), 24);
-    EXPECT_EQ(tensor.strides(),
-              (std::vector<std::ptrdiff_t>{12, 4, 1}));
+    EXPECT_EQ(tensor.strides(), (std::vector<std::ptrdiff_t>{12, 4, 1}));
 }
 
 TEST(TensorTest, SupportsZeroDimensionalScalar)
@@ -183,8 +180,8 @@ TEST(TensorTest, FlattenSingleElementTensor)
 TEST(TensorTest, TLeavesOneDimensionalViewUnchanged)
 {
     const lighter::Tensor backing({6});
-    const lighter::Tensor view = lighter::TensorTestAccess::make_view(
-        backing, {3}, {2}, 1);
+    const lighter::Tensor view =
+        lighter::TensorTestAccess::make_view(backing, {3}, {2}, 1);
 
     const lighter::Tensor transposed = view.T();
 
@@ -213,8 +210,8 @@ TEST(TensorTest, TSwapsTwoDimensionalShapeAndStrides)
 TEST(TensorTest, TReversesAllDimensionsAndPreservesOffset)
 {
     const lighter::Tensor backing({30});
-    const lighter::Tensor view = lighter::TensorTestAccess::make_view(
-        backing, {2, 3, 4}, {12, 4, 1}, 2);
+    const lighter::Tensor view =
+        lighter::TensorTestAccess::make_view(backing, {2, 3, 4}, {12, 4, 1}, 2);
 
     const lighter::Tensor transposed = view.T();
 
@@ -231,8 +228,8 @@ TEST(TensorTest, TTransposesNoncontiguousOffsetViewLogically)
     for (std::size_t i = 0; i < backing.size(); ++i)
         values[i] = static_cast<float>(i);
 
-    const lighter::Tensor view = lighter::TensorTestAccess::make_view(
-        backing, {2, 3}, {4, 1}, 1);
+    const lighter::Tensor view =
+        lighter::TensorTestAccess::make_view(backing, {2, 3}, {4, 1}, 1);
     const lighter::Tensor transposed = view.T();
 
     EXPECT_EQ(transposed.shape(), (std::vector<std::size_t>{3, 2}));
@@ -241,9 +238,9 @@ TEST(TensorTest, TTransposesNoncontiguousOffsetViewLogically)
     EXPECT_EQ(transposed.data(), view.data());
 
     const lighter::Tensor copied = transposed.copy();
-    EXPECT_EQ(std::vector<float>(
-                  static_cast<const float*>(copied.data()),
-                  static_cast<const float*>(copied.data()) + copied.size()),
+    EXPECT_EQ(std::vector<float>(static_cast<const float*>(copied.data()),
+                                 static_cast<const float*>(copied.data()) +
+                                     copied.size()),
               (std::vector<float>{1.0f, 5.0f, 2.0f, 6.0f, 3.0f, 7.0f}));
 }
 
@@ -254,8 +251,8 @@ TEST(TensorTest, CopyContiguousViewHonorsStorageOffset)
     for (std::size_t i = 0; i < backing.size(); ++i)
         values[i] = static_cast<float>(i);
 
-    const lighter::Tensor view = lighter::TensorTestAccess::make_view(
-        backing, {2, 3}, {3, 1}, 1);
+    const lighter::Tensor view =
+        lighter::TensorTestAccess::make_view(backing, {2, 3}, {3, 1}, 1);
     const lighter::Tensor copied = view.copy();
 
     EXPECT_EQ(copied.shape(), view.shape());
@@ -271,60 +268,123 @@ TEST(TensorTest, CopyNoncontiguousOneDimensionalViewUsesStride)
     for (std::size_t i = 0; i < backing.size(); ++i)
         values[i] = static_cast<float>(i);
 
-    const lighter::Tensor view = lighter::TensorTestAccess::make_view(
-        backing, {3}, {2}, 1);
+    const lighter::Tensor view =
+        lighter::TensorTestAccess::make_view(backing, {3}, {2}, 1);
     const lighter::Tensor copied = view.copy();
 
     EXPECT_EQ(copied.shape(), view.shape());
     EXPECT_NE(copied.data(), view.data());
-    EXPECT_EQ(
-        std::vector<float>(static_cast<const float*>(copied.data()),
-                           static_cast<const float*>(copied.data()) + 3),
-        (std::vector<float>{1.0f, 3.0f, 5.0f}));
+    EXPECT_EQ(std::vector<float>(static_cast<const float*>(copied.data()),
+                                 static_cast<const float*>(copied.data()) + 3),
+              (std::vector<float>{1.0f, 3.0f, 5.0f}));
 }
 
 TEST(TensorTest, FlattenGappedViewCopiesLogicalElements)
 {
-    expect_flattened_view_copy(
-        lighter::Device::CPU, {0, 1, 2, 3, 4, 5, 6, 7},
-        {2, 3}, {4, 1}, 1, {1, 2, 3, 5, 6, 7});
+    expect_flattened_view_copy(lighter::Device::CPU, {0, 1, 2, 3, 4, 5, 6, 7},
+                               {2, 3}, {4, 1}, 1, {1, 2, 3, 5, 6, 7});
 }
 
 TEST(TensorTest, FlattenTransposedViewCopiesLogicalElements)
 {
-    expect_flattened_view_copy(
-        lighter::Device::CPU, {0, 1, 2, 3, 4, 5},
-        {2, 3}, {1, 2}, 0, {0, 2, 4, 1, 3, 5});
+    expect_flattened_view_copy(lighter::Device::CPU, {0, 1, 2, 3, 4, 5}, {2, 3},
+                               {1, 2}, 0, {0, 2, 4, 1, 3, 5});
 }
 
-TEST(TensorTest, RejectsZeroSizedDimensions)
+TEST(TensorTest, SupportsZeroSizedDimensions)
 {
-    EXPECT_THROW(lighter::Tensor({2, 0, 3}),
-                 std::invalid_argument);
+    const lighter::Tensor tensor({2, 0, 3});
+
+    EXPECT_EQ(tensor.shape(), (std::vector<std::size_t>{2, 0, 3}));
+    EXPECT_EQ(tensor.strides(), (std::vector<std::ptrdiff_t>{0, 3, 1}));
+    EXPECT_EQ(tensor.size(), 0);
+    EXPECT_EQ(tensor.bytes(), 0);
+}
+
+TEST(TensorTest, SliceUsesClampedBoundsAndStep)
+{
+    const lighter::Tensor tensor({4, 5});
+
+    const lighter::Tensor view = tensor[lighter::Slice{1, 100, 2}];
+
+    EXPECT_EQ(view.shape(), (std::vector<std::size_t>{2, 5}));
+    EXPECT_EQ(view.strides(), (std::vector<std::ptrdiff_t>{10, 1}));
+    EXPECT_EQ(view.offset(), 5);
+    EXPECT_EQ(view.size(), 10);
+}
+
+TEST(TensorTest, SliceSupportsNegativeStep)
+{
+    const lighter::Tensor tensor({4});
+
+    const lighter::Tensor view =
+        tensor[lighter::Slice{std::nullopt, std::nullopt, -1}];
+
+    EXPECT_EQ(view.shape(), (std::vector<std::size_t>{4}));
+    EXPECT_EQ(view.strides(), (std::vector<std::ptrdiff_t>{-1}));
+    EXPECT_EQ(view.offset(), 3);
+}
+
+TEST(TensorTest, SliceNormalizesNegativeBoundsAndRoundsUpLength)
+{
+    const lighter::Tensor tensor({6});
+
+    const lighter::Tensor view = tensor[lighter::Slice{-5, -1, 2}];
+
+    EXPECT_EQ(view.shape(), (std::vector<std::size_t>{2}));
+    EXPECT_EQ(view.strides(), (std::vector<std::ptrdiff_t>{2}));
+    EXPECT_EQ(view.offset(), 1);
+}
+
+TEST(TensorTest, SliceRejectsZeroStep)
+{
+    const lighter::Tensor tensor({4});
+
+    EXPECT_THROW((tensor[lighter::Slice{0, 4, 0}]), std::invalid_argument);
+}
+
+TEST(TensorTest, SliceCanProduceEmptyView)
+{
+    const lighter::Tensor tensor({4});
+
+    const lighter::Tensor view = tensor[lighter::Slice{3, 1}];
+
+    EXPECT_EQ(view.shape(), (std::vector<std::size_t>{0}));
+    EXPECT_EQ(view.strides(), (std::vector<std::ptrdiff_t>{1}));
+    EXPECT_EQ(view.size(), 0);
+}
+
+TEST(TensorTest, CopiesZeroSizedTensor)
+{
+    const lighter::Tensor tensor({2, 0, 3});
+
+    const lighter::Tensor copied = tensor.copy();
+
+    EXPECT_EQ(copied.shape(), tensor.shape());
+    EXPECT_EQ(copied.size(), 0);
+    EXPECT_EQ(copied.bytes(), 0);
 }
 
 TEST(TensorTest, RejectsElementCountOverflow)
 {
     const auto max = std::numeric_limits<std::size_t>::max();
-    EXPECT_THROW(
-        lighter::Tensor({max, 2}, lighter::DType::UINT8),
-        std::overflow_error);
+    EXPECT_THROW(lighter::Tensor({max, 2}, lighter::DType::UINT8),
+                 std::overflow_error);
 }
 
 TEST(TensorTest, RejectsByteCountOverflow)
 {
     const auto max = std::numeric_limits<std::size_t>::max();
     const std::size_t count = max / sizeof(double) + 1;
-    EXPECT_THROW(
-        lighter::Tensor({count}, lighter::DType::FLOAT64),
-        std::overflow_error);
+    EXPECT_THROW(lighter::Tensor({count}, lighter::DType::FLOAT64),
+                 std::overflow_error);
 }
 
 #ifdef LIGHTER_ENABLE_CUDA
 TEST(TensorTest, RejectsCUDAWhenNoDeviceIsAvailable)
 {
     if (lighter::cuda::is_available())
-                        GTEST_SKIP() << "A CUDA device is available";
+        GTEST_SKIP() << "A CUDA device is available";
 
     EXPECT_THROW(
         lighter::Tensor({1}, lighter::DType::FLOAT32, lighter::Device::CUDA),
@@ -349,17 +409,15 @@ TEST(TensorTest, FlattenCUDAContiguousTensorReturnsSharedView)
 TEST(TensorTest, FlattenGappedCUDAViewCopiesLogicalElements)
 {
     require_cuda_device();
-    expect_flattened_view_copy(
-        lighter::Device::CUDA, {0, 1, 2, 3, 4, 5, 6, 7},
-        {2, 3}, {4, 1}, 1, {1, 2, 3, 5, 6, 7});
+    expect_flattened_view_copy(lighter::Device::CUDA, {0, 1, 2, 3, 4, 5, 6, 7},
+                               {2, 3}, {4, 1}, 1, {1, 2, 3, 5, 6, 7});
 }
 
 TEST(TensorTest, FlattenTransposedCUDAViewCopiesLogicalElements)
 {
     require_cuda_device();
-    expect_flattened_view_copy(
-        lighter::Device::CUDA, {0, 1, 2, 3, 4, 5},
-        {2, 3}, {1, 2}, 0, {0, 2, 4, 1, 3, 5});
+    expect_flattened_view_copy(lighter::Device::CUDA, {0, 1, 2, 3, 4, 5},
+                               {2, 3}, {1, 2}, 0, {0, 2, 4, 1, 3, 5});
 }
 #else
 TEST(TensorTest, RejectsCUDAWhenSupportIsNotCompiled)
