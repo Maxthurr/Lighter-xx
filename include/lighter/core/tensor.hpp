@@ -4,10 +4,21 @@
 #include <lighter/core/device.hpp>
 #include <lighter/core/dtype.hpp>
 #include <lighter/memory/storage.hpp>
+#include <optional>
 #include <vector>
 
 namespace lighter
 {
+    struct NewAxis
+    {};
+
+    struct Slice
+    {
+        std::optional<std::ptrdiff_t> start;
+        std::optional<std::ptrdiff_t> stop;
+        std::ptrdiff_t step = 1;
+    };
+
     struct TensorMetadata
     {
         std::vector<std::size_t> shape;
@@ -40,11 +51,14 @@ namespace lighter
         // Tensor view operations
         Tensor flatten() const;
         Tensor T() const;
-        Tensor operator[](std::size_t index) const;
 
-        template <typename T>
-        T item() const
-            requires requires { dtype::dtype_of_v<T>; };
+        template <typename... Indices>
+        Tensor operator[](Indices&&... indices) const
+            requires(sizeof...(Indices) > 0);
+
+        template <typename ItemType>
+        ItemType item() const
+            requires requires { dtype::dtype_of_v<ItemType>; };
 
         [[nodiscard]] std::size_t size() const noexcept
         {
@@ -96,3 +110,5 @@ namespace lighter
         memory::Storage storage_;
     };
 } // namespace lighter
+
+#include "tensor.hxx"
