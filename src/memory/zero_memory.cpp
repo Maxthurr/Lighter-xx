@@ -1,4 +1,4 @@
-#include "zero_memory.hpp"
+#include "memory/zero_memory.hpp"
 
 #include "backends/cpu/zero_memory.hpp"
 #if defined(LIGHTER_ENABLE_CUDA)
@@ -6,7 +6,6 @@
 #endif
 
 #include <lighter/core/device.hpp>
-#include <lighter/core/dtype.hpp>
 #include <stdexcept>
 
 namespace lighter::memory

@@ -7,4 +7,5 @@
 namespace lighter::memory
 {
     void zero_memory(void* src, Device device, std::size_t bytes);
-}
+
+} // namespace lighter::memory
