@@ -37,7 +37,6 @@ namespace lighter::memory
     Storage Storage::copy(const Storage& other)
     {
         Storage new_storage(other.size_, other.device());
-        auto& allocator = Allocator::instance(other.device());
         lighter::memory::transfer_data(other.data(), other.device(),
                                        new_storage.data(), other.device(),
                                        other.size_);

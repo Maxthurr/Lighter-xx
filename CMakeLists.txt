@@ -50,6 +50,15 @@ target_include_directories(lighter_base
         ${PROJECT_SOURCE_DIR}/include
 )
 
+add_library(lighter_project_warnings INTERFACE)
+
+target_compile_options(lighter_project_warnings
+    INTERFACE
+        "$<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>:-Wall;-Wextra;-Werror;-pedantic>"
+        "$<$<COMPILE_LANG_AND_ID:CUDA,NVIDIA>:-Xcompiler=-Wall,-Wextra,-Werror>"
+        "$<$<COMPILE_LANG_AND_ID:CUDA,NVIDIA>:--Werror=all-warnings>"
+)
+
 add_library(lighter_memory STATIC
     src/memory/storage.cpp
 )
@@ -59,6 +68,8 @@ add_library(Lighter::Memory ALIAS lighter_memory)
 target_link_libraries(lighter_memory
     PUBLIC
         Lighter::Base
+    PRIVATE
+        lighter_project_warnings
 )
 
 add_library(lighter_core STATIC
@@ -75,6 +86,8 @@ target_include_directories(lighter_core
 target_link_libraries(lighter_core
     PUBLIC
         Lighter::Memory
+    PRIVATE
+        lighter_project_warnings
 )
 
 # ============================================================
@@ -99,6 +112,8 @@ target_link_libraries(lighter_cpu
     PUBLIC
         Lighter::Base
         TBB::tbb
+    PRIVATE
+        lighter_project_warnings
 )
 
 # ============================================================
@@ -145,6 +160,7 @@ if (LIGHTER_ENABLE_CUDA)
         PUBLIC
             Lighter::Base
         PRIVATE
+            lighter_project_warnings
             CUDA::cudart
     )
 
@@ -185,6 +201,8 @@ target_link_libraries(lighter_runtime
     PUBLIC
         Lighter::Base
         Lighter::CPU
+    PRIVATE
+        lighter_project_warnings
 )
 
 target_link_libraries(lighter_core
@@ -236,6 +254,7 @@ if (LIGHTER_BUILD_TESTS)
             PRIVATE
                 Lighter::Lighter
                 GTest::gtest_main
+                lighter_project_warnings
         )
 
         target_include_directories(lighter_tests
