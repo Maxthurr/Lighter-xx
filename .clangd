@@ -37,3 +37,8 @@ CompileFlags:
     - --cuda-gpu-arch=sm_86
     - -x
     - cuda
+# Do not check build files
+If:
+  PathMatch: build/.*
+Index:
+  Background: Skip
