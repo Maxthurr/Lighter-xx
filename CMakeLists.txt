@@ -72,6 +72,7 @@ target_link_libraries(lighter_memory
 
 add_library(lighter_core OBJECT
     src/core/tensor.cpp
+    src/autograd/grad_mode.cpp
 )
 
 target_include_directories(lighter_core
