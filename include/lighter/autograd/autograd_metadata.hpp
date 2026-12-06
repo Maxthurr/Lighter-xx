@@ -1,12 +1,13 @@
 #pragma once
 
+#include "autograd/autograd_node.hpp"
+
 #include <lighter/core/tensor.hpp>
 #include <memory>
 #include <optional>
 
 namespace lighter
 {
-    class AutogradNode; // TODO Define this class
 
     namespace autograd::detail
     {
