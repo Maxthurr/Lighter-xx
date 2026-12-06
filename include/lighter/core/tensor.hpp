@@ -126,7 +126,10 @@ namespace lighter
 
         DType dtype_;
         TensorMetadata metadata_;
-        std::shared_ptr<autograd::detail::AutogradMeta> autograd_meta;
+        std::shared_ptr<autograd::detail::AutogradMeta>
+            autograd_meta_; // TODO update constructors, the initilization list
+                            // TODO will break because the autograd metadata is
+                            // TODO defined before storage in the header
         memory::Storage storage_;
     };
 } // namespace lighter
