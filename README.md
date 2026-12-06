@@ -1,5 +1,29 @@
 # Lighter++
 
-A lightweight PyTorch-like deep learning framework in C++ and CUDA
+A lightweight PyTorch-like deep learning framework in C++ and CUDA.
+
+> **Work in progress:** Lighter++ is still under active development. Its API, architecture, and feature set may evolve as the project progresses. Its primary goal is to explore the inner workings of a deep learning framework and provide a minimalistic, educational implementation of its core concepts. It is not intended for production use or performance-critical applications, nor does it aim to match PyTorch in terms of performance or practicality.
 
 This project follows a low AI code philosophy. AI has only been used for project structure and setup, debugging, documentation, tests, and minor code generation. The core logic and implementation are entirely human-written.
+
+## Roadmap
+
+### Core milestones
+
+- [x] Device-agnostic Storage
+- [x] Tensor support for both CPU and GPU
+- [ ] Autograd engine *(work in progress)*
+- [ ] Arithmetic operations and common mathematical functions
+- [ ] Basic Linear layer, common loss functions, and optimizers
+- [ ] **XOR and MNIST training using the complete framework**
+  - Benchmark comparisons between Lighter++ and PyTorch.
+
+### Future extensions
+
+- [ ] Switch to asynchronous CUDA memory management and add multi-device support
+- [ ] Convolutional layers (with pooling and batch normalization)
+- [ ] Image recognition benchmark comparison
+- [ ] Recurrent layers
+- [ ] Attention layers
+
+The future extensions are stretch goals rather than guaranteed milestones. The main objective is to reach the MNIST training and benchmarking milestone, with the remaining features depending on available time.
