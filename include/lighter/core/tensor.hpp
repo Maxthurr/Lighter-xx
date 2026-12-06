@@ -4,11 +4,13 @@
 #include <lighter/core/device.hpp>
 #include <lighter/core/dtype.hpp>
 #include <lighter/memory/storage.hpp>
+#include <memory>
 #include <optional>
 #include <vector>
 
 namespace lighter
 {
+
     struct NewAxis
     {};
 
@@ -26,6 +28,11 @@ namespace lighter
         std::size_t size = 0;
         std::size_t offset = 0;
     };
+
+    namespace autograd::detail
+    {
+        struct AutogradMeta;
+    } // namespace autograd::detail
 
     class Tensor
     {
@@ -119,6 +126,7 @@ namespace lighter
 
         DType dtype_;
         TensorMetadata metadata_;
+        std::shared_ptr<autograd::detail::AutogradMeta> autograd_meta;
         memory::Storage storage_;
     };
 } // namespace lighter
