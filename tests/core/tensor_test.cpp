@@ -1,4 +1,5 @@
 #include "memory/data_transfer.hpp"
+#include "autograd/autograd_metadata.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -18,6 +19,16 @@ namespace lighter
 {
     struct TensorTestAccess
     {
+        static void set_grad(Tensor& tensor, Tensor grad)
+        {
+            if (!tensor.autograd_meta_)
+                tensor.autograd_meta_ =
+                    std::make_shared<autograd::detail::AutogradMeta>(
+                        tensor.requires_grad());
+
+            tensor.autograd_meta_->grad = std::move(grad);
+        }
+
         static bool has_autograd_metadata(const Tensor& tensor)
         {
             return tensor.autograd_meta_ != nullptr;
@@ -128,6 +139,23 @@ TEST(TensorTest, DataConstructorInitializesRequiresGrad)
                                  lighter::Device::CPU, true);
 
     EXPECT_TRUE(tensor.requires_grad());
+}
+
+TEST(TensorTest, GradGetterReturnsNullUntilGradientIsSet)
+{
+    lighter::Tensor tensor({2}, lighter::DType::FLOAT32, lighter::Device::CPU,
+                           true);
+
+    EXPECT_FALSE(tensor.grad().has_value());
+
+    lighter::TensorTestAccess::set_grad(
+        tensor, lighter::Tensor(std::vector<float>{3.0f, 5.0f}, {2}));
+
+    const auto grad = tensor.grad();
+    ASSERT_TRUE(grad.has_value());
+    EXPECT_EQ(grad->shape(), (std::vector<std::size_t>{2}));
+    EXPECT_FLOAT_EQ(static_cast<const float*>(grad->data())[0], 3.0f);
+    EXPECT_FLOAT_EQ(static_cast<const float*>(grad->data())[1], 5.0f);
 }
 
 TEST(TensorTest, ComputesContiguousRowMajorStrides)

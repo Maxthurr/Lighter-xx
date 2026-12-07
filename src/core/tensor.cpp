@@ -144,6 +144,14 @@ namespace lighter
         return autograd_meta_ && autograd_meta_->requires_grad;
     }
 
+    std::optional<Tensor> Tensor::grad() const
+    {
+        if (!autograd_meta_)
+            return std::nullopt;
+
+        return autograd_meta_->grad;
+    }
+
     void Tensor::copy_from_host(const void* source)
     {
         memory::transfer_data(source, Device::CPU, data(), device(), bytes());
