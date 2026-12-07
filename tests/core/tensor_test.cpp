@@ -18,6 +18,11 @@ namespace lighter
 {
     struct TensorTestAccess
     {
+        static bool has_autograd_metadata(const Tensor& tensor)
+        {
+            return tensor.autograd_meta_ != nullptr;
+        }
+
         static Tensor make_view(const Tensor& tensor,
                                 std::vector<std::size_t> shape,
                                 std::vector<std::ptrdiff_t> strides,
@@ -101,6 +106,28 @@ TEST(TensorTest, ComputesSizeAndStrideForOneDimensionalShape)
     EXPECT_EQ(tensor.size(), 5);
     EXPECT_EQ(tensor.bytes(), 5 * sizeof(float));
     EXPECT_EQ(tensor.strides(), (std::vector<std::ptrdiff_t>{1}));
+}
+
+TEST(TensorTest, RequiresGradDefaultsToFalseAndCanBeEnabled)
+{
+    const lighter::Tensor default_tensor({2, 3});
+    const lighter::Tensor gradient_tensor(
+        {2, 3}, lighter::DType::FLOAT32, lighter::Device::CPU, true);
+
+    EXPECT_FALSE(default_tensor.requires_grad());
+    EXPECT_FALSE(
+        lighter::TensorTestAccess::has_autograd_metadata(default_tensor));
+    EXPECT_TRUE(gradient_tensor.requires_grad());
+    EXPECT_TRUE(
+        lighter::TensorTestAccess::has_autograd_metadata(gradient_tensor));
+}
+
+TEST(TensorTest, DataConstructorInitializesRequiresGrad)
+{
+    const lighter::Tensor tensor(std::vector<float>{1.0f, 2.0f}, {2},
+                                 lighter::Device::CPU, true);
+
+    EXPECT_TRUE(tensor.requires_grad());
 }
 
 TEST(TensorTest, ComputesContiguousRowMajorStrides)
