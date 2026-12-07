@@ -10,6 +10,10 @@ namespace lighter::autograd::detail
 {
     struct AutogradMeta
     {
+        explicit AutogradMeta(bool requires_grad = false)
+            : requires_grad(requires_grad)
+        {}
+
         bool requires_grad = false;
         std::shared_ptr<AutogradNode> grad_fn;
         std::optional<Tensor> grad;

@@ -1,6 +1,7 @@
 #include "memory/data_transfer.hpp"
 #include "memory/strided_copy.hpp"
 #include "memory/zero_memory.hpp"
+#include "autograd/autograd_metadata.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -127,11 +128,21 @@ namespace lighter
 
     } // namespace
 
-    Tensor::Tensor(std::vector<std::size_t> shape, DType dtype, Device device)
+    Tensor::Tensor(std::vector<std::size_t> shape, DType dtype, Device device,
+                   bool requires_grad)
         : dtype_(dtype)
         , metadata_(make_metadata(shape))
+        , autograd_meta_{
+              requires_grad ?
+                  std::make_shared<autograd::detail::AutogradMeta>(true) :
+                  nullptr}
         , storage_(compute_bytes(metadata_.size, dtype), device)
     {}
+
+    bool Tensor::requires_grad() const noexcept
+    {
+        return autograd_meta_ && autograd_meta_->requires_grad;
+    }
 
     void Tensor::copy_from_host(const void* source)
     {

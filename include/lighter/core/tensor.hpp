@@ -38,11 +38,11 @@ namespace lighter
     {
     public:
         Tensor(std::vector<std::size_t> shape, DType dtype = DType::FLOAT32,
-               Device device = Device::CPU);
+               Device device = Device::CPU, bool requires_grad = false);
 
         template <typename T>
         Tensor(std::vector<T> data, std::vector<std::size_t> shape,
-               Device device = Device::CPU)
+               Device device = Device::CPU, bool requires_grad = false)
             requires requires { dtype::dtype_of_v<T>; };
 
         Tensor(const Tensor&) = default;
@@ -105,6 +105,7 @@ namespace lighter
         }
         [[nodiscard]] std::size_t offset() const { return metadata_.offset; }
         [[nodiscard]] DType dtype() const noexcept { return dtype_; }
+        [[nodiscard]] bool requires_grad() const noexcept;
         [[nodiscard]] Device device() const noexcept
         {
             return storage_.device();
@@ -126,10 +127,7 @@ namespace lighter
 
         DType dtype_;
         TensorMetadata metadata_;
-        std::shared_ptr<autograd::detail::AutogradMeta>
-            autograd_meta_; // TODO update constructors, the initilization list
-                            // TODO will break because the autograd metadata is
-                            // TODO defined before storage in the header
+        std::shared_ptr<autograd::detail::AutogradMeta> autograd_meta_;
         memory::Storage storage_;
     };
 } // namespace lighter
