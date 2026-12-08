@@ -14,7 +14,7 @@ namespace lighter::autograd::detail
             : requires_grad(requires_grad)
         {}
 
-        bool requires_grad = false;
+        bool requires_grad;
         std::shared_ptr<AutogradNode> grad_fn;
         std::optional<Tensor> grad;
     };

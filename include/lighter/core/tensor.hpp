@@ -106,6 +106,7 @@ namespace lighter
         [[nodiscard]] std::size_t offset() const { return metadata_.offset; }
         [[nodiscard]] DType dtype() const noexcept { return dtype_; }
         [[nodiscard]] bool requires_grad() const noexcept;
+        Tensor& requires_grad_(bool requires_grad = true);
         [[nodiscard]] std::optional<Tensor> grad() const;
         [[nodiscard]] Device device() const noexcept
         {
@@ -125,6 +126,7 @@ namespace lighter
 
         void get_item(void* dst, std::size_t size) const;
         void copy_from_host(const void* source);
+        autograd::detail::AutogradMeta& ensure_autograd_meta();
 
         DType dtype_;
         TensorMetadata metadata_;

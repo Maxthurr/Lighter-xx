@@ -21,12 +21,7 @@ namespace lighter
     {
         static void set_grad(Tensor& tensor, Tensor grad)
         {
-            if (!tensor.autograd_meta_)
-                tensor.autograd_meta_ =
-                    std::make_shared<autograd::detail::AutogradMeta>(
-                        tensor.requires_grad());
-
-            tensor.autograd_meta_->grad = std::move(grad);
+            tensor.ensure_autograd_meta().grad = std::move(grad);
         }
 
         static bool has_autograd_metadata(const Tensor& tensor)
@@ -131,6 +126,40 @@ TEST(TensorTest, RequiresGradDefaultsToFalseAndCanBeEnabled)
     EXPECT_TRUE(gradient_tensor.requires_grad());
     EXPECT_TRUE(
         lighter::TensorTestAccess::has_autograd_metadata(gradient_tensor));
+}
+
+TEST(TensorTest, RequiresGradCanBeChangedAfterConstruction)
+{
+    lighter::Tensor tensor({2});
+
+    tensor.requires_grad_();
+    EXPECT_TRUE(tensor.requires_grad());
+
+    tensor.requires_grad_(false);
+    EXPECT_FALSE(tensor.requires_grad());
+}
+
+TEST(TensorTest, RequiresGradChangesAreSharedByCopiesWithMetadata)
+{
+    lighter::Tensor tensor({2});
+    tensor.requires_grad_();
+
+    lighter::Tensor copy = tensor;
+    copy.requires_grad_(false);
+
+    EXPECT_FALSE(tensor.requires_grad());
+    EXPECT_FALSE(copy.requires_grad());
+}
+
+TEST(TensorTest, EnablingRequiresGradDoesNotUpdateCopyMadeBeforeMetadata)
+{
+    lighter::Tensor tensor({2});
+    lighter::Tensor copy = tensor;
+
+    tensor.requires_grad_();
+
+    EXPECT_TRUE(tensor.requires_grad());
+    EXPECT_FALSE(copy.requires_grad());
 }
 
 TEST(TensorTest, DataConstructorInitializesRequiresGrad)

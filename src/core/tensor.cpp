@@ -1,7 +1,7 @@
+#include "autograd/autograd_metadata.hpp"
 #include "memory/data_transfer.hpp"
 #include "memory/strided_copy.hpp"
 #include "memory/zero_memory.hpp"
-#include "autograd/autograd_metadata.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -132,16 +132,33 @@ namespace lighter
                    bool requires_grad)
         : dtype_(dtype)
         , metadata_(make_metadata(shape))
-        , autograd_meta_{
-              requires_grad ?
-                  std::make_shared<autograd::detail::AutogradMeta>(true) :
-                  nullptr}
+        , autograd_meta_{requires_grad ?
+                             std::make_shared<autograd::detail::AutogradMeta>(
+                                 true) :
+                             nullptr}
         , storage_(compute_bytes(metadata_.size, dtype), device)
     {}
+
+    autograd::detail::AutogradMeta& Tensor::ensure_autograd_meta()
+    {
+        if (!autograd_meta_)
+            autograd_meta_ = std::make_shared<autograd::detail::AutogradMeta>();
+
+        return *autograd_meta_;
+    }
 
     bool Tensor::requires_grad() const noexcept
     {
         return autograd_meta_ && autograd_meta_->requires_grad;
+    }
+
+    Tensor& Tensor::requires_grad_(bool requires_grad)
+    {
+        if (!requires_grad && !autograd_meta_)
+            return *this;
+
+        ensure_autograd_meta().requires_grad = requires_grad;
+        return *this;
     }
 
     std::optional<Tensor> Tensor::grad() const
