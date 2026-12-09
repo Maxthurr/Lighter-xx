@@ -68,7 +68,8 @@ namespace lighter
         {
             if constexpr (std::same_as<T, bool>)
             {
-                auto contiguous_source = std::make_unique<bool[]>(source.size());
+                auto contiguous_source =
+                    std::make_unique<bool[]>(source.size());
                 std::copy(source.begin(), source.end(),
                           contiguous_source.get());
                 copy_to_storage(contiguous_source.get());
@@ -251,10 +252,8 @@ namespace lighter
     } // namespace
 
     template <typename DataType>
-    Tensor::Tensor(std::vector<DataType> data,
-                   std::vector<std::size_t> shape,
-                   Device device,
-                   bool requires_grad)
+    Tensor::Tensor(std::vector<DataType> data, std::vector<std::size_t> shape,
+                   Device device, bool requires_grad)
         requires requires { dtype::dtype_of_v<DataType>; }
         : Tensor(std::move(shape), dtype::dtype_of_v<DataType>, device,
                  requires_grad)
@@ -275,6 +274,7 @@ namespace lighter
         requires(sizeof...(Indices) > 0)
     {
         Tensor view{*this};
+        view.prepare_operation_result(*this, true);
 
         std::vector<std::size_t> output_shape;
         std::vector<std::ptrdiff_t> output_strides;

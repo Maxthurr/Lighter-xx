@@ -31,6 +31,7 @@ namespace lighter
 
     namespace autograd::detail
     {
+        struct AutogradState;
         struct AutogradMeta;
         class VersionCounter;
     } // namespace autograd::detail
@@ -130,10 +131,11 @@ namespace lighter
         void get_item(void* dst, std::size_t size) const;
         void copy_from_host(const void* source);
         autograd::detail::AutogradMeta& ensure_autograd_meta();
+        void prepare_operation_result(const Tensor& input, bool is_view);
 
         DType dtype_;
         TensorMetadata metadata_;
-        std::shared_ptr<autograd::detail::AutogradMeta> autograd_meta_;
+        std::shared_ptr<autograd::detail::AutogradState> autograd_state_;
         std::shared_ptr<autograd::detail::VersionCounter> version_counter_;
         memory::Storage storage_;
     };

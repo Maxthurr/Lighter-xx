@@ -19,4 +19,9 @@ namespace lighter::autograd::detail
         std::shared_ptr<AutogradNode> grad_fn;
         std::optional<Tensor> grad;
     };
+
+    struct AutogradState
+    {
+        std::shared_ptr<AutogradMeta> meta;
+    };
 } // namespace lighter::autograd::detail

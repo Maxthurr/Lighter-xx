@@ -1,4 +1,5 @@
 #include "autograd/autograd_metadata.hpp"
+#include "autograd/grad_mode.hpp"
 #include "autograd/version_counter.hpp"
 #include "memory/data_transfer.hpp"
 #include "memory/strided_copy.hpp"
@@ -133,14 +134,13 @@ namespace lighter
                    bool requires_grad)
         : dtype_(dtype)
         , metadata_(make_metadata(shape))
-        , autograd_meta_{requires_grad ?
-                             std::make_shared<autograd::detail::AutogradMeta>(
-                                 true) :
-                             nullptr}
-        , version_counter_(
-              std::make_shared<autograd::detail::VersionCounter>())
+        , autograd_state_(std::make_shared<autograd::detail::AutogradState>())
+        , version_counter_(std::make_shared<autograd::detail::VersionCounter>())
         , storage_(compute_bytes(metadata_.size, dtype), device)
-    {}
+    {
+        if (requires_grad)
+            ensure_autograd_meta().requires_grad = true;
+    }
 
     std::size_t Tensor::version() const noexcept
     {
@@ -149,25 +149,26 @@ namespace lighter
 
     autograd::detail::AutogradMeta& Tensor::ensure_autograd_meta()
     {
-        if (!autograd_meta_)
-            autograd_meta_ = std::make_shared<autograd::detail::AutogradMeta>();
+        if (!autograd_state_->meta)
+            autograd_state_->meta =
+                std::make_shared<autograd::detail::AutogradMeta>();
 
-        return *autograd_meta_;
+        return *autograd_state_->meta;
     }
 
     bool Tensor::requires_grad() const noexcept
     {
-        return autograd_meta_ && autograd_meta_->requires_grad;
+        return autograd_state_->meta && autograd_state_->meta->requires_grad;
     }
 
     bool Tensor::is_leaf() const noexcept
     {
-        return !autograd_meta_ || autograd_meta_->is_leaf;
+        return !autograd_state_->meta || autograd_state_->meta->is_leaf;
     }
 
     Tensor& Tensor::requires_grad_(bool requires_grad)
     {
-        if (!requires_grad && !autograd_meta_)
+        if (!requires_grad && !autograd_state_->meta)
             return *this;
 
         ensure_autograd_meta().requires_grad = requires_grad;
@@ -176,10 +177,25 @@ namespace lighter
 
     std::optional<Tensor> Tensor::grad() const
     {
-        if (!autograd_meta_)
+        if (!autograd_state_->meta)
             return std::nullopt;
 
-        return autograd_meta_->grad;
+        return autograd_state_->meta->grad;
+    }
+
+    void Tensor::prepare_operation_result(const Tensor& input, bool is_view)
+    {
+        if (is_view)
+            autograd_state_ =
+                std::make_shared<autograd::detail::AutogradState>();
+
+        if (!autograd::detail::get_grad_enabled() || !input.requires_grad())
+            return;
+
+        // TODO attach view gradient function
+        auto& autograd_meta = ensure_autograd_meta();
+        autograd_meta.requires_grad = true;
+        autograd_meta.is_leaf = false;
     }
 
     void Tensor::copy_from_host(const void* source)
@@ -205,7 +221,8 @@ namespace lighter
 
     Tensor Tensor::copy() const
     {
-        Tensor t{shape(), dtype(), device(), requires_grad()};
+        Tensor t{shape(), dtype(), device()};
+        t.prepare_operation_result(*this, false);
         if (size() == 0)
             return t;
 
@@ -229,6 +246,7 @@ namespace lighter
             return *this;
 
         Tensor t{metadata_.shape, dtype_, device};
+        t.prepare_operation_result(*this, false);
         if (bytes() == 0)
             return t;
 
@@ -240,15 +258,18 @@ namespace lighter
 
     Tensor Tensor::flatten() const
     {
-        if (get_last_flattenable_dim(*this) != 0)
+        const bool makes_copy = get_last_flattenable_dim(*this) != 0;
+        if (makes_copy)
         {
             Tensor t{{metadata_.size}, dtype(), device()};
+            t.prepare_operation_result(*this, false);
             memory::strided_copy(data(), t.data(), shape(), strides(),
                                  metadata_.offset, dtype(), device());
             return t;
         }
 
         Tensor t{*this};
+        t.prepare_operation_result(*this, true);
 
         // Compute flattened view stride
         std::ptrdiff_t flattened_stride = 1;
@@ -270,6 +291,7 @@ namespace lighter
     Tensor Tensor::T() const
     {
         Tensor t{*this};
+        t.prepare_operation_result(*this, true);
         std::reverse(t.metadata_.shape.begin(), t.metadata_.shape.end());
         std::reverse(t.metadata_.strides.begin(), t.metadata_.strides.end());
         return t;
@@ -288,6 +310,7 @@ namespace lighter
                 throw std::invalid_argument("Index out of bounds");
 
             Tensor t{*this};
+            t.prepare_operation_result(*this, true);
             if (metadata_.shape[d] == 1)
             {
                 t.metadata_.shape.erase(t.metadata_.shape.begin() + d);
@@ -299,6 +322,7 @@ namespace lighter
         else
         {
             Tensor t{*this};
+            t.prepare_operation_result(*this, true);
 
             std::vector<std::size_t> new_shape;
             std::vector<std::ptrdiff_t> new_strides;
@@ -330,6 +354,7 @@ namespace lighter
             throw std::invalid_argument("Index out of bounds");
 
         Tensor t{*this};
+        t.prepare_operation_result(*this, true);
 
         const auto stride =
             dim < ndims ?
