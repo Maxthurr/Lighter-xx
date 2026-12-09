@@ -27,7 +27,12 @@ namespace lighter
 
         static bool has_autograd_metadata(const Tensor& tensor)
         {
-            return tensor.autograd_meta_ != nullptr;
+            return tensor.autograd_state_->meta != nullptr;
+        }
+
+        static bool shares_autograd_state(const Tensor& lhs, const Tensor& rhs)
+        {
+            return lhs.autograd_state_ == rhs.autograd_state_;
         }
 
         static void set_is_leaf(Tensor& tensor, bool is_leaf)
@@ -46,6 +51,7 @@ namespace lighter
                                 std::size_t offset = 0)
         {
             Tensor view = tensor;
+            view.prepare_operation_result(tensor, true);
             std::size_t size = 1;
             for (const std::size_t dim : shape)
                 size *= dim;
@@ -191,7 +197,7 @@ TEST(TensorTest, RequiresGradChangesAreSharedByCopiesWithMetadata)
     EXPECT_FALSE(copy.requires_grad());
 }
 
-TEST(TensorTest, EnablingRequiresGradDoesNotUpdateCopyMadeBeforeMetadata)
+TEST(TensorTest, EnablingRequiresGradUpdatesCopyMadeBeforeMetadata)
 {
     lighter::Tensor tensor({2});
     lighter::Tensor copy = tensor;
@@ -199,7 +205,46 @@ TEST(TensorTest, EnablingRequiresGradDoesNotUpdateCopyMadeBeforeMetadata)
     tensor.requires_grad_();
 
     EXPECT_TRUE(tensor.requires_grad());
-    EXPECT_FALSE(copy.requires_grad());
+    EXPECT_TRUE(copy.requires_grad());
+    EXPECT_TRUE(lighter::TensorTestAccess::shares_autograd_state(tensor, copy));
+
+    copy.requires_grad_(false);
+    EXPECT_FALSE(tensor.requires_grad());
+}
+
+TEST(TensorTest, ViewsHaveIndependentAutogradMetadata)
+{
+    lighter::Tensor tensor({2, 3}, lighter::DType::FLOAT32,
+                           lighter::Device::CPU, true);
+    lighter::Tensor view = tensor.T();
+
+    EXPECT_TRUE(tensor.requires_grad());
+    EXPECT_TRUE(view.requires_grad());
+    EXPECT_TRUE(tensor.is_leaf());
+    EXPECT_FALSE(view.is_leaf());
+    EXPECT_FALSE(
+        lighter::TensorTestAccess::shares_autograd_state(tensor, view));
+    EXPECT_EQ(tensor.version(), view.version());
+
+    view.requires_grad_(false);
+    EXPECT_TRUE(tensor.requires_grad());
+    EXPECT_FALSE(view.requires_grad());
+}
+
+TEST(TensorTest, DeepCopyIsAnIndependentDifferentiableResult)
+{
+    lighter::Tensor tensor({2}, lighter::DType::FLOAT32, lighter::Device::CPU,
+                           true);
+
+    const lighter::Tensor copied = tensor.copy();
+
+    EXPECT_TRUE(copied.requires_grad());
+    EXPECT_FALSE(copied.is_leaf());
+    EXPECT_TRUE(tensor.is_leaf());
+
+    lighter::TensorTestAccess::bump_version(tensor);
+    EXPECT_EQ(tensor.version(), 1);
+    EXPECT_EQ(copied.version(), 0);
 }
 
 TEST(TensorTest, DataConstructorInitializesRequiresGrad)
