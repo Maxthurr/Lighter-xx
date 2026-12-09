@@ -160,6 +160,11 @@ namespace lighter
         return autograd_meta_ && autograd_meta_->requires_grad;
     }
 
+    bool Tensor::is_leaf() const noexcept
+    {
+        return !autograd_meta_ || autograd_meta_->is_leaf;
+    }
+
     Tensor& Tensor::requires_grad_(bool requires_grad)
     {
         if (!requires_grad && !autograd_meta_)

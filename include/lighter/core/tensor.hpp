@@ -108,6 +108,7 @@ namespace lighter
         [[nodiscard]] DType dtype() const noexcept { return dtype_; }
         [[nodiscard]] std::size_t version() const noexcept;
         [[nodiscard]] bool requires_grad() const noexcept;
+        [[nodiscard]] bool is_leaf() const noexcept;
         Tensor& requires_grad_(bool requires_grad = true);
         [[nodiscard]] std::optional<Tensor> grad() const;
         [[nodiscard]] Device device() const noexcept
