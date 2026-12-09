@@ -18,6 +18,7 @@
 
 namespace lighter
 {
+#pragma region Utils
     namespace
     {
         TensorMetadata make_metadata(std::vector<std::size_t> shape)
@@ -130,6 +131,9 @@ namespace lighter
 
     } // namespace
 
+#pragma endregion
+#pragma region Public
+
     Tensor::Tensor(std::vector<std::size_t> shape, DType dtype, Device device,
                    bool requires_grad)
         : dtype_(dtype)
@@ -142,30 +146,6 @@ namespace lighter
             ensure_autograd_meta().requires_grad = true;
     }
 
-    std::size_t Tensor::version() const noexcept
-    {
-        return version_counter_->count();
-    }
-
-    autograd::detail::AutogradMeta& Tensor::ensure_autograd_meta()
-    {
-        if (!autograd_state_->meta)
-            autograd_state_->meta =
-                std::make_shared<autograd::detail::AutogradMeta>();
-
-        return *autograd_state_->meta;
-    }
-
-    bool Tensor::requires_grad() const noexcept
-    {
-        return autograd_state_->meta && autograd_state_->meta->requires_grad;
-    }
-
-    bool Tensor::is_leaf() const noexcept
-    {
-        return !autograd_state_->meta || autograd_state_->meta->is_leaf;
-    }
-
     Tensor& Tensor::requires_grad_(bool requires_grad)
     {
         if (!requires_grad && !autograd_state_->meta)
@@ -173,34 +153,6 @@ namespace lighter
 
         ensure_autograd_meta().requires_grad = requires_grad;
         return *this;
-    }
-
-    std::optional<Tensor> Tensor::grad() const
-    {
-        if (!autograd_state_->meta)
-            return std::nullopt;
-
-        return autograd_state_->meta->grad;
-    }
-
-    void Tensor::prepare_operation_result(const Tensor& input, bool is_view)
-    {
-        if (is_view)
-            autograd_state_ =
-                std::make_shared<autograd::detail::AutogradState>();
-
-        if (!autograd::detail::get_grad_enabled() || !input.requires_grad())
-            return;
-
-        // TODO attach view gradient function
-        auto& autograd_meta = ensure_autograd_meta();
-        autograd_meta.requires_grad = true;
-        autograd_meta.is_leaf = false;
-    }
-
-    void Tensor::copy_from_host(const void* source)
-    {
-        memory::transfer_data(source, Device::CPU, data(), device(), bytes());
     }
 
     Tensor Tensor::empty(std::vector<std::size_t> shape, DType dtype,
@@ -369,6 +321,35 @@ namespace lighter
         return t;
     }
 
+#pragma endregion
+#pragma region Getters
+
+    std::size_t Tensor::version() const noexcept
+    {
+        return version_counter_->count();
+    }
+
+    bool Tensor::requires_grad() const noexcept
+    {
+        return autograd_state_->meta && autograd_state_->meta->requires_grad;
+    }
+
+    bool Tensor::is_leaf() const noexcept
+    {
+        return !autograd_state_->meta || autograd_state_->meta->is_leaf;
+    }
+
+    std::optional<Tensor> Tensor::grad() const
+    {
+        if (!autograd_state_->meta)
+            return std::nullopt;
+
+        return autograd_state_->meta->grad;
+    }
+
+#pragma endregion
+#pragma region Private
+
     void Tensor::get_item(void* dst, std::size_t size) const
     {
         const std::size_t byte_offset = metadata_.offset * itemsize();
@@ -376,4 +357,34 @@ namespace lighter
 
         lighter::memory::transfer_data(src, device(), dst, Device::CPU, size);
     }
+
+    void Tensor::copy_from_host(const void* source)
+    {
+        memory::transfer_data(source, Device::CPU, data(), device(), bytes());
+    }
+
+    autograd::detail::AutogradMeta& Tensor::ensure_autograd_meta()
+    {
+        if (!autograd_state_->meta)
+            autograd_state_->meta =
+                std::make_shared<autograd::detail::AutogradMeta>();
+
+        return *autograd_state_->meta;
+    }
+
+    void Tensor::prepare_operation_result(const Tensor& input, bool is_view)
+    {
+        if (is_view)
+            autograd_state_ =
+                std::make_shared<autograd::detail::AutogradState>();
+
+        if (!autograd::detail::get_grad_enabled() || !input.requires_grad())
+            return;
+
+        // TODO attach view gradient function
+        auto& autograd_meta = ensure_autograd_meta();
+        autograd_meta.requires_grad = true;
+        autograd_meta.is_leaf = false;
+    }
+#pragma endregion
 } // namespace lighter

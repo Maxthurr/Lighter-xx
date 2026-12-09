@@ -55,6 +55,8 @@ namespace lighter
 
         ~Tensor() = default;
 
+        Tensor& requires_grad_(bool requires_grad = true);
+
         static Tensor empty(std::vector<std::size_t> shape,
                             DType dtype = DType::FLOAT32,
                             Device device = Device::CPU);
@@ -110,7 +112,6 @@ namespace lighter
         [[nodiscard]] std::size_t version() const noexcept;
         [[nodiscard]] bool requires_grad() const noexcept;
         [[nodiscard]] bool is_leaf() const noexcept;
-        Tensor& requires_grad_(bool requires_grad = true);
         [[nodiscard]] std::optional<Tensor> grad() const;
         [[nodiscard]] Device device() const noexcept
         {
