@@ -1,5 +1,6 @@
-#include "memory/data_transfer.hpp"
 #include "autograd/autograd_metadata.hpp"
+#include "autograd/version_counter.hpp"
+#include "memory/data_transfer.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -27,6 +28,11 @@ namespace lighter
         static bool has_autograd_metadata(const Tensor& tensor)
         {
             return tensor.autograd_meta_ != nullptr;
+        }
+
+        static void bump_version(Tensor& tensor)
+        {
+            tensor.version_counter_->bump();
         }
 
         static Tensor make_view(const Tensor& tensor,
@@ -117,8 +123,8 @@ TEST(TensorTest, ComputesSizeAndStrideForOneDimensionalShape)
 TEST(TensorTest, RequiresGradDefaultsToFalseAndCanBeEnabled)
 {
     const lighter::Tensor default_tensor({2, 3});
-    const lighter::Tensor gradient_tensor(
-        {2, 3}, lighter::DType::FLOAT32, lighter::Device::CPU, true);
+    const lighter::Tensor gradient_tensor({2, 3}, lighter::DType::FLOAT32,
+                                          lighter::Device::CPU, true);
 
     EXPECT_FALSE(default_tensor.requires_grad());
     EXPECT_FALSE(
@@ -126,6 +132,23 @@ TEST(TensorTest, RequiresGradDefaultsToFalseAndCanBeEnabled)
     EXPECT_TRUE(gradient_tensor.requires_grad());
     EXPECT_TRUE(
         lighter::TensorTestAccess::has_autograd_metadata(gradient_tensor));
+}
+
+TEST(TensorTest, VersionCounterIsAllocatedAndSharedByShallowCopiesAndViews)
+{
+    lighter::Tensor tensor({2, 3});
+    EXPECT_EQ(tensor.version(), 0);
+
+    lighter::Tensor shallow_copy = tensor;
+    lighter::Tensor view = tensor.T();
+    lighter::Tensor deep_copy = tensor.copy();
+
+    lighter::TensorTestAccess::bump_version(view);
+
+    EXPECT_EQ(tensor.version(), 1);
+    EXPECT_EQ(shallow_copy.version(), 1);
+    EXPECT_EQ(view.version(), 1);
+    EXPECT_EQ(deep_copy.version(), 0);
 }
 
 TEST(TensorTest, RequiresGradCanBeChangedAfterConstruction)
