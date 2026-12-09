@@ -32,6 +32,7 @@ namespace lighter
     namespace autograd::detail
     {
         struct AutogradMeta;
+        class VersionCounter;
     } // namespace autograd::detail
 
     class Tensor
@@ -105,6 +106,7 @@ namespace lighter
         }
         [[nodiscard]] std::size_t offset() const { return metadata_.offset; }
         [[nodiscard]] DType dtype() const noexcept { return dtype_; }
+        [[nodiscard]] std::size_t version() const noexcept;
         [[nodiscard]] bool requires_grad() const noexcept;
         Tensor& requires_grad_(bool requires_grad = true);
         [[nodiscard]] std::optional<Tensor> grad() const;
@@ -131,6 +133,7 @@ namespace lighter
         DType dtype_;
         TensorMetadata metadata_;
         std::shared_ptr<autograd::detail::AutogradMeta> autograd_meta_;
+        std::shared_ptr<autograd::detail::VersionCounter> version_counter_;
         memory::Storage storage_;
     };
 } // namespace lighter

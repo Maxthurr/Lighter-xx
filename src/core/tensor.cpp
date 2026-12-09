@@ -1,4 +1,5 @@
 #include "autograd/autograd_metadata.hpp"
+#include "autograd/version_counter.hpp"
 #include "memory/data_transfer.hpp"
 #include "memory/strided_copy.hpp"
 #include "memory/zero_memory.hpp"
@@ -136,8 +137,15 @@ namespace lighter
                              std::make_shared<autograd::detail::AutogradMeta>(
                                  true) :
                              nullptr}
+        , version_counter_(
+              std::make_shared<autograd::detail::VersionCounter>())
         , storage_(compute_bytes(metadata_.size, dtype), device)
     {}
+
+    std::size_t Tensor::version() const noexcept
+    {
+        return version_counter_->count();
+    }
 
     autograd::detail::AutogradMeta& Tensor::ensure_autograd_meta()
     {
@@ -192,7 +200,7 @@ namespace lighter
 
     Tensor Tensor::copy() const
     {
-        Tensor t{shape(), dtype(), device()};
+        Tensor t{shape(), dtype(), device(), requires_grad()};
         if (size() == 0)
             return t;
 
