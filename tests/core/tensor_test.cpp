@@ -30,6 +30,11 @@ namespace lighter
             return tensor.autograd_meta_ != nullptr;
         }
 
+        static void set_is_leaf(Tensor& tensor, bool is_leaf)
+        {
+            tensor.ensure_autograd_meta().is_leaf = is_leaf;
+        }
+
         static void bump_version(Tensor& tensor)
         {
             tensor.version_counter_->bump();
@@ -132,6 +137,18 @@ TEST(TensorTest, RequiresGradDefaultsToFalseAndCanBeEnabled)
     EXPECT_TRUE(gradient_tensor.requires_grad());
     EXPECT_TRUE(
         lighter::TensorTestAccess::has_autograd_metadata(gradient_tensor));
+}
+
+TEST(TensorTest, IsLeafDefaultsToTrueAndCanRepresentOperationResults)
+{
+    lighter::Tensor tensor({2});
+    EXPECT_TRUE(tensor.is_leaf());
+
+    tensor.requires_grad_();
+    EXPECT_TRUE(tensor.is_leaf());
+
+    lighter::TensorTestAccess::set_is_leaf(tensor, false);
+    EXPECT_FALSE(tensor.is_leaf());
 }
 
 TEST(TensorTest, VersionCounterIsAllocatedAndSharedByShallowCopiesAndViews)
