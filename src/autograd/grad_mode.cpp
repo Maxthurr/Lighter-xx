@@ -9,7 +9,7 @@ namespace lighter
         namespace
         {
             thread_local bool grad_enabled = true;
-        }
+        } // namespace
 
         namespace detail
         {
@@ -22,7 +22,7 @@ namespace lighter
             {
                 return grad_enabled;
             }
-        }
+        } // namespace detail
     } // namespace autograd
 
     NoGrad::NoGrad() noexcept

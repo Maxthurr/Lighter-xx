@@ -1,8 +1,9 @@
 #pragma once
 
+#include "autograd/autograd_edge.hpp"
+
 #include <lighter/core/tensor.hpp>
 #include <optional>
-#include <utility>
 #include <vector>
 
 namespace lighter::autograd::detail
@@ -12,16 +13,18 @@ namespace lighter::autograd::detail
     class AutogradNode
     {
     public:
-        explicit AutogradNode(std::vector<Tensor> inputs)
-            : inputs_(std::move(inputs))
-        {}
-
         virtual ~AutogradNode() = default;
 
-        const std::vector<Tensor>& inputs() const noexcept { return inputs_; }
+        // TODO might have to take in multiple gradients for multiple output
+        // TODO functions
         virtual Gradients backward(const Tensor& grad_output) = 0;
 
+        [[nodiscard]] const std::vector<Edge>& edges() const noexcept
+        {
+            return edges_;
+        }
+
     private:
-        std::vector<Tensor> inputs_;
+        std::vector<Edge> edges_;
     };
 } // namespace lighter::autograd::detail
