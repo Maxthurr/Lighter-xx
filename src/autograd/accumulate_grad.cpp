@@ -16,7 +16,10 @@ namespace lighter::autograd::detail
                             grad_outputs.size()));
 
         auto& meta = state_->meta;
-        if (!meta || !meta->requires_grad)
+        if (!meta)
+            throw std::logic_error("Tensor metadata should not be null");
+
+        if (!meta->requires_grad)
             return {};
 
         const auto& grad = grad_outputs[0];
