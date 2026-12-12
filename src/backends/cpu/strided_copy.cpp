@@ -1,4 +1,5 @@
 #include "strided_copy.hpp"
+
 #include "memory/strided_copy_utils.hpp"
 
 #include <algorithm>
@@ -125,8 +126,7 @@ namespace lighter::memory::cpu
     {
         const auto chunk_layout =
             detail::get_strided_copy_chunk_layout(shape, strides);
-        copy_chunks(src, dst, shape, strides, src_offset,
-                    chunk_layout.size, chunk_layout.begin_axis,
-                    dtype::size(dtype));
+        copy_chunks(src, dst, shape, strides, src_offset, chunk_layout.size,
+                    chunk_layout.begin_axis, dtype::size(dtype));
     }
 } // namespace lighter::memory::cpu
