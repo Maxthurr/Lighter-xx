@@ -8,6 +8,8 @@
 
 namespace lighter::autograd::detail
 {
+    class AccumulateGrad;
+
     struct AutogradMeta
     {
         explicit AutogradMeta(bool requires_grad = false)
@@ -17,6 +19,7 @@ namespace lighter::autograd::detail
         bool requires_grad;
         bool is_leaf = true;
         std::shared_ptr<AutogradNode> grad_fn;
+        std::weak_ptr<AccumulateGrad> grad_accumulator;
         std::optional<Tensor> grad;
     };
 

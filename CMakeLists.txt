@@ -181,6 +181,7 @@ add_library(lighter_runtime OBJECT
     src/memory/allocator.cpp
     src/memory/strided_copy.cpp
     src/memory/zero_memory.cpp
+    src/autograd/accumulate_grad.cpp
 )
 
 target_include_directories(lighter_runtime
