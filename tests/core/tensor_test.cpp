@@ -469,20 +469,19 @@ TEST(TensorTest, ToCopiesOffsetAndNoncontiguousViews)
     const lighter::Tensor transposed_view =
         lighter::TensorTestAccess::make_view(backing, {2, 3}, {1, 2});
 
-    const auto offset_copy = offset_view.to(lighter::Device::CUDA)
-                                 .to(lighter::Device::CPU);
-    const auto transposed_copy = transposed_view.to(lighter::Device::CUDA)
-                                     .to(lighter::Device::CPU);
+    const auto offset_copy =
+        offset_view.to(lighter::Device::CUDA).to(lighter::Device::CPU);
+    const auto transposed_copy =
+        transposed_view.to(lighter::Device::CUDA).to(lighter::Device::CPU);
 
     EXPECT_EQ(std::vector<float>(static_cast<const float*>(offset_copy.data()),
                                  static_cast<const float*>(offset_copy.data()) +
                                      offset_copy.size()),
               (std::vector<float>{1, 2, 3, 4, 5, 6}));
     EXPECT_EQ(
-        std::vector<float>(
-            static_cast<const float*>(transposed_copy.data()),
-            static_cast<const float*>(transposed_copy.data()) +
-                transposed_copy.size()),
+        std::vector<float>(static_cast<const float*>(transposed_copy.data()),
+                           static_cast<const float*>(transposed_copy.data()) +
+                               transposed_copy.size()),
         (std::vector<float>{0, 2, 4, 1, 3, 5}));
 }
 #endif

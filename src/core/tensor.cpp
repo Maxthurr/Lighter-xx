@@ -213,11 +213,11 @@ namespace lighter
         else
         {
             Tensor contiguous{shape(), dtype(), source_device};
-            lighter::memory::strided_copy(
-                data(), contiguous.data(), shape(), strides(), offset(),
-                dtype(), source_device);
-            lighter::memory::transfer_data(
-                contiguous.data(), source_device, t.data(), device, bytes());
+            lighter::memory::strided_copy(data(), contiguous.data(), shape(),
+                                          strides(), offset(), dtype(),
+                                          source_device);
+            lighter::memory::transfer_data(contiguous.data(), source_device,
+                                           t.data(), device, bytes());
         }
 
         return t;
