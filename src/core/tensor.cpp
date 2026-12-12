@@ -202,8 +202,23 @@ namespace lighter
         if (bytes() == 0)
             return t;
 
-        lighter::memory::transfer_data(data(), this->device(), t.data(), device,
-                                       bytes());
+        const Device source_device = this->device();
+        if (is_contiguous(*this))
+        {
+            const auto* src =
+                static_cast<const std::byte*>(data()) + offset() * itemsize();
+            lighter::memory::transfer_data(src, source_device, t.data(), device,
+                                           bytes());
+        }
+        else
+        {
+            Tensor contiguous{shape(), dtype(), source_device};
+            lighter::memory::strided_copy(
+                data(), contiguous.data(), shape(), strides(), offset(),
+                dtype(), source_device);
+            lighter::memory::transfer_data(
+                contiguous.data(), source_device, t.data(), device, bytes());
+        }
 
         return t;
     }
