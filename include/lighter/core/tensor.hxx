@@ -191,9 +191,18 @@ namespace lighter
             std::ptrdiff_t offset = 0;
         };
 
+        inline void require_index_axis(const IndexingState& state)
+        {
+            if (state.axis >= state.input_shape.size())
+                throw std::out_of_range(std::format(
+                    "Too many indices for a tensor with {} dimensions.",
+                    state.input_shape.size()));
+        }
+
         template <std::integral IndexType>
         void apply_index(IndexingState& state, IndexType index)
         {
+            require_index_axis(state);
             const auto normalized =
                 normalize_index(index, state.input_shape[state.axis]);
             state.offset = checked_add(
@@ -219,6 +228,7 @@ namespace lighter
 
         inline void apply_index(IndexingState& state, const Slice& slice)
         {
+            require_index_axis(state);
             const auto normalized =
                 normalize_slice(slice, state.input_shape[state.axis]);
             state.output_shape.push_back(normalized.length);
