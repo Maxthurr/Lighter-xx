@@ -174,6 +174,7 @@ namespace lighter
     Tensor Tensor::copy() const
     {
         Tensor t{shape(), dtype(), device()};
+        // TODO Add corresponding autograd node
         t.prepare_operation_result(*this, false);
         if (size() == 0)
             return t;
@@ -198,6 +199,7 @@ namespace lighter
             return *this;
 
         Tensor t{metadata_.shape, dtype_, device};
+        // TODO Add corresponding autograd node
         t.prepare_operation_result(*this, false);
         if (bytes() == 0)
             return t;
@@ -229,6 +231,7 @@ namespace lighter
         if (makes_copy)
         {
             Tensor t{{metadata_.size}, dtype(), device()};
+            // TODO Add corresponding autograd node
             t.prepare_operation_result(*this, false);
             memory::strided_copy(data(), t.data(), shape(), strides(),
                                  metadata_.offset, dtype(), device());
@@ -236,6 +239,7 @@ namespace lighter
         }
 
         Tensor t{*this};
+        // TODO Add corresponding autograd node
         t.prepare_operation_result(*this, true);
 
         // Compute flattened view stride
@@ -258,6 +262,7 @@ namespace lighter
     Tensor Tensor::T() const
     {
         Tensor t{*this};
+        // TODO Add corresponding autograd node
         t.prepare_operation_result(*this, true);
         std::reverse(t.metadata_.shape.begin(), t.metadata_.shape.end());
         std::reverse(t.metadata_.strides.begin(), t.metadata_.strides.end());
@@ -277,6 +282,7 @@ namespace lighter
                 throw std::invalid_argument("Index out of bounds");
 
             Tensor t{*this};
+            // TODO Add corresponding autograd node
             t.prepare_operation_result(*this, true);
             if (metadata_.shape[d] == 1)
             {
@@ -289,6 +295,7 @@ namespace lighter
         else
         {
             Tensor t{*this};
+            // TODO Add corresponding autograd node
             t.prepare_operation_result(*this, true);
 
             std::vector<std::size_t> new_shape;
@@ -321,6 +328,7 @@ namespace lighter
             throw std::invalid_argument("Index out of bounds");
 
         Tensor t{*this};
+        // TODO Add corresponding autograd node
         t.prepare_operation_result(*this, true);
 
         const auto stride =
@@ -378,7 +386,7 @@ namespace lighter
         memory::transfer_data(source, Device::CPU, data(), device(), bytes());
     }
 
-    autograd::detail::AutogradMeta& Tensor::ensure_autograd_meta()
+    autograd::detail::AutogradMeta& Tensor::ensure_autograd_meta() const
     {
         if (!autograd_state_->meta)
             autograd_state_->meta =
@@ -387,7 +395,9 @@ namespace lighter
         return *autograd_state_->meta;
     }
 
-    void Tensor::prepare_operation_result(const Tensor& input, bool is_view)
+    void Tensor::prepare_operation_result(
+        const Tensor& input, bool is_view,
+        std::shared_ptr<autograd::detail::AutogradNode> grad_fn)
     {
         if (is_view)
             autograd_state_ =
@@ -396,10 +406,14 @@ namespace lighter
         if (!autograd::detail::get_grad_enabled() || !input.requires_grad())
             return;
 
-        // TODO attach view gradient function
         auto& autograd_meta = ensure_autograd_meta();
         autograd_meta.requires_grad = true;
         autograd_meta.is_leaf = false;
+        if (grad_fn)
+        {
+            autograd_meta.grad_fn = std::move(grad_fn);
+            autograd_meta.grad_accumulator.reset();
+        }
     }
 #pragma endregion
 } // namespace lighter

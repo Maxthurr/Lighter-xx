@@ -284,6 +284,7 @@ namespace lighter
         requires(sizeof...(Indices) > 0)
     {
         Tensor view{*this};
+        // TODO Add corresponding autograd node
         view.prepare_operation_result(*this, true);
 
         std::vector<std::size_t> output_shape;

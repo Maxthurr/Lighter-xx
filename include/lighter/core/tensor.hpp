@@ -33,6 +33,8 @@ namespace lighter
     {
         struct AutogradState;
         struct AutogradMeta;
+        struct AutogradTensorAccess;
+        class AutogradNode;
         class VersionCounter;
     } // namespace autograd::detail
 
@@ -128,11 +130,14 @@ namespace lighter
 #ifdef LIGHTER_ENABLE_TEST_ACCESS
         friend struct TensorTestAccess;
 #endif
+        friend struct autograd::detail::AutogradTensorAccess;
 
         void get_item(void* dst, std::size_t size) const;
         void copy_from_host(const void* source);
-        autograd::detail::AutogradMeta& ensure_autograd_meta();
-        void prepare_operation_result(const Tensor& input, bool is_view);
+        autograd::detail::AutogradMeta& ensure_autograd_meta() const;
+        void prepare_operation_result(
+            const Tensor& input, bool is_view,
+            std::shared_ptr<autograd::detail::AutogradNode> grad_fn = {});
 
         DType dtype_;
         TensorMetadata metadata_;
