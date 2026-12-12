@@ -1,0 +1,60 @@
+#pragma once
+
+#include "autograd/accumulate_grad.hpp"
+#include "autograd/autograd_metadata.hpp"
+#include "autograd/autograd_node.hpp"
+
+#include <lighter/core/tensor.hpp>
+#include <memory>
+#include <stdexcept>
+#include <utility>
+
+namespace lighter::autograd::detail
+{
+    struct AutogradTensorAccess
+    {
+        static void prepare_operation_result(Tensor& result,
+                                             const Tensor& input,
+                                             bool is_view,
+                                             std::shared_ptr<AutogradNode>
+                                                 grad_fn = {})
+        {
+            result.prepare_operation_result(input, is_view,
+                                             std::move(grad_fn));
+        }
+
+        static AutogradMeta& metadata(const Tensor& tensor)
+        {
+            return tensor.ensure_autograd_meta();
+        }
+
+        static std::shared_ptr<AccumulateGrad>
+        get_or_create_grad_accumulator(const Tensor& tensor)
+        {
+            if (!tensor.requires_grad())
+                throw std::invalid_argument(
+                    "Cannot create a gradient accumulator for a tensor that "
+                    "does not require gradients");
+
+            auto& meta = metadata(tensor);
+            if (!meta.is_leaf || meta.grad_fn)
+                throw std::logic_error(
+                    "Cannot create a gradient accumulator for a non-leaf "
+                    "tensor");
+
+            if (auto accumulator = meta.grad_accumulator.lock())
+                return accumulator;
+
+            auto accumulator =
+                std::make_shared<AccumulateGrad>(tensor.autograd_state_);
+            meta.grad_accumulator = accumulator;
+            return accumulator;
+        }
+
+        static SavedTensorVersion capture_version(const Tensor& tensor)
+        {
+            const auto& version_counter = tensor.version_counter_;
+            return {version_counter, version_counter->count()};
+        }
+    };
+} // namespace lighter::autograd::detail
