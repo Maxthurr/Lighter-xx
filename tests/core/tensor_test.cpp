@@ -1,4 +1,6 @@
 #include "autograd/autograd_metadata.hpp"
+#include "autograd/autograd_node.hpp"
+#include "autograd/autograd_tensor_access.hpp"
 #include "autograd/version_counter.hpp"
 #include "memory/data_transfer.hpp"
 
@@ -65,6 +67,16 @@ namespace lighter
 
 namespace
 {
+    class TestAutogradNode final : public lighter::autograd::detail::AutogradNode
+    {
+    public:
+        lighter::autograd::detail::Gradients
+        backward(const lighter::autograd::detail::Gradients&) override
+        {
+            return {};
+        }
+    };
+
     void expect_flattened_view_copy(lighter::Device device,
                                     const std::vector<float>& source,
                                     std::vector<std::size_t> view_shape,
@@ -172,6 +184,60 @@ TEST(TensorTest, VersionCounterIsAllocatedAndSharedByShallowCopiesAndViews)
     EXPECT_EQ(shallow_copy.version(), 1);
     EXPECT_EQ(view.version(), 1);
     EXPECT_EQ(deep_copy.version(), 0);
+}
+
+TEST(TensorTest, AutogradAccessAttachesHistoryAndCachesLeafAccumulator)
+{
+    using lighter::autograd::detail::AutogradTensorAccess;
+
+    lighter::Tensor leaf({2}, lighter::DType::FLOAT32, lighter::Device::CPU,
+                         true);
+    const auto accumulator =
+        AutogradTensorAccess::get_or_create_grad_accumulator(leaf);
+
+    ASSERT_NE(accumulator, nullptr);
+    EXPECT_EQ(AutogradTensorAccess::metadata(leaf)
+                  .grad_accumulator.lock(),
+              accumulator);
+    EXPECT_EQ(AutogradTensorAccess::get_or_create_grad_accumulator(leaf),
+              accumulator);
+
+    const lighter::Tensor input({2}, lighter::DType::FLOAT32,
+                                lighter::Device::CPU, true);
+    lighter::Tensor result({2});
+    const auto grad_fn = std::make_shared<TestAutogradNode>();
+    AutogradTensorAccess::prepare_operation_result(result, input, false,
+                                                   grad_fn);
+
+    EXPECT_FALSE(result.is_leaf());
+    EXPECT_TRUE(result.requires_grad());
+    EXPECT_EQ(AutogradTensorAccess::metadata(result).grad_fn, grad_fn);
+}
+
+TEST(TensorTest, AutogradNodeDetectsSavedTensorVersionChanges)
+{
+    using lighter::autograd::detail::AutogradTensorAccess;
+
+    lighter::Tensor tensor({2});
+    TestAutogradNode node;
+    node.save_tensor_version(AutogradTensorAccess::capture_version(tensor));
+
+    EXPECT_NO_THROW(node.validate_saved_tensor_versions());
+    lighter::TensorTestAccess::bump_version(tensor);
+    EXPECT_THROW(node.validate_saved_tensor_versions(), std::runtime_error);
+}
+
+TEST(TensorTest, SavedVersionCounterOutlivesItsTensor)
+{
+    using lighter::autograd::detail::AutogradTensorAccess;
+
+    TestAutogradNode node;
+    {
+        const lighter::Tensor tensor({2});
+        node.save_tensor_version(AutogradTensorAccess::capture_version(tensor));
+    }
+
+    EXPECT_NO_THROW(node.validate_saved_tensor_versions());
 }
 
 TEST(TensorTest, RequiresGradCanBeChangedAfterConstruction)
