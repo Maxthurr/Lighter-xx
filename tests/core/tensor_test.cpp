@@ -458,6 +458,35 @@ TEST(TensorTest, CopyNoncontiguousOneDimensionalViewUsesStride)
               (std::vector<float>{1.0f, 3.0f, 5.0f}));
 }
 
+#ifdef LIGHTER_ENABLE_CUDA
+TEST(TensorTest, ToCopiesOffsetAndNoncontiguousViews)
+{
+    require_cuda_device();
+
+    lighter::Tensor backing(std::vector<float>{0, 1, 2, 3, 4, 5, 6, 7}, {8});
+    const lighter::Tensor offset_view =
+        lighter::TensorTestAccess::make_view(backing, {2, 3}, {3, 1}, 1);
+    const lighter::Tensor transposed_view =
+        lighter::TensorTestAccess::make_view(backing, {2, 3}, {1, 2});
+
+    const auto offset_copy = offset_view.to(lighter::Device::CUDA)
+                                 .to(lighter::Device::CPU);
+    const auto transposed_copy = transposed_view.to(lighter::Device::CUDA)
+                                     .to(lighter::Device::CPU);
+
+    EXPECT_EQ(std::vector<float>(static_cast<const float*>(offset_copy.data()),
+                                 static_cast<const float*>(offset_copy.data()) +
+                                     offset_copy.size()),
+              (std::vector<float>{1, 2, 3, 4, 5, 6}));
+    EXPECT_EQ(
+        std::vector<float>(
+            static_cast<const float*>(transposed_copy.data()),
+            static_cast<const float*>(transposed_copy.data()) +
+                transposed_copy.size()),
+        (std::vector<float>{0, 2, 4, 1, 3, 5}));
+}
+#endif
+
 TEST(TensorTest, FlattenGappedViewCopiesLogicalElements)
 {
     expect_flattened_view_copy(lighter::Device::CPU, {0, 1, 2, 3, 4, 5, 6, 7},
@@ -522,6 +551,14 @@ TEST(TensorTest, IntegerIndexRejectsOutOfBoundsValues)
     EXPECT_THROW((tensor[-4]), std::out_of_range);
     EXPECT_THROW((tensor[std::numeric_limits<std::size_t>::max()]),
                  std::out_of_range);
+}
+
+TEST(TensorTest, RejectsMoreConsumingIndicesThanDimensions)
+{
+    const lighter::Tensor tensor({2, 3});
+
+    EXPECT_THROW((tensor[0, 0, 0]), std::out_of_range);
+    EXPECT_THROW((tensor[0, 0, lighter::Slice{}]), std::out_of_range);
 }
 
 TEST(TensorTest, NewAxisInsertsDimensionAtRequestedPosition)
