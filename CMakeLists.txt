@@ -248,9 +248,6 @@ endif()
 if (LIGHTER_BUILD_TESTS)
     enable_testing()
 
-    target_compile_definitions(lighter_core PRIVATE LIGHTER_ENABLE_TEST_ACCESS)
-    target_compile_definitions(lighter PUBLIC LIGHTER_ENABLE_TEST_ACCESS)
-
     file(GLOB_RECURSE LIGHTER_TEST_SOURCES CONFIGURE_DEPENDS
         "${PROJECT_SOURCE_DIR}/tests/*.cpp"
     )
@@ -260,6 +257,11 @@ if (LIGHTER_BUILD_TESTS)
 
         add_executable(lighter_tests
             ${LIGHTER_TEST_SOURCES}
+        )
+
+        target_compile_definitions(lighter_tests
+            PRIVATE
+                LIGHTER_ENABLE_TEST_ACCESS
         )
 
         target_link_libraries(lighter_tests
