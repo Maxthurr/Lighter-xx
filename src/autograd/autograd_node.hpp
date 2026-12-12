@@ -15,9 +15,7 @@ namespace lighter::autograd::detail
     public:
         virtual ~AutogradNode() = default;
 
-        // TODO might have to take in multiple gradients for multiple output
-        // TODO functions
-        virtual Gradients backward(const Tensor& grad_output) = 0;
+        virtual Gradients backward(const Gradients& grad_output) = 0;
 
         [[nodiscard]] const std::vector<Edge>& edges() const noexcept
         {
