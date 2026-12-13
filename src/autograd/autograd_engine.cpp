@@ -4,6 +4,7 @@
 #include "autograd_node.hpp"
 
 #include <cstddef>
+#include <format>
 #include <lighter/core/tensor.hpp>
 #include <memory>
 #include <queue>
@@ -30,9 +31,9 @@ namespace lighter::autograd::detail
 
         void graph_dfs(GraphTask& graph,
                        std::unordered_set<AutogradNode*>& visited,
-                       std::shared_ptr<AutogradNode> node)
+                       const std::shared_ptr<AutogradNode>& node)
         {
-            if (!visited.insert(node.get()).second)
+            if (!node || !visited.insert(node.get()).second)
                 return;
 
             NodeState node_state{node};
@@ -41,25 +42,78 @@ namespace lighter::autograd::detail
 
             for (const auto& edge : node->edges())
             {
-                auto& node_state = graph.nodes[edge.grad_fn.get()];
-                node_state.dependencies++;
+                if (!edge.grad_fn)
+                    throw std::logic_error(
+                        "Invalid autograd edge destination node");
+                if (edge.input_number >= edge.grad_fn->output_count())
+                    throw std::logic_error(
+                        "Invalid autograd edge input number");
+
                 graph_dfs(graph, visited, edge.grad_fn);
+                ++graph.nodes.at(edge.grad_fn.get()).dependencies;
             }
         }
 
-        GraphTask discover(std::shared_ptr<AutogradNode> root)
+        GraphTask discover(const std::shared_ptr<AutogradNode>& root)
         {
             GraphTask graph;
             std::unordered_set<AutogradNode*> visited;
             graph_dfs(graph, visited, root);
             return graph;
         }
+
+        void graph_backward(GraphTask& graph)
+        {
+            while (!graph.ready_queue.empty())
+            {
+                auto* node = graph.ready_queue.front();
+                graph.ready_queue.pop();
+
+                auto& node_state = graph.nodes.at(node);
+
+                Gradients input_grads = node->backward(node_state.grads);
+                const auto& edges = node->edges();
+
+                if (input_grads.size() != edges.size())
+                    throw std::logic_error(std::format(
+                        "Invalid number of gradients. Expected {} but got {}",
+                        edges.size(), input_grads.size()));
+
+                for (std::size_t i = 0; i < edges.size(); ++i)
+                {
+                    const auto& edge = edges[i];
+                    auto& destination = graph.nodes.at(edge.grad_fn.get());
+                    auto& destination_grad =
+                        destination.grads.at(edge.input_number);
+
+                    if (input_grads[i])
+                    {
+                        if (destination_grad)
+                            *destination_grad += *input_grads[i];
+                        else
+                            destination_grad = std::move(input_grads[i]);
+                    }
+
+                    if (!destination.dependencies)
+                        throw std::logic_error(
+                            "Autograd dependency count underflow");
+
+                    if (--destination.dependencies == 0)
+                        graph.ready_queue.push(edge.grad_fn.get());
+                }
+            }
+        }
     } // namespace
 
     void backward(std::shared_ptr<AutogradNode> root,
                   const Tensor& initial_gradient)
     {
-        (void)initial_gradient;
+        if (!root)
+            throw std::invalid_argument("Cannot process a null autograd root");
+        if (!root->output_count())
+            throw std::invalid_argument(
+                "Autograd root has no outputs, cannot compute a gradient");
+
         GraphTask graph = discover(root);
 
         // Register root
@@ -67,11 +121,6 @@ namespace lighter::autograd::detail
         root_state.grads[0] = initial_gradient;
         graph.ready_queue.push(root.get());
 
-        // TODO BFS on the ready queue
-        // TODO For each edge in the executed node, we decrease the
-        // TODO corresponding dependency number
-        // TODO If the dependency number goes to 0, the node goes in the ready
-        // TODO queue
-        throw std::logic_error("Not implemented yet");
+        graph_backward(graph);
     }
 } // namespace lighter::autograd::detail
