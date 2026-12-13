@@ -9,6 +9,7 @@
 #include <gtest/gtest.h>
 #include <initializer_list>
 #include <lighter/core/tensor.hpp>
+#include <lighter/operations/arithmetic.hpp>
 #include <limits>
 #include <stdexcept>
 #include <utility>

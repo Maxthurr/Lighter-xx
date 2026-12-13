@@ -59,6 +59,11 @@ namespace lighter
 
         Tensor& requires_grad_(bool requires_grad = true);
 
+        Tensor& operator+=(const Tensor& other);
+        Tensor& operator-=(const Tensor& other);
+        Tensor& operator*=(const Tensor& other);
+        Tensor& operator/=(const Tensor& other);
+
         static Tensor empty(std::vector<std::size_t> shape,
                             DType dtype = DType::FLOAT32,
                             Device device = Device::CPU);

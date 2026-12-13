@@ -4,6 +4,8 @@
 #include "autograd_node.hpp"
 
 #include <format>
+#include <lighter/core/tensor.hpp>
+#include <lighter/operations/arithmetic.hpp>
 #include <stdexcept>
 
 namespace lighter::autograd::detail
@@ -27,9 +29,7 @@ namespace lighter::autograd::detail
             return {};
 
         if (meta->grad.has_value())
-            (void)grad;
-        // TODO Uncomment when Tensor addition is implemented
-        // meta->grad += grad;
+            *meta->grad += *grad;
         else
             meta->grad = *grad;
 
