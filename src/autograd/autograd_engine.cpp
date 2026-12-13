@@ -10,7 +10,6 @@
 #include <queue>
 #include <stdexcept>
 #include <unordered_map>
-#include <unordered_set>
 
 namespace lighter::autograd::detail
 {
@@ -29,12 +28,29 @@ namespace lighter::autograd::detail
             std::queue<AutogradNode*> ready_queue;
         };
 
-        void graph_dfs(GraphTask& graph,
-                       std::unordered_set<AutogradNode*>& visited,
-                       const std::shared_ptr<AutogradNode>& node)
+        enum class VisitState
         {
-            if (!node || !visited.insert(node.get()).second)
+            UNVISITED,
+            VISITING,
+            VISITED
+        };
+
+        void
+        graph_dfs(GraphTask& graph,
+                  std::unordered_map<AutogradNode*, VisitState>& visit_states,
+                  const std::shared_ptr<AutogradNode>& node)
+        {
+            if (!node)
                 return;
+
+            auto visit_state =
+                visit_states.try_emplace(node.get(), VisitState::UNVISITED)
+                    .first;
+            if (visit_state->second == VisitState::VISITING)
+                throw std::logic_error("Cycle detected in autograd graph");
+            if (visit_state->second == VisitState::VISITED)
+                return;
+            visit_state->second = VisitState::VISITING;
 
             NodeState node_state{node};
             node_state.grads.resize(node->output_count());
@@ -49,16 +65,18 @@ namespace lighter::autograd::detail
                     throw std::logic_error(
                         "Invalid autograd edge input number");
 
-                graph_dfs(graph, visited, edge.grad_fn);
+                graph_dfs(graph, visit_states, edge.grad_fn);
                 ++graph.nodes.at(edge.grad_fn.get()).dependencies;
             }
+
+            visit_states.at(node.get()) = VisitState::VISITED;
         }
 
         GraphTask discover(const std::shared_ptr<AutogradNode>& root)
         {
             GraphTask graph;
-            std::unordered_set<AutogradNode*> visited;
-            graph_dfs(graph, visited, root);
+            std::unordered_map<AutogradNode*, VisitState> visit_states;
+            graph_dfs(graph, visit_states, root);
             return graph;
         }
 
