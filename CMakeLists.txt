@@ -36,7 +36,7 @@ set(CMAKE_CXX_USE_RESPONSE_FILE_FOR_INCLUDES 0)
 find_package(TBB CONFIG REQUIRED)
 
 # ============================================================
-# Memory and core libraries
+# Memory, autograd, and core libraries
 # ============================================================
 
 add_library(lighter_base INTERFACE)
@@ -70,9 +70,26 @@ target_link_libraries(lighter_memory
         lighter_project_warnings
 )
 
+add_library(lighter_autograd OBJECT
+    src/autograd/grad_mode.cpp
+    src/autograd/accumulate_grad.cpp
+    src/autograd/autograd_engine.cpp
+)
+
+target_include_directories(lighter_autograd
+    PRIVATE
+        ${PROJECT_SOURCE_DIR}/src
+)
+
+target_link_libraries(lighter_autograd
+    PUBLIC
+        Lighter::Base
+    PRIVATE
+        lighter_project_warnings
+)
+
 add_library(lighter_core OBJECT
     src/core/tensor.cpp
-    src/autograd/grad_mode.cpp
 )
 
 target_include_directories(lighter_core
@@ -84,6 +101,7 @@ target_link_libraries(lighter_core
     PUBLIC
         lighter_memory
     PRIVATE
+        lighter_autograd
         lighter_project_warnings
 )
 
@@ -181,7 +199,6 @@ add_library(lighter_runtime OBJECT
     src/memory/allocator.cpp
     src/memory/strided_copy.cpp
     src/memory/zero_memory.cpp
-    src/autograd/accumulate_grad.cpp
 )
 
 target_include_directories(lighter_runtime
@@ -209,6 +226,7 @@ target_link_libraries(lighter_memory
 
 set(LIGHTER_COMPONENT_TARGETS
     lighter_memory
+    lighter_autograd
     lighter_core
     lighter_cpu
     lighter_runtime
