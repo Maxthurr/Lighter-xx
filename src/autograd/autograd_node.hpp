@@ -4,6 +4,7 @@
 #include "autograd/version_counter.hpp"
 
 #include <lighter/core/tensor.hpp>
+#include <cstddef>
 #include <memory>
 #include <optional>
 #include <stdexcept>
@@ -23,9 +24,22 @@ namespace lighter::autograd::detail
     class AutogradNode
     {
     public:
+        explicit AutogradNode(std::size_t output_count = 1)
+            : output_count_(output_count)
+        {
+            if (output_count_ == 0)
+                throw std::invalid_argument(
+                    "An autograd node must have at least one output");
+        }
+
         virtual ~AutogradNode() = default;
 
         virtual Gradients backward(const Gradients& grad_output) = 0;
+
+        [[nodiscard]] std::size_t output_count() const noexcept
+        {
+            return output_count_;
+        }
 
         void save_tensor_version(SavedTensorVersion version)
         {
@@ -56,6 +70,7 @@ namespace lighter::autograd::detail
         void add_edge(struct Edge edge) { edges_.push_back(edge); }
 
     private:
+        std::size_t output_count_;
         std::vector<Edge> edges_;
         std::vector<SavedTensorVersion> saved_tensor_versions_;
     };
