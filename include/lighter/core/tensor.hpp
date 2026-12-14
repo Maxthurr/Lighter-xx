@@ -70,6 +70,25 @@ namespace lighter
         static Tensor zeros(std::vector<std::size_t> shape,
                             DType dtype = DType::FLOAT32,
                             Device device = Device::CPU);
+        static Tensor ones(std::vector<std::size_t> shape,
+                           DType dtype = DType::FLOAT32,
+                           Device device = Device::CPU);
+        static Tensor full(std::vector<std::size_t> shape, double value,
+                           DType dtype = DType::FLOAT32,
+                           Device device = Device::CPU);
+
+        static Tensor empty_like(const Tensor& tensor,
+                                 std::optional<DType> dtype = std::nullopt,
+                                 std::optional<Device> device = std::nullopt);
+        static Tensor zeros_like(const Tensor& tensor,
+                                 std::optional<DType> dtype = std::nullopt,
+                                 std::optional<Device> device = std::nullopt);
+        static Tensor ones_like(const Tensor& tensor,
+                                std::optional<DType> dtype = std::nullopt,
+                                std::optional<Device> device = std::nullopt);
+        static Tensor full_like(const Tensor& tensor, double value,
+                                std::optional<DType> dtype = std::nullopt,
+                                std::optional<Device> device = std::nullopt);
 
         Tensor copy() const;
         Tensor to(Device device) const;

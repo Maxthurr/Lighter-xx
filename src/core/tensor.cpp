@@ -2,10 +2,12 @@
 #include "autograd/grad_mode.hpp"
 #include "autograd/version_counter.hpp"
 #include "memory/data_transfer.hpp"
+#include "memory/fill_memory.hpp"
 #include "memory/strided_copy.hpp"
-#include "memory/zero_memory.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <concepts>
 #include <cstddef>
 #include <lighter/core/device.hpp>
 #include <lighter/core/dtype.hpp>
@@ -75,6 +77,24 @@ namespace lighter
                 throw std::overflow_error("Tensor byte size overflows size_t.");
 
             return size * itemsize;
+        }
+
+        template <typename T> T checked_integer_value(double value)
+        {
+            if (!std::isfinite(value))
+                throw std::invalid_argument(
+                    "Cannot fill an integer tensor with a non-finite value");
+
+            const long double truncated =
+                std::trunc(static_cast<long double>(value));
+            if (truncated < static_cast<long double>(
+                                std::numeric_limits<T>::lowest()) ||
+                truncated >
+                    static_cast<long double>(std::numeric_limits<T>::max()))
+                throw std::out_of_range(
+                    "Fill value is outside the tensor dtype range");
+
+            return static_cast<T>(truncated);
         }
 
         bool is_contiguous(const Tensor& tensor)
@@ -188,11 +208,71 @@ namespace lighter
     Tensor Tensor::zeros(std::vector<std::size_t> shape, DType dtype,
                          Device device)
     {
-        Tensor t{shape, dtype, device};
-        if (t.bytes())
-            memory::zero_memory(t.data(), device, t.bytes());
+        return full(std::move(shape), 0, dtype, device);
+    }
 
-        return t;
+    Tensor Tensor::ones(std::vector<std::size_t> shape, DType dtype,
+                        Device device)
+    {
+        return full(std::move(shape), 1, dtype, device);
+    }
+
+    Tensor Tensor::full(std::vector<std::size_t> shape, double value,
+                        DType dtype, Device device)
+    {
+        Tensor tensor{std::move(shape), dtype, device};
+
+        dtype::dispatch(dtype, [&]<typename T> {
+            if constexpr (std::same_as<T, bool>)
+            {
+                const bool typed_value = value != 0;
+                memory::fill_memory(tensor.data(), dtype, &typed_value,
+                                    tensor.device(), tensor.size());
+            }
+            else if constexpr (std::integral<T>)
+            {
+                const T typed_value = checked_integer_value<T>(value);
+                memory::fill_memory(tensor.data(), dtype, &typed_value,
+                                    tensor.device(), tensor.size());
+            }
+            else
+            {
+                const T typed_value = static_cast<T>(value);
+                memory::fill_memory(tensor.data(), dtype, &typed_value,
+                                    tensor.device(), tensor.size());
+            }
+        });
+
+        return tensor;
+    }
+
+    Tensor Tensor::empty_like(const Tensor& tensor, std::optional<DType> dtype,
+                              std::optional<Device> device)
+    {
+        return empty(tensor.shape(), dtype.value_or(tensor.dtype()),
+                     device.value_or(tensor.device()));
+    }
+
+    Tensor Tensor::zeros_like(const Tensor& tensor, std::optional<DType> dtype,
+                              std::optional<Device> device)
+    {
+        return zeros(tensor.shape(), dtype.value_or(tensor.dtype()),
+                     device.value_or(tensor.device()));
+    }
+
+    Tensor Tensor::ones_like(const Tensor& tensor, std::optional<DType> dtype,
+                             std::optional<Device> device)
+    {
+        return ones(tensor.shape(), dtype.value_or(tensor.dtype()),
+                    device.value_or(tensor.device()));
+    }
+
+    Tensor Tensor::full_like(const Tensor& tensor, double value,
+                             std::optional<DType> dtype,
+                             std::optional<Device> device)
+    {
+        return full(tensor.shape(), value, dtype.value_or(tensor.dtype()),
+                    device.value_or(tensor.device()));
     }
 
     Tensor Tensor::copy() const
