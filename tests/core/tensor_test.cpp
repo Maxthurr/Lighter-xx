@@ -68,7 +68,8 @@ namespace lighter
 
 namespace
 {
-    class TestAutogradNode final : public lighter::autograd::detail::AutogradNode
+    class TestAutogradNode final
+        : public lighter::autograd::detail::AutogradNode
     {
     public:
         lighter::autograd::detail::Gradients
@@ -197,8 +198,7 @@ TEST(TensorTest, AutogradAccessAttachesHistoryAndCachesLeafAccumulator)
         AutogradTensorAccess::get_or_create_grad_accumulator(leaf);
 
     ASSERT_NE(accumulator, nullptr);
-    EXPECT_EQ(AutogradTensorAccess::metadata(leaf)
-                  .grad_accumulator.lock(),
+    EXPECT_EQ(AutogradTensorAccess::metadata(leaf).grad_accumulator.lock(),
               accumulator);
     EXPECT_EQ(AutogradTensorAccess::get_or_create_grad_accumulator(leaf),
               accumulator);
@@ -355,6 +355,70 @@ TEST(TensorTest, ZerosInitializesTensorData)
     EXPECT_EQ(tensor.size(), 6);
     for (std::size_t i = 0; i < tensor.size(); ++i)
         EXPECT_FLOAT_EQ(static_cast<const float*>(tensor.data())[i], 0.0f);
+}
+
+TEST(TensorTest, OnesAndFullInitializeAllSupportedDtypes)
+{
+    const auto ones = lighter::Tensor::ones({3});
+    for (std::size_t i = 0; i < ones.size(); ++i)
+        EXPECT_FLOAT_EQ(static_cast<const float*>(ones.data())[i], 1.0f);
+
+    const auto full = lighter::Tensor::full({2}, 2.5, lighter::DType::FLOAT64);
+    for (std::size_t i = 0; i < full.size(); ++i)
+        EXPECT_DOUBLE_EQ(static_cast<const double*>(full.data())[i], 2.5);
+
+    const auto integers =
+        lighter::Tensor::full({2}, 3.9, lighter::DType::INT32);
+    EXPECT_EQ(static_cast<const std::int32_t*>(integers.data())[0], 3);
+    EXPECT_EQ(static_cast<const std::int32_t*>(integers.data())[1], 3);
+}
+
+TEST(TensorTest, FullRejectsInvalidIntegerFillValuesAndFloat16)
+{
+    EXPECT_THROW(lighter::Tensor::full({1}, 128, lighter::DType::INT8),
+                 std::out_of_range);
+    EXPECT_THROW(lighter::Tensor::full({1},
+                                       std::numeric_limits<double>::infinity(),
+                                       lighter::DType::INT32),
+                 std::invalid_argument);
+    EXPECT_THROW(lighter::Tensor::ones({1}, lighter::DType::FLOAT16),
+                 std::invalid_argument);
+}
+
+TEST(TensorTest, LikeFactoriesPreserveShapeDtypeAndDeviceByDefault)
+{
+    const lighter::Tensor input({2, 3}, lighter::DType::FLOAT64);
+    const auto empty = lighter::Tensor::empty_like(input);
+    const auto zeros = lighter::Tensor::zeros_like(input);
+    const auto ones = lighter::Tensor::ones_like(input);
+    const auto full = lighter::Tensor::full_like(input, 4.25);
+
+    for (const auto* result : {&empty, &zeros, &ones, &full})
+    {
+        EXPECT_EQ(result->shape(), input.shape());
+        EXPECT_EQ(result->dtype(), input.dtype());
+        EXPECT_EQ(result->device(), input.device());
+    }
+
+    for (std::size_t i = 0; i < input.size(); ++i)
+    {
+        EXPECT_DOUBLE_EQ(static_cast<const double*>(zeros.data())[i], 0.0);
+        EXPECT_DOUBLE_EQ(static_cast<const double*>(ones.data())[i], 1.0);
+        EXPECT_DOUBLE_EQ(static_cast<const double*>(full.data())[i], 4.25);
+    }
+}
+
+TEST(TensorTest, LikeFactoriesAllowDtypeAndDeviceOverrides)
+{
+    const lighter::Tensor input({2}, lighter::DType::FLOAT32);
+    const auto result = lighter::Tensor::full_like(
+        input, 7, lighter::DType::INT64, lighter::Device::CPU);
+
+    EXPECT_EQ(result.shape(), input.shape());
+    EXPECT_EQ(result.dtype(), lighter::DType::INT64);
+    EXPECT_EQ(result.device(), lighter::Device::CPU);
+    EXPECT_EQ(static_cast<const std::int64_t*>(result.data())[0], 7);
+    EXPECT_EQ(static_cast<const std::int64_t*>(result.data())[1], 7);
 }
 
 TEST(TensorTest, SupportsZeroDimensionalScalar)
