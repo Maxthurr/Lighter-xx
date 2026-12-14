@@ -107,8 +107,7 @@ namespace lighter
 
         template <DType T> using type_of_t = typename type_of<T>::type;
 
-        template <typename F>
-        decltype(auto) dispatch(DType type, F&& function)
+        template <typename F> decltype(auto) dispatch(DType type, F&& function)
         {
             switch (type)
             {
@@ -184,6 +183,11 @@ namespace lighter
         template <DType T> [[nodiscard]] type_of_t<T>* cast(void* p)
         {
             return static_cast<type_of_t<T>*>(p);
+        }
+
+        template <DType T> [[nodiscard]] const type_of_t<T>* cast(const void* p)
+        {
+            return static_cast<const type_of_t<T>*>(p);
         }
 
     }; // namespace dtype
