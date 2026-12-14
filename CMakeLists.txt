@@ -112,8 +112,8 @@ target_link_libraries(lighter_core
 add_library(lighter_cpu OBJECT
     src/backends/cpu/allocator.cpp
     src/backends/cpu/arithmetic.cpp
+    src/backends/cpu/fill_memory.cpp
     src/backends/cpu/strided_copy.cpp
-    src/backends/cpu/zero_memory.cpp
 )
 
 target_include_directories(lighter_cpu
@@ -158,8 +158,8 @@ if (LIGHTER_ENABLE_CUDA)
         src/backends/cuda/arithmetic.cu
         src/backends/cuda/data_transfer.cu
         src/backends/cuda/availability.cu
+        src/backends/cuda/fill_memory.cu
         src/backends/cuda/strided_copy.cu
-        src/backends/cuda/zero_memory.cu
     )
 
     target_include_directories(lighter_cuda
@@ -197,8 +197,8 @@ endif()
 
 add_library(lighter_runtime OBJECT
     src/memory/allocator.cpp
+    src/memory/fill_memory.cpp
     src/memory/strided_copy.cpp
-    src/memory/zero_memory.cpp
 )
 
 target_include_directories(lighter_runtime

@@ -6,6 +6,6 @@
 
 namespace lighter::memory
 {
-    void zero_memory(void* src, Device device, std::size_t bytes);
-
+    void fill_memory(void* dst, DType dtype, const void* value, Device device,
+                     std::size_t count);
 } // namespace lighter::memory
