@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <stdexcept>
 #include <string_view>
+#include <utility>
 
 namespace lighter
 {
@@ -105,6 +106,40 @@ namespace lighter
         };
 
         template <DType T> using type_of_t = typename type_of<T>::type;
+
+        template <typename F>
+        decltype(auto) dispatch(DType type, F&& function)
+        {
+            switch (type)
+            {
+            case DType::BOOL:
+                return std::forward<F>(function)
+                    .template operator()<type_of_t<DType::BOOL>>();
+            case DType::INT8:
+                return std::forward<F>(function)
+                    .template operator()<type_of_t<DType::INT8>>();
+            case DType::UINT8:
+                return std::forward<F>(function)
+                    .template operator()<type_of_t<DType::UINT8>>();
+            case DType::INT32:
+                return std::forward<F>(function)
+                    .template operator()<type_of_t<DType::INT32>>();
+            case DType::INT64:
+                return std::forward<F>(function)
+                    .template operator()<type_of_t<DType::INT64>>();
+            case DType::FLOAT16:
+                throw std::invalid_argument(
+                    "FLOAT16 dispatch is not supported yet");
+            case DType::FLOAT32:
+                return std::forward<F>(function)
+                    .template operator()<type_of_t<DType::FLOAT32>>();
+            case DType::FLOAT64:
+                return std::forward<F>(function)
+                    .template operator()<type_of_t<DType::FLOAT64>>();
+            default:
+                throw std::invalid_argument("Invalid data type");
+            }
+        }
 
         template <typename T> struct dtype_of;
 

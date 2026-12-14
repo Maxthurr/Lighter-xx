@@ -60,6 +60,29 @@ TEST(DTypeTest, TypeMappingsMatchCxxTypes)
     EXPECT_EQ(*cast, 42);
 }
 
+TEST(DTypeTest, DispatchInvokesFunctionWithRuntimeDtype)
+{
+    const auto type_size = lighter::dtype::dispatch(
+        lighter::DType::FLOAT32,
+        []<typename T> { return sizeof(T); });
+
+    EXPECT_EQ(type_size, sizeof(float));
+
+    EXPECT_THROW(
+        lighter::dtype::dispatch(lighter::DType::FLOAT16,
+                                 []<typename T> { return sizeof(T); }),
+        std::invalid_argument);
+}
+
+TEST(DTypeTest, DispatchRejectsInvalidDtypes)
+{
+    const auto invalid = static_cast<lighter::DType>(-1);
+
+    EXPECT_THROW(
+        lighter::dtype::dispatch(invalid, []<typename T> { return sizeof(T); }),
+        std::invalid_argument);
+}
+
 TEST(DTypeTest, CxxTypesMapBackToDTypes)
 {
     static_assert(lighter::dtype::dtype_of_v<bool> == lighter::DType::BOOL);
