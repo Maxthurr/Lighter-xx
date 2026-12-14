@@ -100,6 +100,9 @@ namespace lighter
         squeeze(const std::optional<std::ptrdiff_t> dim = std::nullopt) const;
         Tensor unsqueeze(std::ptrdiff_t dim) const;
 
+        void backward();
+        void backward(const Tensor& gradient);
+
         template <typename... Indices>
         Tensor operator[](Indices&&... indices) const
             requires(sizeof...(Indices) > 0);

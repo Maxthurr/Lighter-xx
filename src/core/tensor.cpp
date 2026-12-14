@@ -1,3 +1,4 @@
+#include "autograd/autograd_engine.hpp"
 #include "autograd/autograd_metadata.hpp"
 #include "autograd/grad_mode.hpp"
 #include "autograd/version_counter.hpp"
@@ -446,6 +447,37 @@ namespace lighter
         t.metadata_.strides.emplace(t.strides().begin() + dim, stride);
 
         return t;
+    }
+
+    void Tensor::backward()
+    {
+        if (size() != 1)
+            throw std::invalid_argument(
+                "Implicit gradient requires a single-element tensor");
+
+        if (!requires_grad())
+            throw std::runtime_error("Tensor does not require gradients");
+
+        Tensor gradient = Tensor::ones_like(*this);
+        autograd::detail::backward(ensure_autograd_meta().grad_fn, gradient);
+    }
+
+    void Tensor::backward(const Tensor& gradient)
+    {
+        if (!requires_grad())
+            throw std::runtime_error("This tensor does not require gradients");
+
+        if (shape() != gradient.shape())
+            throw std::invalid_argument(
+                "Gradient does not match the tensor's shape");
+        if (dtype() != gradient.dtype())
+            throw std::invalid_argument(
+                "Gradient does not match the tensor's dtype");
+        if (device() != gradient.device())
+            throw std::invalid_argument(
+                "Gradient does not match the tensor's device");
+
+        autograd::detail::backward(ensure_autograd_meta().grad_fn, gradient);
     }
 
 #pragma endregion
