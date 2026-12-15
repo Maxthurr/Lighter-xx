@@ -6,6 +6,12 @@
 #include <string_view>
 #include <utility>
 
+#if defined(__CUDACC__)
+#define LIGHTER_HOST_DEVICE __host__ __device__
+#else
+#define LIGHTER_HOST_DEVICE
+#endif
+
 namespace lighter
 {
     enum class DType
@@ -180,12 +186,15 @@ namespace lighter
         template <typename T>
         inline constexpr DType dtype_of_v = dtype_of<T>::value;
 
-        template <DType T> [[nodiscard]] type_of_t<T>* cast(void* p)
+        template <DType T>
+        [[nodiscard]] LIGHTER_HOST_DEVICE type_of_t<T>* cast(void* p)
         {
             return static_cast<type_of_t<T>*>(p);
         }
 
-        template <DType T> [[nodiscard]] const type_of_t<T>* cast(const void* p)
+        template <DType T>
+        [[nodiscard]] LIGHTER_HOST_DEVICE const type_of_t<T>*
+        cast(const void* p)
         {
             return static_cast<const type_of_t<T>*>(p);
         }
