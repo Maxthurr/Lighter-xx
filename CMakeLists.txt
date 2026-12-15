@@ -105,13 +105,27 @@ target_link_libraries(lighter_core
         lighter_project_warnings
 )
 
+add_library(lighter_operations OBJECT
+    src/operations/arithmetic.cpp
+)
+
+target_include_directories(lighter_operations
+    PRIVATE
+        ${PROJECT_SOURCE_DIR}/src
+)
+
+target_link_libraries(lighter_operations
+    PRIVATE
+        lighter_core
+        lighter_project_warnings
+)
+
 # ============================================================
 # CPU backend
 # ============================================================
 
 add_library(lighter_cpu OBJECT
     src/backends/cpu/allocator.cpp
-    src/backends/cpu/arithmetic.cpp
     src/backends/cpu/fill_memory.cpp
     src/backends/cpu/strided_copy.cpp
 )
@@ -228,6 +242,7 @@ set(LIGHTER_COMPONENT_TARGETS
     lighter_memory
     lighter_autograd
     lighter_core
+    lighter_operations
     lighter_cpu
     lighter_runtime
 )
@@ -256,6 +271,7 @@ target_link_libraries(lighter
 )
 
 if (LIGHTER_ENABLE_CUDA)
+    target_compile_definitions(lighter_operations PRIVATE LIGHTER_ENABLE_CUDA)
     target_compile_definitions(lighter_runtime PRIVATE LIGHTER_ENABLE_CUDA)
     target_link_libraries(lighter PRIVATE CUDA::cudart)
 endif()

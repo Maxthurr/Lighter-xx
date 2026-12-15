@@ -1,35 +1,30 @@
 #pragma once
 
 #include <lighter/core/tensor.hpp>
-#include <stdexcept>
 
 namespace lighter
 {
+    Tensor add(const Tensor& lhs, const Tensor& rhs);
     inline Tensor operator+(const Tensor& lhs, const Tensor& rhs)
     {
-        (void)lhs;
-        (void)rhs;
-        throw std::logic_error("Not implemented yet");
+        return add(lhs, rhs);
     }
 
+    Tensor sub(const Tensor& lhs, const Tensor& rhs);
     inline Tensor operator-(const Tensor& lhs, const Tensor& rhs)
     {
-        (void)lhs;
-        (void)rhs;
-        throw std::logic_error("Not implemented yet");
+        return sub(lhs, rhs);
     }
 
+    Tensor mul(const Tensor& lhs, const Tensor& rhs);
     inline Tensor operator*(const Tensor& lhs, const Tensor& rhs)
     {
-        (void)lhs;
-        (void)rhs;
-        throw std::logic_error("Not implemented yet");
+        return mul(lhs, rhs);
     }
 
+    Tensor div(const Tensor& lhs, const Tensor& rhs);
     inline Tensor operator/(const Tensor& lhs, const Tensor& rhs)
     {
-        (void)lhs;
-        (void)rhs;
-        throw std::logic_error("Not implemented yet");
+        return div(lhs, rhs);
     }
 } // namespace lighter
