@@ -90,6 +90,7 @@ target_link_libraries(lighter_autograd
 
 add_library(lighter_core OBJECT
     src/core/tensor.cpp
+    src/core/broadcast/broadcast.cpp
 )
 
 target_include_directories(lighter_core
