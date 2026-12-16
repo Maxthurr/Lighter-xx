@@ -307,6 +307,7 @@ namespace lighter
         view.metadata_.shape = std::move(output_shape);
         view.metadata_.strides = std::move(output_strides);
         view.metadata_.offset = state.offset;
+        view.update_contiguity();
 
         view.metadata_.size = 1;
         for (const std::size_t dimension : view.metadata_.shape)

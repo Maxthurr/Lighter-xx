@@ -27,6 +27,7 @@ namespace lighter
         std::vector<std::ptrdiff_t> strides;
         std::size_t size = 0;
         std::size_t offset = 0;
+        bool contiguous = false;
     };
 
     namespace autograd::detail
@@ -136,6 +137,10 @@ namespace lighter
         {
             return metadata_.strides;
         }
+        [[nodiscard]] bool is_contiguous() const noexcept
+        {
+            return metadata_.contiguous;
+        }
         [[nodiscard]] std::size_t offset() const { return metadata_.offset; }
         [[nodiscard]] DType dtype() const noexcept { return dtype_; }
         [[nodiscard]] std::size_t version() const noexcept;
@@ -161,6 +166,7 @@ namespace lighter
 
         void get_item(void* dst, std::size_t size) const;
         void copy_from_host(const void* source);
+        void update_contiguity() noexcept;
         autograd::detail::AutogradMeta& ensure_autograd_meta() const;
         void prepare_operation_result(
             const Tensor& input, bool is_view,

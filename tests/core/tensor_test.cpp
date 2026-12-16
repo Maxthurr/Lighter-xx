@@ -61,6 +61,7 @@ namespace lighter
 
             view.metadata_ = {std::move(shape), std::move(strides), size,
                               offset};
+            view.update_contiguity();
             return view;
         }
     };
@@ -143,6 +144,25 @@ TEST(TensorTest, ComputesSizeAndStrideForOneDimensionalShape)
     EXPECT_EQ(tensor.size(), 5);
     EXPECT_EQ(tensor.bytes(), 5 * sizeof(float));
     EXPECT_EQ(tensor.strides(), (std::vector<std::ptrdiff_t>{1}));
+    EXPECT_TRUE(tensor.is_contiguous());
+}
+
+TEST(TensorTest, TracksContiguityAcrossViewOperations)
+{
+    const lighter::Tensor tensor({2, 3});
+    EXPECT_TRUE(tensor.is_contiguous());
+
+    const lighter::Tensor transposed = tensor.T();
+    EXPECT_FALSE(transposed.is_contiguous());
+    EXPECT_TRUE(transposed.T().is_contiguous());
+
+    const lighter::Tensor strided =
+        tensor[lighter::Slice{}, lighter::Slice{std::nullopt, std::nullopt, 2}];
+    EXPECT_FALSE(strided.is_contiguous());
+    EXPECT_TRUE(strided.flatten().is_contiguous());
+
+    EXPECT_TRUE(tensor.unsqueeze(0).is_contiguous());
+    EXPECT_TRUE(tensor.squeeze().is_contiguous());
 }
 
 TEST(TensorTest, RequiresGradDefaultsToFalseAndCanBeEnabled)

@@ -24,6 +24,26 @@ namespace lighter
 #pragma region Utils
     namespace
     {
+        bool compute_contiguity(const std::vector<std::size_t>& shape,
+                                const std::vector<std::ptrdiff_t>& strides)
+        {
+            std::ptrdiff_t expected_stride = 1;
+
+            for (std::size_t axis = shape.size(); axis > 0; --axis)
+            {
+                const std::size_t dim = axis - 1;
+                if (shape[dim] == 1)
+                    continue;
+
+                if (strides[dim] != expected_stride)
+                    return false;
+
+                expected_stride *= static_cast<std::ptrdiff_t>(shape[dim]);
+            }
+
+            return true;
+        }
+
         TensorMetadata make_metadata(std::vector<std::size_t> shape)
         {
             const bool has_zero_dimension =
@@ -68,7 +88,8 @@ namespace lighter
                 stride *= dimension;
             }
 
-            return {std::move(shape), std::move(strides), size};
+            const bool contiguous = compute_contiguity(shape, strides);
+            return {std::move(shape), std::move(strides), size, 0, contiguous};
         }
 
         std::size_t compute_bytes(std::size_t size, DType dtype)
@@ -96,27 +117,6 @@ namespace lighter
                     "Fill value is outside the tensor dtype range");
 
             return static_cast<T>(truncated);
-        }
-
-        bool is_contiguous(const Tensor& tensor)
-        {
-            const auto& shape = tensor.shape();
-            const auto& strides = tensor.strides();
-            std::ptrdiff_t expected_stride = 1;
-
-            for (std::size_t axis = shape.size(); axis > 0; --axis)
-            {
-                const std::size_t dim = axis - 1;
-                if (shape[dim] == 1)
-                    continue;
-
-                if (strides[dim] != expected_stride)
-                    return false;
-
-                expected_stride *= static_cast<std::ptrdiff_t>(shape[dim]);
-            }
-
-            return true;
         }
 
         std::size_t get_last_flattenable_dim(const Tensor& tensor)
@@ -284,7 +284,7 @@ namespace lighter
         if (size() == 0)
             return t;
 
-        if (is_contiguous(*this))
+        if (is_contiguous())
         {
             const auto* src =
                 static_cast<const std::byte*>(data()) + offset() * itemsize();
@@ -310,7 +310,7 @@ namespace lighter
             return t;
 
         const Device source_device = this->device();
-        if (is_contiguous(*this))
+        if (is_contiguous())
         {
             const auto* src =
                 static_cast<const std::byte*>(data()) + offset() * itemsize();
@@ -361,6 +361,7 @@ namespace lighter
 
         t.metadata_.shape = {size()};
         t.metadata_.strides = {flattened_stride};
+        t.update_contiguity();
         return t;
     }
 
@@ -371,6 +372,7 @@ namespace lighter
         t.prepare_operation_result(*this, true);
         std::reverse(t.metadata_.shape.begin(), t.metadata_.shape.end());
         std::reverse(t.metadata_.strides.begin(), t.metadata_.strides.end());
+        t.update_contiguity();
         return t;
     }
 
@@ -393,6 +395,7 @@ namespace lighter
             {
                 t.metadata_.shape.erase(t.metadata_.shape.begin() + d);
                 t.metadata_.strides.erase(t.metadata_.strides.begin() + d);
+                t.update_contiguity();
             }
 
             return t;
@@ -418,6 +421,7 @@ namespace lighter
 
             t.metadata_.shape = new_shape;
             t.metadata_.strides = new_strides;
+            t.update_contiguity();
 
             return t;
         }
@@ -445,6 +449,7 @@ namespace lighter
 
         t.metadata_.shape.emplace(t.shape().begin() + dim, 1);
         t.metadata_.strides.emplace(t.strides().begin() + dim, stride);
+        t.update_contiguity();
 
         return t;
     }
@@ -520,6 +525,12 @@ namespace lighter
     void Tensor::copy_from_host(const void* source)
     {
         memory::transfer_data(source, Device::CPU, data(), device(), bytes());
+    }
+
+    void Tensor::update_contiguity() noexcept
+    {
+        metadata_.contiguous =
+            compute_contiguity(metadata_.shape, metadata_.strides);
     }
 
     autograd::detail::AutogradMeta& Tensor::ensure_autograd_meta() const
