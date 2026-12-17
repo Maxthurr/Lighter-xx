@@ -2,15 +2,10 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <lighter/macros.hpp>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
-
-#if defined(__CUDACC__)
-#define LIGHTER_HOST_DEVICE __host__ __device__
-#else
-#define LIGHTER_HOST_DEVICE
-#endif
 
 namespace lighter
 {
