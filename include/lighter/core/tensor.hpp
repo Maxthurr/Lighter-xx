@@ -413,9 +413,11 @@ namespace lighter
             std::shared_ptr<autograd::detail::AutogradNode> grad_fn = {});
 
         DType dtype_;
+        /** Shape, strides, and storage offset for this tensor. */
         TensorMetadata metadata_;
         std::shared_ptr<autograd::detail::AutogradState> autograd_state_;
         std::shared_ptr<autograd::detail::VersionCounter> version_counter_;
+        /** Owns the allocation backing the tensor's data. */
         memory::Storage storage_;
     };
 } // namespace lighter
