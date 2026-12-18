@@ -1,0 +1,150 @@
+
+# ==============================================================================
+# Lighter++ Documentation Configuration
+# ==============================================================================
+
+# ------------------------------------------------------------------------------
+# Project information
+# ------------------------------------------------------------------------------
+
+PROJECT_NAME           = "Lighter++"
+PROJECT_BRIEF          = "A lightweight PyTorch-inspired C++/CUDA tensor library."
+PROJECT_NUMBER         = 0.2.1
+
+OUTPUT_DIRECTORY       = docs/generated
+CREATE_SUBDIRS         = NO
+
+# ------------------------------------------------------------------------------
+# Input
+# ------------------------------------------------------------------------------
+
+INPUT                  = README.md include src
+INPUT_ENCODING         = UTF-8
+
+FILE_PATTERNS          = *.h \
+                         *.hpp \
+                         *.cuh \
+                         *.cu \
+                         *.cpp \
+                         *.cc
+
+RECURSIVE              = YES
+
+# Ignore generated and third-party files
+EXCLUDE                = build \
+                         cmake-build-debug \
+                         cmake-build-release \
+                         third_party \
+                         external
+
+EXCLUDE_PATTERNS       = */CMakeFiles/* \
+                         */.git/*
+
+# ------------------------------------------------------------------------------
+# Extraction
+# ------------------------------------------------------------------------------
+
+EXTRACT_ALL            = NO
+EXTRACT_PRIVATE        = NO
+EXTRACT_STATIC         = NO
+EXTRACT_LOCAL_CLASSES  = NO
+EXTRACT_LOCAL_METHODS  = NO
+
+HIDE_UNDOC_MEMBERS     = YES
+HIDE_UNDOC_CLASSES     = YES
+
+# Documented entities only
+WARN_IF_UNDOCUMENTED   = YES
+WARN_IF_DOC_ERROR      = YES
+WARN_NO_PARAMDOC       = YES
+WARN_AS_ERROR          = NO
+
+# ------------------------------------------------------------------------------
+# Source code
+# ------------------------------------------------------------------------------
+
+SOURCE_BROWSER         = YES
+INLINE_SOURCES         = NO
+REFERENCED_BY_RELATION = YES
+REFERENCES_RELATION    = YES
+
+# ------------------------------------------------------------------------------
+# C++ and CUDA
+# ------------------------------------------------------------------------------
+
+OPTIMIZE_OUTPUT_FOR_C  = NO
+OPTIMIZE_OUTPUT_JAVA   = NO
+
+EXTENSION_MAPPING      = cu=C++ \
+                         cuh=C++
+
+ENABLE_PREPROCESSING   = YES
+MACRO_EXPANSION        = NO
+EXPAND_ONLY_PREDEF     = NO
+
+# Add project-specific preprocessor definitions here if necessary
+PREDEFINED             =
+
+# ------------------------------------------------------------------------------
+# Documentation
+# ------------------------------------------------------------------------------
+
+MARKDOWN_SUPPORT       = YES
+MARKDOWN_ID_STYLE      = DOXYGEN
+AUTOLINK_SUPPORT       = YES
+
+USE_MDFILE_AS_MAINPAGE = README.md
+
+# ------------------------------------------------------------------------------
+# Output formats
+# ------------------------------------------------------------------------------
+
+GENERATE_HTML          = YES
+HTML_OUTPUT            = html
+
+GENERATE_LATEX         = NO
+GENERATE_XML           = NO
+GENERATE_MAN           = NO
+GENERATE_RTF           = NO
+
+HTML_COLORSTYLE_HUE    = 210
+HTML_COLORSTYLE_SAT    = 100
+HTML_COLORSTYLE_GAMMA  = 80
+
+GENERATE_TREEVIEW      = YES
+DISABLE_INDEX          = NO
+FULL_SIDEBAR           = YES
+
+# ------------------------------------------------------------------------------
+# Diagrams
+# ------------------------------------------------------------------------------
+
+HAVE_DOT               = YES
+CLASS_GRAPH            = YES
+COLLABORATION_GRAPH    = YES
+GROUP_GRAPHS           = YES
+CALL_GRAPH             = NO
+CALLER_GRAPH           = NO
+
+DOT_IMAGE_FORMAT       = svg
+INTERACTIVE_SVG        = YES
+
+# ------------------------------------------------------------------------------
+# Warnings and diagnostics
+# ------------------------------------------------------------------------------
+
+QUIET                  = NO
+WARNINGS               = YES
+WARN_IF_DOC_ERROR      = YES
+WARN_IF_INCOMPLETE_DOC = YES
+
+# ------------------------------------------------------------------------------
+# Miscellaneous
+# ------------------------------------------------------------------------------
+
+TAB_SIZE               = 4
+ALPHABETICAL_INDEX     = YES
+SORT_MEMBER_DOCS       = YES
+SORT_BRIEF_DOCS        = YES
+
+GENERATE_TAGFILE       =

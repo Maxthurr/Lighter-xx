@@ -1,4 +1,5 @@
 build
+docs/generated
 
 CMakeLists.txt.user
 CMakeCache.txt
