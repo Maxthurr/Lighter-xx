@@ -11,22 +11,43 @@
 namespace lighter
 {
 
+    /** @brief Tag used to insert a size-one axis during tensor indexing. */
     struct NewAxis
     {};
 
+    /**
+     * @brief Describes a one-dimensional tensor slice.
+     *
+     * Bounds follow Python-style slicing rules, including negative bounds.
+     * A zero step is invalid; a negative step traverses the axis backwards.
+     */
     struct Slice
     {
+        /** @brief Inclusive start bound; defaults to the first element. */
         std::optional<std::ptrdiff_t> start;
+        /** @brief Exclusive stop bound; defaults to the end of the axis. */
         std::optional<std::ptrdiff_t> stop;
+        /** @brief Distance between selected elements; must be non zero. */
         std::ptrdiff_t step = 1;
     };
 
+    /**
+     * @brief Shape, strides, storage offset, and layout information for a
+     * tensor.
+     */
     struct TensorMetadata
     {
+        /** @brief Number of elements along each axis. */
         std::vector<std::size_t> shape;
+        /** @brief Distance in elements between adjacent positions on each axis.
+         */
         std::vector<std::ptrdiff_t> strides;
+        /** @brief Total number of elements. */
         std::size_t size = 0;
+        /** @brief Element offset of the tensor's first element in its storage.
+         */
         std::size_t offset = 0;
+        /** @brief Whether elements are laid out contiguously in memory. */
         bool contiguous = false;
     };
 
@@ -39,12 +60,39 @@ namespace lighter
         class VersionCounter;
     } // namespace autograd::detail
 
+    /**
+     * @brief Represents typed, multidimensional data stored on a CPU or CUDA
+     * device.
+     *
+     * Tensors support strided views and optional gradient tracking.
+     */
     class Tensor
     {
     public:
+        /**
+         * @brief Creates a tensor with the requested shape, dtype, and device.
+         * @param shape Number of elements along each axis.
+         * @param dtype Element type.
+         * @param device Storage device.
+         * @param requires_grad Whether to track operations for gradient
+         *                      computation.
+         *
+         * The allocated element values are not initialized.
+         */
         Tensor(std::vector<std::size_t> shape, DType dtype = DType::FLOAT32,
                Device device = Device::CPU, bool requires_grad = false);
 
+        /**
+         * @brief Creates a tensor from host data.
+         * @param data Values to copy into the tensor.
+         * @param shape Number of elements along each axis; its product must
+         *              equal the number of values.
+         * @param device Storage device.
+         * @param requires_grad Whether to track operations for gradient
+         *                      computation.
+         *
+         * The tensor dtype is inferred from the element type of @p data.
+         */
         template <typename T>
         Tensor(std::vector<T> data, std::vector<std::size_t> shape,
                Device device = Device::CPU, bool requires_grad = false)
@@ -58,56 +106,189 @@ namespace lighter
 
         ~Tensor() = default;
 
+        /**
+         * @brief Enables or disables gradient tracking for this tensor.
+         * @param requires_grad Whether subsequent operations should be tracked.
+         * @return A reference to this tensor.
+         */
         Tensor& requires_grad_(bool requires_grad = true);
 
+        /**
+         * @brief Adds another tensor to this tensor in place.
+         * @throws std::logic_error This operation is not implemented yet.
+         */
         Tensor& operator+=(const Tensor& other);
+        /**
+         * @brief Subtracts another tensor from this tensor in place.
+         * @throws std::logic_error This operation is not implemented yet.
+         */
         Tensor& operator-=(const Tensor& other);
+        /**
+         * @brief Multiplies this tensor by another tensor in place.
+         * @throws std::logic_error This operation is not implemented yet.
+         */
         Tensor& operator*=(const Tensor& other);
+        /**
+         * @brief Divides this tensor by another tensor in place.
+         * @throws std::logic_error This operation is not implemented yet.
+         */
         Tensor& operator/=(const Tensor& other);
 
+        /**
+         * @brief Creates a tensor with uninitialized values.
+         * @param shape Number of elements along each axis.
+         * @param dtype Element type.
+         * @param device Storage device.
+         */
         static Tensor empty(std::vector<std::size_t> shape,
                             DType dtype = DType::FLOAT32,
                             Device device = Device::CPU);
+        /** @brief Creates a tensor filled with zero. */
         static Tensor zeros(std::vector<std::size_t> shape,
                             DType dtype = DType::FLOAT32,
                             Device device = Device::CPU);
+        /** @brief Creates a tensor filled with one. */
         static Tensor ones(std::vector<std::size_t> shape,
                            DType dtype = DType::FLOAT32,
                            Device device = Device::CPU);
+        /**
+         * @brief Creates a tensor filled with a scalar value.
+         * @param value Value converted to the requested dtype.
+         */
         static Tensor full(std::vector<std::size_t> shape, double value,
                            DType dtype = DType::FLOAT32,
                            Device device = Device::CPU);
 
+        /**
+         * @brief Creates an uninitialized tensor matching another tensor's
+         *        shape.
+         * @param tensor Supplies the shape and default dtype and device.
+         * @param dtype Optional dtype override; defaults to @p tensor's dtype.
+         * @param device Optional device override; defaults to @p tensor's
+         *               device.
+         */
         static Tensor empty_like(const Tensor& tensor,
                                  std::optional<DType> dtype = std::nullopt,
                                  std::optional<Device> device = std::nullopt);
+        /**
+         * @brief Creates a zero-filled tensor matching another tensor's shape.
+         * @param tensor Supplies the shape and default dtype and device.
+         * @param dtype Optional dtype override; defaults to @p tensor's dtype.
+         * @param device Optional device override; defaults to @p tensor's
+         *               device.
+         */
         static Tensor zeros_like(const Tensor& tensor,
                                  std::optional<DType> dtype = std::nullopt,
                                  std::optional<Device> device = std::nullopt);
+        /**
+         * @brief Creates a one-filled tensor matching another tensor's shape.
+         * @param tensor Supplies the shape and default dtype and device.
+         * @param dtype Optional dtype override; defaults to @p tensor's dtype.
+         * @param device Optional device override; defaults to @p tensor's
+         *               device.
+         */
         static Tensor ones_like(const Tensor& tensor,
                                 std::optional<DType> dtype = std::nullopt,
                                 std::optional<Device> device = std::nullopt);
+        /**
+         * @brief Creates a filled tensor matching another tensor's shape.
+         * @param tensor Supplies the shape and default dtype and device.
+         * @param value Value converted to the selected dtype.
+         * @param dtype Optional dtype override; defaults to @p tensor's dtype.
+         * @param device Optional device override; defaults to @p tensor's
+         *               device.
+         */
         static Tensor full_like(const Tensor& tensor, double value,
                                 std::optional<DType> dtype = std::nullopt,
                                 std::optional<Device> device = std::nullopt);
 
+        /** @brief Copies the tensor's values into independent storage. */
         Tensor copy() const;
+        /**
+         * @brief Copies the tensor to a device.
+         *
+         * If already on @p device returns a tensor sharing the existing
+         * storage.
+         */
         Tensor to(Device device) const;
 
-        // Tensor view operations
+        /**
+         * @brief Flattens the tensor to one dimension.
+         *
+         * Returns a view when the layout permits; otherwise copies the values.
+         */
         Tensor flatten() const;
+        /**
+         * @brief Reverses the order of the tensor's axes without copying
+         * values.
+         */
         Tensor T() const;
+        /**
+         * @brief Removes axes of size one.
+         * @param dim If provided, removes only this axis when its size is one;
+         *            negative values count from the end.
+         *
+         * Returns a view. An axis not of size one is left unchanged.
+         * @throws std::invalid_argument If @p dim is out of range.
+         */
         Tensor
         squeeze(const std::optional<std::ptrdiff_t> dim = std::nullopt) const;
+        /**
+         * @brief Inserts an axis of size one.
+         * @param dim Insertion position; negative values count from the end.
+         *
+         * Returns a view.
+         * @throws std::invalid_argument If @p dim is out of range.
+         */
         Tensor unsqueeze(std::ptrdiff_t dim) const;
 
+        /**
+         * @brief Computes gradients using an implicit gradient of one.
+         *
+         * This is valid only for a single-element tensor that requires
+         * gradients.
+         * @throws std::invalid_argument If the tensor does not contain one
+         *         element.
+         * @throws std::runtime_error If this tensor does not require gradients.
+         */
         void backward();
+        /**
+         * @brief Computes gradients using an explicit upstream gradient.
+         * @param gradient Gradient with the same shape, dtype, and device as
+         *                 this tensor.
+         * @throws std::runtime_error If this tensor does not require gradients.
+         * @throws std::invalid_argument If the gradient's shape, dtype, or
+         *         device differs.
+         */
         void backward(const Tensor& gradient);
 
+        /**
+         * @brief Selects tensor elements or creates a view using indices.
+         *
+         * Each index may be an integer, @ref Slice, or @ref NewAxis. Integer
+         * indices remove an axis; omitted trailing axes remain unchanged.
+         * Negative integer indices count from the end. The result shares
+         * storage with this tensor. A @ref Slice selects elements using its
+         * bounds and step.
+         * @throws std::out_of_range If an integer index is invalid or too many
+         *         indices are supplied.
+         * @throws std::invalid_argument If a slice has a zero step.
+         *
+         * @code{.cpp}
+         * Tensor reversed = tensor[Slice{std::nullopt, std::nullopt, -1}];
+         * Tensor expanded = tensor[NewAxis{}];
+         * @endcode
+         */
         template <typename... Indices>
         Tensor operator[](Indices&&... indices) const
             requires(sizeof...(Indices) > 0);
 
+        /**
+         * @brief Returns the tensor's sole element as a host scalar.
+         * @tparam ItemType Host type corresponding to the tensor's dtype.
+         * @throws std::invalid_argument If the tensor does not contain exactly
+         *         one element or @p ItemType does not match its dtype.
+         */
         template <typename ItemType>
         ItemType item() const
             requires requires { dtype::dtype_of_v<ItemType>; };
@@ -116,10 +297,12 @@ namespace lighter
         {
             return metadata_.size;
         }
+        /** @brief Returns the tensor's total storage size in bytes. */
         [[nodiscard]] std::size_t bytes() const noexcept
         {
             return metadata_.size * dtype::size(dtype_);
         }
+        /** @brief Returns the size of one element in bytes. */
         [[nodiscard]] std::size_t itemsize() const noexcept
         {
             return dtype::size(dtype_);
@@ -132,6 +315,11 @@ namespace lighter
         {
             return metadata_.shape;
         }
+        /**
+         * @brief Returns the per-axis stride, measured in elements.
+         *
+         * A stride is the offset between adjacent elements along its axis.
+         */
         [[nodiscard]] const std::vector<std::ptrdiff_t>&
         strides() const noexcept
         {
@@ -141,18 +329,70 @@ namespace lighter
         {
             return metadata_.contiguous;
         }
+        /**
+         * @brief Returns the first element's offset in storage, measured in
+         *        elements.
+         *
+         * This may be nonzero for a view.
+         */
         [[nodiscard]] std::size_t offset() const { return metadata_.offset; }
         [[nodiscard]] DType dtype() const noexcept { return dtype_; }
+        /**
+         * @brief Returns the shared version counter for this tensor's storage.
+         *
+         * Shallow copies and views share a counter; independent copies have
+         * their own counter. The counter is used to detect in-place changes.
+         *
+         * @code{.cpp}
+         * Tensor a = //...
+         * a.version(); // 0
+         * a += 1;
+         * a.version(); // 1
+         * @endcode
+         */
         [[nodiscard]] std::size_t version() const noexcept;
+        /**
+         * @brief Reports whether this tensor participates in gradient tracking.
+         *
+         * A tensor can require gradients without being a leaf if it was
+         * produced by a tracked operation.
+         */
         [[nodiscard]] bool requires_grad() const noexcept;
+        /**
+         * @brief Reports whether this tensor is a leaf in the autograd graph.
+         *
+         * Tensors not produced by tracked operations are leaves.
+         */
         [[nodiscard]] bool is_leaf() const noexcept;
+        /**
+         * @brief Returns the gradient accumulated for this tensor, if any.
+         *
+         * The result is empty until a gradient has been recorded.
+         *
+         * @code{.cpp}
+         * const auto gradient = tensor.grad();
+         * if (gradient.has_value()) {
+         *     const auto& gradient_shape = gradient->shape();
+         * }
+         * @endcode
+         */
         [[nodiscard]] std::optional<Tensor> grad() const;
         [[nodiscard]] Device device() const noexcept
         {
             return storage_.device();
         }
 
+        /**
+         * @brief Returns the base pointer to the tensor's storage.
+         *
+         * The pointer addresses the physical storage on the tensor's device,
+         * not necessarily the tensor's first logical element.
+         *
+         * For tensors with a non-zero @ref offset(), the pointer to the first
+         * logical element is `data() + offset() * itemsize()`.
+         */
         [[nodiscard]] void* data() noexcept { return storage_.data(); }
+        /** @brief Const overload of @ref data(). */
         [[nodiscard]] const void* data() const noexcept
         {
             return storage_.data();
