@@ -1,0 +1,15 @@
+{
+    "version": "2.0.0",
+    "tasks": [
+        {
+            "label": "Generate and open Doxygen docs",
+            "type": "process",
+            "command": "bash",
+            "args": [
+                "-lc",
+                "doxygen Doxyfile && xdg-open docs/generated/html/index.html"
+            ],
+            "problemMatcher": []
+        }
+    ]
+}
