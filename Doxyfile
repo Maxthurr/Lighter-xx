@@ -101,6 +101,13 @@ USE_MDFILE_AS_MAINPAGE = README.md
 
 GENERATE_HTML          = YES
 HTML_OUTPUT            = html
+HTML_HEADER            = docs/doxygen-header.html
+HTML_COLORSTYLE        = LIGHT
+HTML_EXTRA_STYLESHEET  = third_party/doxygen-awesome-css/doxygen-awesome.css \
+                         third_party/doxygen-awesome-css/doxygen-awesome-sidebar-only.css \
+                         third_party/doxygen-awesome-css/doxygen-awesome-sidebar-only-darkmode-toggle.css
+HTML_EXTRA_FILES       = third_party/doxygen-awesome-css/doxygen-awesome-darkmode-toggle.js \
+                         third_party/doxygen-awesome-css/doxygen-awesome-theme-init.js
 
 GENERATE_LATEX         = NO
 GENERATE_XML           = NO
@@ -113,7 +120,9 @@ HTML_COLORSTYLE_GAMMA  = 80
 
 GENERATE_TREEVIEW      = YES
 DISABLE_INDEX          = NO
-FULL_SIDEBAR           = YES
+FULL_SIDEBAR           = NO
+TREEVIEW_WIDTH         = 335
+SEARCHENGINE           = YES
 
 # ------------------------------------------------------------------------------
 # Diagrams
