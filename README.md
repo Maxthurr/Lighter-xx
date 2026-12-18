@@ -28,6 +28,12 @@ This project follows a low AI code philosophy. AI has only been used for project
 
 The future extensions are stretch goals rather than guaranteed milestones. The main objective is to reach the MNIST training and benchmarking milestone, with the remaining features depending on available time.
 
+## Acknowledgements
+
+Lighter++ uses [doxygen-awesome-css](https://github.com/jothepro/doxygen-awesome-css) for its generated API documentation styling.
+
+Thanks to its contributors for maintaining the project.
+
 ## License
 
 This project is distributed under MIT license. See [LICENSE](LICENSE) for more information.
