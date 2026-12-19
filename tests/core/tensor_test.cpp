@@ -51,7 +51,7 @@ namespace lighter
         static Tensor make_view(const Tensor& tensor,
                                 std::vector<std::size_t> shape,
                                 std::vector<std::ptrdiff_t> strides,
-                                std::size_t offset = 0)
+                                std::ptrdiff_t storage_offset = 0)
         {
             Tensor view = tensor;
             view.prepare_operation_result(tensor, true);
@@ -60,7 +60,7 @@ namespace lighter
                 size *= dim;
 
             view.metadata_ = {std::move(shape), std::move(strides), size,
-                              offset};
+                              storage_offset};
             view.update_contiguity();
             return view;
         }
@@ -517,7 +517,7 @@ TEST(TensorTest, TLeavesOneDimensionalViewUnchanged)
 
     EXPECT_EQ(transposed.shape(), view.shape());
     EXPECT_EQ(transposed.strides(), view.strides());
-    EXPECT_EQ(transposed.offset(), view.offset());
+    EXPECT_EQ(transposed.storage_offset(), view.storage_offset());
     EXPECT_EQ(transposed.data(), view.data());
 }
 
@@ -547,7 +547,7 @@ TEST(TensorTest, TReversesAllDimensionsAndPreservesOffset)
 
     EXPECT_EQ(transposed.shape(), (std::vector<std::size_t>{4, 3, 2}));
     EXPECT_EQ(transposed.strides(), (std::vector<std::ptrdiff_t>{1, 4, 12}));
-    EXPECT_EQ(transposed.offset(), view.offset());
+    EXPECT_EQ(transposed.storage_offset(), view.storage_offset());
     EXPECT_EQ(transposed.data(), view.data());
 }
 
@@ -564,7 +564,7 @@ TEST(TensorTest, TTransposesNoncontiguousOffsetViewLogically)
 
     EXPECT_EQ(transposed.shape(), (std::vector<std::size_t>{3, 2}));
     EXPECT_EQ(transposed.strides(), (std::vector<std::ptrdiff_t>{1, 4}));
-    EXPECT_EQ(transposed.offset(), view.offset());
+    EXPECT_EQ(transposed.storage_offset(), view.storage_offset());
     EXPECT_EQ(transposed.data(), view.data());
 
     const lighter::Tensor copied = transposed.copy();
@@ -667,7 +667,7 @@ TEST(TensorTest, IntegerIndexRemovesAxisAndUpdatesOffset)
 
     EXPECT_EQ(view.shape(), (std::vector<std::size_t>{4}));
     EXPECT_EQ(view.strides(), (std::vector<std::ptrdiff_t>{1}));
-    EXPECT_EQ(view.offset(), 4);
+    EXPECT_EQ(view.storage_offset(), 4);
     EXPECT_EQ(view.size(), 4);
 }
 
@@ -678,7 +678,7 @@ TEST(TensorTest, IntegerIndexSupportsNegativeIndices)
     const lighter::Tensor view = tensor[-1];
 
     EXPECT_EQ(view.shape(), (std::vector<std::size_t>{4}));
-    EXPECT_EQ(view.offset(), 8);
+    EXPECT_EQ(view.storage_offset(), 8);
 }
 
 TEST(TensorTest, MultipleIntegerIndicesProduceScalarView)
@@ -689,7 +689,7 @@ TEST(TensorTest, MultipleIntegerIndicesProduceScalarView)
 
     EXPECT_TRUE(view.shape().empty());
     EXPECT_TRUE(view.strides().empty());
-    EXPECT_EQ(view.offset(), 6);
+    EXPECT_EQ(view.storage_offset(), 6);
     EXPECT_EQ(view.size(), 1);
 }
 
@@ -718,17 +718,17 @@ TEST(TensorTest, NewAxisInsertsDimensionAtRequestedPosition)
     const lighter::Tensor leading_axis = tensor[lighter::NewAxis{}, 1];
     EXPECT_EQ(leading_axis.shape(), (std::vector<std::size_t>{1, 3}));
     EXPECT_EQ(leading_axis.strides(), (std::vector<std::ptrdiff_t>{6, 1}));
-    EXPECT_EQ(leading_axis.offset(), 3);
+    EXPECT_EQ(leading_axis.storage_offset(), 3);
 
     const lighter::Tensor middle_axis = tensor[1, lighter::NewAxis{}];
     EXPECT_EQ(middle_axis.shape(), (std::vector<std::size_t>{1, 3}));
     EXPECT_EQ(middle_axis.strides(), (std::vector<std::ptrdiff_t>{3, 1}));
-    EXPECT_EQ(middle_axis.offset(), 3);
+    EXPECT_EQ(middle_axis.storage_offset(), 3);
 
     const lighter::Tensor trailing_axis = tensor[1, 2, lighter::NewAxis{}];
     EXPECT_EQ(trailing_axis.shape(), (std::vector<std::size_t>{1}));
     EXPECT_EQ(trailing_axis.strides(), (std::vector<std::ptrdiff_t>{1}));
-    EXPECT_EQ(trailing_axis.offset(), 5);
+    EXPECT_EQ(trailing_axis.storage_offset(), 5);
 }
 
 TEST(TensorTest, SqueezeWithoutDimensionRemovesAllSingletonDimensions)
@@ -786,7 +786,7 @@ TEST(TensorTest, SliceUsesClampedBoundsAndStep)
 
     EXPECT_EQ(view.shape(), (std::vector<std::size_t>{2, 5}));
     EXPECT_EQ(view.strides(), (std::vector<std::ptrdiff_t>{10, 1}));
-    EXPECT_EQ(view.offset(), 5);
+    EXPECT_EQ(view.storage_offset(), 5);
     EXPECT_EQ(view.size(), 10);
 }
 
@@ -799,7 +799,7 @@ TEST(TensorTest, SliceSupportsNegativeStep)
 
     EXPECT_EQ(view.shape(), (std::vector<std::size_t>{4}));
     EXPECT_EQ(view.strides(), (std::vector<std::ptrdiff_t>{-1}));
-    EXPECT_EQ(view.offset(), 3);
+    EXPECT_EQ(view.storage_offset(), 3);
 }
 
 TEST(TensorTest, SliceNormalizesNegativeBoundsAndRoundsUpLength)
@@ -810,7 +810,7 @@ TEST(TensorTest, SliceNormalizesNegativeBoundsAndRoundsUpLength)
 
     EXPECT_EQ(view.shape(), (std::vector<std::size_t>{2}));
     EXPECT_EQ(view.strides(), (std::vector<std::ptrdiff_t>{2}));
-    EXPECT_EQ(view.offset(), 1);
+    EXPECT_EQ(view.storage_offset(), 1);
 }
 
 TEST(TensorTest, SliceRejectsZeroStep)
