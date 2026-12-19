@@ -286,14 +286,14 @@ namespace lighter
 
         if (is_contiguous())
         {
-            const auto* src =
-                static_cast<const std::byte*>(data()) + offset() * itemsize();
+            const auto* src = static_cast<const std::byte*>(data()) +
+                              storage_offset() * itemsize();
             lighter::memory::transfer_data(src, device(), t.data(), device(),
                                            bytes());
         }
         else
             lighter::memory::strided_copy(data(), t.data(), shape(), strides(),
-                                          offset(), dtype(), device());
+                                          storage_offset(), dtype(), device());
 
         return t;
     }
@@ -312,8 +312,8 @@ namespace lighter
         const Device source_device = this->device();
         if (is_contiguous())
         {
-            const auto* src =
-                static_cast<const std::byte*>(data()) + offset() * itemsize();
+            const auto* src = static_cast<const std::byte*>(data()) +
+                              storage_offset() * itemsize();
             lighter::memory::transfer_data(src, source_device, t.data(), device,
                                            bytes());
         }
@@ -321,7 +321,7 @@ namespace lighter
         {
             Tensor contiguous{shape(), dtype(), source_device};
             lighter::memory::strided_copy(data(), contiguous.data(), shape(),
-                                          strides(), offset(), dtype(),
+                                          strides(), storage_offset(), dtype(),
                                           source_device);
             lighter::memory::transfer_data(contiguous.data(), source_device,
                                            t.data(), device, bytes());
@@ -339,7 +339,7 @@ namespace lighter
             // TODO Add corresponding autograd node
             t.prepare_operation_result(*this, false);
             memory::strided_copy(data(), t.data(), shape(), strides(),
-                                 metadata_.offset, dtype(), device());
+                                 metadata_.storage_offset, dtype(), device());
             return t;
         }
 
@@ -516,8 +516,9 @@ namespace lighter
 
     void Tensor::get_item(void* dst, std::size_t size) const
     {
-        const std::size_t byte_offset = metadata_.offset * itemsize();
-        const auto* src = static_cast<const std::byte*>(data()) + byte_offset;
+        const auto* src =
+            static_cast<const std::byte*>(data()) +
+            metadata_.storage_offset * static_cast<std::ptrdiff_t>(itemsize());
 
         lighter::memory::transfer_data(src, device(), dst, Device::CPU, size);
     }

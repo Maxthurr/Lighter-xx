@@ -294,7 +294,7 @@ namespace lighter
                             output_shape,
                             output_strides,
                             0,
-                            static_cast<std::ptrdiff_t>(view.offset())};
+                            static_cast<std::ptrdiff_t>(view.storage_offset())};
 
         (apply_index(state, indices), ...);
 
@@ -306,7 +306,7 @@ namespace lighter
 
         view.metadata_.shape = std::move(output_shape);
         view.metadata_.strides = std::move(output_strides);
-        view.metadata_.offset = state.offset;
+        view.metadata_.storage_offset = state.offset;
         view.update_contiguity();
 
         view.metadata_.size = 1;

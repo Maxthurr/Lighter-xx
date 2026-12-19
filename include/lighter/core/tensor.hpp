@@ -46,7 +46,7 @@ namespace lighter
         std::size_t size = 0;
         /** @brief Element offset of the tensor's first element in its storage.
          */
-        std::size_t offset = 0;
+        std::ptrdiff_t storage_offset = 0;
         /** @brief Whether elements are laid out contiguously in memory. */
         bool contiguous = false;
     };
@@ -335,7 +335,10 @@ namespace lighter
          *
          * This may be nonzero for a view.
          */
-        [[nodiscard]] std::size_t offset() const { return metadata_.offset; }
+        [[nodiscard]] std::ptrdiff_t storage_offset() const
+        {
+            return metadata_.storage_offset;
+        }
         [[nodiscard]] DType dtype() const noexcept { return dtype_; }
         /**
          * @brief Returns the shared version counter for this tensor's storage.
