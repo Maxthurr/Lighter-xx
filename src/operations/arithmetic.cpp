@@ -1,5 +1,8 @@
 #include "backends/cpu/operations/arithmetic.hpp"
 
+#include "core/broadcast/broadcast.hpp"
+#include "core/offset_calculator/offset_calculator.hpp"
+
 #include <cstddef>
 #include <lighter/core/dtype.hpp>
 #include <lighter/core/tensor.hpp>
@@ -43,30 +46,39 @@ namespace lighter
     Tensor add(const Tensor& lhs, const Tensor& rhs)
     {
         check_device_dtype(lhs, rhs);
-        check_same_shape(lhs, rhs);
 
-        Tensor result = Tensor::empty_like(lhs);
-        // TODO Broadcast the shaped if the tensors are contiguous
+        auto broadcast = detail::make_broadcast_meta(
+            lhs.shape(), lhs.strides(), rhs.shape(), rhs.strides());
+        Tensor result =
+            Tensor::empty(broadcast.output_shape, lhs.dtype(), lhs.device());
+
+        if (result.size() == 0)
+            return result;
+
+        detail::OffsetCalculator<3> offset_calculator(
+            broadcast.output_shape,
+            {result.strides(), broadcast.lhs_strides, broadcast.rhs_strides},
+            {result.storage_offset(), lhs.storage_offset(),
+             rhs.storage_offset()});
 
         dtype::dispatch(result.dtype(), [&]<typename T>() {
             if (result.device() == Device::CPU)
+                // TODO Change to templated function taking data pointers and
+                // TODO OffsetCalculator
                 lighter::cpu::add(lhs, rhs); // Should probably be changed?
             else if (result.device() == Device::CUDA)
             {
 #if defined(LIGHTER_ENABLE_CUDA)
-                // TODO An OffsetCalculator and a device-compatible
-                // TODO TensorMetadata should be done
                 lighter::cuda::add(lhs, rhs);
 #else
                 throw std::logic_error("CUDA is not enabled");
 #endif
             }
-
-            return result;
         });
 
-        throw std::logic_error("Not implemented yet.");
+        return result;
     }
+
     Tensor sub(const Tensor& lhs, const Tensor& rhs)
     {
         check_device_dtype(lhs, rhs);
