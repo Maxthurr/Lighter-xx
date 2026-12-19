@@ -15,9 +15,10 @@ namespace lighter::detail
         // them
         OffsetCalculator(
             const std::vector<std::size_t>& shapes,
-            const std::array<std::vector<std::ptrdiff_t>, NUM_ARGS>& strides)
+            const std::array<std::vector<std::ptrdiff_t>, NUM_ARGS>& strides,
+            const std::array<std::ptrdiff_t, NUM_ARGS>& base_offsets = {})
 
-            : ndims_(shapes.size())
+            : ndims_(shapes.size()), base_offsets_(base_offsets)
         {
             std::copy(shapes.begin(), shapes.end(), shapes_.begin());
 
@@ -30,7 +31,7 @@ namespace lighter::detail
         std::array<std::ptrdiff_t, NUM_ARGS>
         operator()(std::size_t index) const
         {
-            std::array<std::ptrdiff_t, NUM_ARGS> offsets{};
+            std::array<std::ptrdiff_t, NUM_ARGS> offsets = base_offsets_;
             for (std::size_t axis = ndims_; axis > 0; --axis)
             {
                 const std::size_t dim = axis - 1;
@@ -48,6 +49,7 @@ namespace lighter::detail
 
     private:
         std::size_t ndims_;
+        std::array<std::ptrdiff_t, NUM_ARGS> base_offsets_;
         std::array<std::size_t, LIGHTER_MAX_DIMS> shapes_;
         std::array<std::array<std::ptrdiff_t, LIGHTER_MAX_DIMS>, NUM_ARGS>
             strides_;
