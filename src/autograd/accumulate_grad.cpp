@@ -2,10 +2,10 @@
 
 #include "autograd_metadata.hpp"
 #include "autograd_node.hpp"
+#include "autograd_tensor_access.hpp"
 
 #include <format>
 #include <lighter/core/tensor.hpp>
-#include <lighter/operations/arithmetic.hpp>
 #include <stdexcept>
 
 namespace lighter::autograd::detail
@@ -28,10 +28,7 @@ namespace lighter::autograd::detail
         if (!grad.has_value())
             return {};
 
-        if (meta->grad.has_value())
-            *meta->grad += *grad;
-        else
-            meta->grad = *grad;
+        AutogradTensorAccess::accumulate_gradient(meta->grad, *grad);
 
         return {};
     }

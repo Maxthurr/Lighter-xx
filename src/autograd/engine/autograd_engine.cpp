@@ -2,6 +2,7 @@
 
 #include "autograd/autograd_edge.hpp"
 #include "autograd/autograd_node.hpp"
+#include "autograd/autograd_tensor_access.hpp"
 
 #include <cstddef>
 #include <format>
@@ -90,6 +91,7 @@ namespace lighter::autograd::detail
 
                 auto& node_state = graph.nodes.at(node);
 
+                node->validate_saved_tensor_versions();
                 Gradients input_grads = node->backward(node_state.grads);
                 const auto& edges = node->edges();
 
@@ -106,12 +108,8 @@ namespace lighter::autograd::detail
                         destination.grads.at(edge.input_number);
 
                     if (input_grads[i])
-                    {
-                        if (destination_grad)
-                            *destination_grad += *input_grads[i];
-                        else
-                            destination_grad = std::move(input_grads[i]);
-                    }
+                        AutogradTensorAccess::accumulate_gradient(
+                            destination_grad, *input_grads[i]);
 
                     if (!destination.dependencies)
                         throw std::logic_error(

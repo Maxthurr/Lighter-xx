@@ -5,7 +5,9 @@
 #include "autograd/autograd_node.hpp"
 
 #include <lighter/core/tensor.hpp>
+#include <lighter/operations/arithmetic.hpp>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
@@ -53,6 +55,32 @@ namespace lighter::autograd::detail
         {
             const auto& version_counter = tensor.version_counter_;
             return {version_counter, version_counter->count()};
+        }
+
+        static bool has_unique_storage(const Tensor& tensor) noexcept
+        {
+            return tensor.storage_.use_count() == 1;
+        }
+
+        static void bump_version(const Tensor& tensor) noexcept
+        {
+            tensor.version_counter_->bump();
+        }
+
+        static void accumulate_gradient(std::optional<Tensor>& target,
+                                        const Tensor& incoming)
+        {
+            if (!target.has_value())
+            {
+                target = incoming;
+                return;
+            }
+
+            if (has_unique_storage(*target) && target->is_contiguous() &&
+                target->shape() == incoming.shape())
+                *target += incoming;
+            else
+                target = add(*target, incoming);
         }
     };
 } // namespace lighter::autograd::detail
