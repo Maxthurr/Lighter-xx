@@ -14,17 +14,12 @@
 namespace lighter::detail
 {
     template <typename Op>
-    Tensor binary_elementwise(const Tensor& lhs, const Tensor& rhs, Op op)
+    void binary_elementwise_into(const Tensor& lhs, const Tensor& rhs,
+                                 Tensor& result,
+                                 const BroadcastMetadata& broadcast, Op op)
     {
-        check_device_dtype(lhs, rhs);
-
-        auto broadcast = detail::make_broadcast_meta(
-            lhs.shape(), lhs.strides(), rhs.shape(), rhs.strides());
-        Tensor result =
-            Tensor::empty(broadcast.output_shape, lhs.dtype(), lhs.device());
-
         if (result.size() == 0)
-            return result;
+            return;
 
         detail::OffsetCalculator<3> offset_calculator(
             broadcast.output_shape,
@@ -52,6 +47,19 @@ namespace lighter::detail
 #endif
             }
         });
+    }
+
+    template <typename Op>
+    Tensor binary_elementwise(const Tensor& lhs, const Tensor& rhs, Op op)
+    {
+        check_device_dtype(lhs, rhs);
+
+        auto broadcast = detail::make_broadcast_meta(
+            lhs.shape(), lhs.strides(), rhs.shape(), rhs.strides());
+        Tensor result =
+            Tensor::empty(broadcast.output_shape, lhs.dtype(), lhs.device());
+
+        binary_elementwise_into(lhs, rhs, result, broadcast, op);
 
         return result;
     }
