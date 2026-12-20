@@ -1,5 +1,6 @@
 #include "backends/cpu/operations/binary_elementwise.hpp"
 
+#include "backends/cpu/constants.hpp"
 #include "core/offset_calculator/offset_calculator.hpp"
 
 #include <cstddef>

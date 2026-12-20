@@ -1,7 +1,6 @@
 #pragma once
 
 #include "core/offset_calculator/offset_calculator.hpp"
-#include "../constants.hpp"
 
 #include <cstddef>
 

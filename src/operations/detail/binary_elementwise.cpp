@@ -50,5 +50,7 @@ namespace lighter::detail
 #endif
             }
         });
+
+        return result;
     }
 } // namespace lighter::detail
