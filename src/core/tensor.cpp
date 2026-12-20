@@ -177,12 +177,6 @@ namespace lighter
         return *this;
     }
 
-    Tensor& Tensor::operator+=(const Tensor& other)
-    {
-        (void)other;
-        throw std::logic_error("Not implemented yet");
-    }
-
     Tensor& Tensor::operator-=(const Tensor& other)
     {
         (void)other;
