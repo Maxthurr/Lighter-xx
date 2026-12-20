@@ -58,6 +58,13 @@ namespace lighter
         return sub(lhs, rhs);
     }
 
+    inline Tensor operator-(const Tensor& lhs)
+    {
+        return sub(Tensor::zeros_like(lhs),
+                   lhs); // TODO This is just a place holder for testing, will
+                         // TODO have to implement unary ops later
+    }
+
     /**
      * @brief Multiplies corresponding elements of two tensors.
      * @param lhs Left operand.
