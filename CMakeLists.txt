@@ -108,6 +108,7 @@ target_link_libraries(lighter_core
 
 add_library(lighter_operations OBJECT
     src/operations/arithmetic.cpp
+    src/operations/detail/pre_op.cpp
 )
 
 target_include_directories(lighter_operations
@@ -129,6 +130,7 @@ add_library(lighter_cpu OBJECT
     src/backends/cpu/allocator.cpp
     src/backends/cpu/fill_memory.cpp
     src/backends/cpu/strided_copy.cpp
+    src/backends/cpu/operations/binary_elementwise.cpp
 )
 
 target_include_directories(lighter_cpu
@@ -175,6 +177,7 @@ if (LIGHTER_ENABLE_CUDA)
         src/backends/cuda/availability.cu
         src/backends/cuda/fill_memory.cu
         src/backends/cuda/strided_copy.cu
+        src/backends/cuda/operations/binary_elementwise.cu
     )
 
     target_include_directories(lighter_cuda
