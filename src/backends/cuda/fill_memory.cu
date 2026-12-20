@@ -1,7 +1,6 @@
-#include "cuda_utils.cuh"
 #include "fill_memory.cuh"
+#include "utils/device_utils.cuh"
 
-#include <algorithm>
 #include <cstddef>
 #include <cuda_runtime.h>
 #include <lighter/core/dtype.hpp>
@@ -11,7 +10,6 @@ namespace lighter::memory::cuda
     namespace
     {
         constexpr unsigned int threads_per_block = 256;
-        constexpr std::size_t max_blocks = 65535;
 
         template <typename T>
         __global__ void fill_kernel(T* dst, T value, std::size_t count)
@@ -25,10 +23,8 @@ namespace lighter::memory::cuda
 
         template <typename T> void fill(void* dst, T value, std::size_t count)
         {
-            const std::size_t required_blocks =
-                count / threads_per_block + (count % threads_per_block != 0);
             const auto blocks = static_cast<unsigned int>(
-                std::min(required_blocks, max_blocks));
+                lighter::cuda::get_block_count(count, threads_per_block));
 
             fill_kernel<<<blocks, threads_per_block>>>(static_cast<T*>(dst),
                                                        value, count);

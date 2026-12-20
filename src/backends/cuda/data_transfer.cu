@@ -1,5 +1,5 @@
 #include "memory/data_transfer.hpp"
-#include "cuda_utils.cuh"
+#include "utils/device_utils.cuh"
 
 #include <cstddef>
 #include <cstring>

@@ -1,8 +1,7 @@
 #include "memory/strided_copy_utils.hpp"
-#include "cuda_utils.cuh"
 #include "strided_copy.cuh"
+#include "utils/device_utils.cuh"
 
-#include <algorithm>
 #include <cstddef>
 #include <cuda_runtime.h>
 #include <functional>
@@ -105,30 +104,13 @@ namespace lighter::memory::cuda
                     chunk_layout.begin_axis};
         }
 
-        std::size_t get_block_count(std::size_t numel)
-        {
-            int device = 0;
-            lighter::cuda::check_cuda_error(cudaGetDevice(&device),
-                                            "Failed to get CUDA device");
-
-            cudaDeviceProp properties{};
-            lighter::cuda::check_cuda_error(
-                cudaGetDeviceProperties(&properties, device),
-                "Failed to get CUDA device properties");
-
-            const std::size_t max_grid_x =
-                static_cast<std::size_t>(properties.maxGridSize[0]);
-            const std::size_t required_blocks =
-                numel / threads_per_block + (numel % threads_per_block != 0);
-            return std::min(required_blocks, max_grid_x);
-        }
-
         void launch_copy_kernel(const void* src, void* dst,
                                 std::span<const std::size_t> shape,
                                 std::span<const std::ptrdiff_t> strides,
                                 std::size_t src_offset, const CopyPlan& plan)
         {
-            const std::size_t block_count = get_block_count(plan.numel);
+            const std::size_t block_count = lighter::cuda::get_block_count(
+                plan.numel, threads_per_block);
             auto* device_shape = copy_to_device(shape);
             auto* device_strides = copy_to_device(strides);
 

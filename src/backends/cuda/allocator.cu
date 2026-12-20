@@ -1,5 +1,5 @@
 #include "allocator.cuh"
-#include "cuda_utils.cuh"
+#include "utils/device_utils.cuh"
 
 #include <cuda_runtime.h>
 #include <lighter/backend/cuda/availability.hpp>
