@@ -32,7 +32,7 @@ namespace lighter
      */
     Tensor add(const Tensor& lhs, const Tensor& rhs);
 
-    /** @copydoc add(const Tensor&, const Tensor&) */
+    /** @copydoc lighter::add */
     inline Tensor operator+(const Tensor& lhs, const Tensor& rhs)
     {
         return add(lhs, rhs);
@@ -51,7 +51,8 @@ namespace lighter
      */
     Tensor sub(const Tensor& lhs, const Tensor& rhs);
 
-    /** @copydoc sub(const Tensor&, const Tensor&) */
+    /** @copydoc lighter::sub */
+
     inline Tensor operator-(const Tensor& lhs, const Tensor& rhs)
     {
         return sub(lhs, rhs);
@@ -70,7 +71,7 @@ namespace lighter
      */
     Tensor mul(const Tensor& lhs, const Tensor& rhs);
 
-    /** @copydoc mul(const Tensor&, const Tensor&) */
+    /** @copydoc lighter::mul */
     inline Tensor operator*(const Tensor& lhs, const Tensor& rhs)
     {
         return mul(lhs, rhs);
@@ -90,7 +91,7 @@ namespace lighter
      */
     Tensor div(const Tensor& lhs, const Tensor& rhs);
 
-    /** @copydoc div(const Tensor&, const Tensor&) */
+    /** @copydoc lighter::div */
     inline Tensor operator/(const Tensor& lhs, const Tensor& rhs)
     {
         return div(lhs, rhs);
