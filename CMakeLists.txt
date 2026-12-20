@@ -109,6 +109,7 @@ target_link_libraries(lighter_core
 add_library(lighter_operations OBJECT
     src/operations/arithmetic.cpp
     src/operations/detail/pre_op.cpp
+    src/operations/detail/binary_elementwise.cpp
 )
 
 target_include_directories(lighter_operations
