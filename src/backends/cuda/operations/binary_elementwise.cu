@@ -1,0 +1,42 @@
+#include "backends/cpu/operations/binary_elementwise.hpp"
+#include "backends/cuda/constants.cuh"
+#include "backends/cuda/utils/device_utils.cuh"
+#include "core/offset_calculator/offset_calculator.hpp"
+
+#include <cstddef>
+#include <cuda_runtime.h>
+#include <oneapi/tbb/blocked_range.h>
+#include <oneapi/tbb/parallel_for.h>
+
+namespace lighter::cuda
+{
+    namespace
+    {
+        template <typename T, typename Op>
+        __global__ void
+        binary_kernel(const T* lhs, const T* rhs, T* output,
+                      detail::OffsetCalculator<3> offset_calculator,
+                      std::size_t numel, Op op)
+        {
+            std::size_t index = blockIdx.x * blockDim.x + threadIdx.x;
+            std::size_t stride = blockDim.x * gridDim.x;
+
+            for (; index < numel; index += stride)
+            {
+                const auto offsets = offset_calculator(index);
+                output[offsets[0]] = op(lhs[offsets[1]], rhs[offsets[2]]);
+            }
+        }
+    } // namespace
+
+    template <typename T, typename Op>
+    void binary_elementwise(const T* lhs, const T* rhs, T* output,
+                            detail::OffsetCalculator<3> offset_calculator,
+                            std::size_t numel, Op op)
+    {
+        const auto block_count =
+            get_block_count(numel, constants::operation_threads_per_block);
+        binary_kernel<<<block_count, constants::operation_threads_per_block>>>(
+            lhs, rhs, output, offset_calculator, numel, op);
+    }
+} // namespace lighter::cuda
