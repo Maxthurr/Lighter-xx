@@ -1,3 +1,8 @@
+/**
+ * @file arithmetic.hpp
+ * @brief Arithmetic operations on Tensors.
+ */
+
 #pragma once
 
 #include <lighter/core/tensor.hpp>
