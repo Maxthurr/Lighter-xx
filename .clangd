@@ -19,7 +19,7 @@ Documentation:
 ---
 # CUDA-specific rules scoped to your CUDA backend
 If:
-  PathMatch: 'src/backends/cuda/.*\.(cu|cuh)$'
+  PathMatch: 'src/(backends/cuda/.*\.(cu|cuh)|operations/binary_operations\.cpp|operations/detail/binary_elementwise\.(hpp|hxx))$'
 CompileFlags:
   Remove:
     - -forward-unknown-to-host-compiler
@@ -35,6 +35,7 @@ CompileFlags:
     - -x
     - cu
   Add:
+    - -DLIGHTER_ENABLE_CUDA
     - --cuda-gpu-arch=sm_86
     - -x
     - cuda
