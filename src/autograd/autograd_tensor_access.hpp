@@ -13,14 +13,12 @@ namespace lighter::autograd::detail
 {
     struct AutogradTensorAccess
     {
-        static void prepare_operation_result(Tensor& result,
-                                             const Tensor& input,
-                                             bool is_view,
-                                             std::shared_ptr<AutogradNode>
-                                                 grad_fn = {})
+        static void
+        prepare_operation_result(Tensor& result, const Tensor& input,
+                                 bool is_view,
+                                 std::shared_ptr<AutogradNode> grad_fn = {})
         {
-            result.prepare_operation_result(input, is_view,
-                                             std::move(grad_fn));
+            result.prepare_operation_result(input, is_view, std::move(grad_fn));
         }
 
         static AutogradMeta& metadata(const Tensor& tensor)

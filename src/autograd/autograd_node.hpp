@@ -3,8 +3,8 @@
 #include "autograd/autograd_edge.hpp"
 #include "autograd/version_counter.hpp"
 
-#include <lighter/core/tensor.hpp>
 #include <cstddef>
+#include <lighter/core/tensor.hpp>
 #include <memory>
 #include <optional>
 #include <stdexcept>

@@ -20,7 +20,7 @@ namespace lighter
     public:
         /** @brief Saves the current gradient mode and disables tracking. */
         NoGrad() noexcept;
-        /** @brief Restores the gradient mode that was active at construction. */
+        /** @brief Restores the gradient mode that was active at construction.*/
         ~NoGrad() noexcept;
         NoGrad(const NoGrad&) = delete;
         NoGrad& operator=(const NoGrad&) = delete;

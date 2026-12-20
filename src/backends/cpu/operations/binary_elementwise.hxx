@@ -20,6 +20,7 @@ namespace lighter::cpu
             range, [&](const tbb::blocked_range<std::size_t>& range) {
                 for (auto i = range.begin(); i != range.end(); ++i)
                 {
+                    // offsets = { result_offset, lhs_offset, rhs_offset }
                     const auto offsets = offset_calculator(i);
                     output[offsets[0]] = op(lhs[offsets[1]], rhs[offsets[2]]);
                 }

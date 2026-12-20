@@ -8,4 +8,4 @@ namespace lighter::cuda
      * Returns false if the runtime query fails or no CUDA device is available.
      */
     [[nodiscard]] bool is_available();
-}
+} // namespace lighter::cuda

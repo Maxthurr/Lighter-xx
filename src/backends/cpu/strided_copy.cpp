@@ -1,5 +1,6 @@
 #include "strided_copy.hpp"
 
+#include "backends/cpu/constants.hpp"
 #include "memory/strided_copy_utils.hpp"
 
 #include <algorithm>

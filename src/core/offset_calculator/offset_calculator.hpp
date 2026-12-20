@@ -18,7 +18,8 @@ namespace lighter::detail
             const std::array<std::vector<std::ptrdiff_t>, NUM_ARGS>& strides,
             const std::array<std::ptrdiff_t, NUM_ARGS>& base_offsets = {})
 
-            : ndims_(shapes.size()), base_offsets_(base_offsets)
+            : ndims_(shapes.size())
+            , base_offsets_(base_offsets)
         {
             std::copy(shapes.begin(), shapes.end(), shapes_.begin());
 
@@ -27,8 +28,7 @@ namespace lighter::detail
                           strides_[i].begin());
         }
 
-        [[nodiscard]] LIGHTER_HOST_DEVICE
-        std::array<std::ptrdiff_t, NUM_ARGS>
+        [[nodiscard]] LIGHTER_HOST_DEVICE std::array<std::ptrdiff_t, NUM_ARGS>
         operator()(std::size_t index) const
         {
             std::array<std::ptrdiff_t, NUM_ARGS> offsets = base_offsets_;
@@ -39,9 +39,8 @@ namespace lighter::detail
                 index /= shapes_[dim];
 
                 for (std::size_t arg = 0; arg < NUM_ARGS; ++arg)
-                    offsets[arg] +=
-                        static_cast<std::ptrdiff_t>(coordinate) *
-                        strides_[arg][dim];
+                    offsets[arg] += static_cast<std::ptrdiff_t>(coordinate) *
+                                    strides_[arg][dim];
             }
 
             return offsets;

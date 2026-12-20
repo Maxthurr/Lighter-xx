@@ -29,4 +29,4 @@ namespace lighter::detail
                     "Input Tensors do have the same shape");
         }
     }
-}
+} // namespace lighter::detail

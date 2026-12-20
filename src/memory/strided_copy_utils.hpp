@@ -11,9 +11,9 @@ namespace lighter::memory::detail
         std::size_t begin_axis;
     };
 
-    inline StridedCopyChunkLayout get_strided_copy_chunk_layout(
-        std::span<const std::size_t> shape,
-        std::span<const std::ptrdiff_t> strides)
+    inline StridedCopyChunkLayout
+    get_strided_copy_chunk_layout(std::span<const std::size_t> shape,
+                                  std::span<const std::ptrdiff_t> strides)
     {
         std::size_t chunk_size = 1;
         std::size_t chunk_begin_axis = shape.size();
