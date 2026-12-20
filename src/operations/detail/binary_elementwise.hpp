@@ -11,3 +11,5 @@ namespace lighter::detail
     template <typename Op>
     Tensor binary_elementwise(const Tensor& lhs, const Tensor& rhs, Op op);
 } // namespace lighter::detail
+
+#include "operations/detail/binary_elementwise.hxx"

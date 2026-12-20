@@ -1,4 +1,4 @@
-#include "operations/detail/binary_elementwise.hpp"
+#pragma once
 
 #include "backends/cpu/operations/binary_elementwise.hpp"
 #if defined(LIGHTER_ENABLE_CUDA)
@@ -9,9 +9,7 @@
 #include "core/offset_calculator/offset_calculator.hpp"
 #include "operations/detail/pre_op.hpp"
 
-#include <lighter/core/device.hpp>
-#include <lighter/core/dtype.hpp>
-#include <lighter/core/tensor.hpp>
+#include <stdexcept>
 
 namespace lighter::detail
 {
@@ -37,13 +35,17 @@ namespace lighter::detail
         dtype::dispatch(result.dtype(), [&]<typename T>() {
             if (result.device() == Device::CPU)
                 lighter::cpu::binary_elementwise<T>(
-                    lhs.data(), rhs.data(), result.data(), offset_calculator,
+                    static_cast<const T*>(lhs.data()),
+                    static_cast<const T*>(rhs.data()),
+                    static_cast<T*>(result.data()), offset_calculator,
                     result.size(), op);
             else if (result.device() == Device::CUDA)
             {
 #if defined(LIGHTER_ENABLE_CUDA)
                 lighter::cuda::binary_elementwise<T>(
-                    lhs.data(), rhs.data(), result.data(), offset_calculator,
+                    static_cast<const T*>(lhs.data()),
+                    static_cast<const T*>(rhs.data()),
+                    static_cast<T*>(result.data()), offset_calculator,
                     result.size(), op);
 #else
                 throw std::logic_error("CUDA is not enabled");

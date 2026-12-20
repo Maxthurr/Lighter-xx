@@ -1,9 +1,8 @@
-#include "backends/cpu/operations/binary_elementwise.hpp"
+#pragma once
 
 #include "backends/cpu/constants.hpp"
 #include "core/offset_calculator/offset_calculator.hpp"
 
-#include <cstddef>
 #include <oneapi/tbb/blocked_range.h>
 #include <oneapi/tbb/parallel_for.h>
 
@@ -22,7 +21,7 @@ namespace lighter::cpu
                 for (auto i = range.begin(); i != range.end(); ++i)
                 {
                     const auto offsets = offset_calculator(i);
-                    output[offsets[0]] = op(lhs[offsets[1]], rhs[offsets[1]]);
+                    output[offsets[0]] = op(lhs[offsets[1]], rhs[offsets[2]]);
                 }
             });
     }

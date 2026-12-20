@@ -11,3 +11,5 @@ namespace lighter::cpu
                             detail::OffsetCalculator<3> offset_calculator,
                             std::size_t numel, Op op);
 } // namespace lighter::cpu
+
+#include "backends/cpu/operations/binary_elementwise.hxx"

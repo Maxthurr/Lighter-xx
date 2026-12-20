@@ -107,9 +107,8 @@ target_link_libraries(lighter_core
 )
 
 add_library(lighter_operations OBJECT
-    src/operations/arithmetic.cpp
+    src/operations/binary_operations.cpp
     src/operations/detail/pre_op.cpp
-    src/operations/detail/binary_elementwise.cpp
 )
 
 target_include_directories(lighter_operations
@@ -120,6 +119,7 @@ target_include_directories(lighter_operations
 target_link_libraries(lighter_operations
     PRIVATE
         lighter_core
+        TBB::tbb
         lighter_project_warnings
 )
 
@@ -131,7 +131,6 @@ add_library(lighter_cpu OBJECT
     src/backends/cpu/allocator.cpp
     src/backends/cpu/fill_memory.cpp
     src/backends/cpu/strided_copy.cpp
-    src/backends/cpu/operations/binary_elementwise.cpp
 )
 
 target_include_directories(lighter_cpu
@@ -169,16 +168,24 @@ if (LIGHTER_ENABLE_CUDA)
 
     enable_language(CUDA)
 
+    # Compile binary_operations.cpp with cuda for proper template instanciation
+    set_source_files_properties(src/operations/binary_operations.cpp
+        PROPERTIES LANGUAGE CUDA
+    )
+
+    # Compile with relaxed constexpr to allow cuda devices code to call std::array::operator[]
+    target_compile_options(lighter_operations PRIVATE
+        "$<$<COMPILE_LANG_AND_ID:CUDA,NVIDIA>:--expt-relaxed-constexpr>"
+    )
+
     find_package(CUDAToolkit REQUIRED)
 
     add_library(lighter_cuda OBJECT
         src/backends/cuda/allocator.cu
-        src/backends/cuda/arithmetic.cu
         src/backends/cuda/data_transfer.cu
         src/backends/cuda/availability.cu
         src/backends/cuda/fill_memory.cu
         src/backends/cuda/strided_copy.cu
-        src/backends/cuda/operations/binary_elementwise.cu
     )
 
     target_include_directories(lighter_cuda
