@@ -126,7 +126,6 @@ AlignConsecutiveDeclarations: None
 
 ReflowComments: true
 KeepEmptyLinesAtTheStartOfBlocks: false
-KeepEmptyLinesAtTheEndOfFile: false
 MaxEmptyLinesToKeep: 1
 
 DeriveLineEnding: true
