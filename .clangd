@@ -1,5 +1,6 @@
 # Global settings for all C++ and CUDA files
 CompileFlags:
+  CompilationDatabase: build/debug
   Compiler: /usr/bin/clang++
   Add:
     - --cuda-path=/usr/local/cuda-13.5
