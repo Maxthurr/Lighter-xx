@@ -110,7 +110,8 @@ namespace lighter::memory::cuda
                                 std::size_t src_offset, const CopyPlan& plan)
         {
             const std::size_t block_count = lighter::cuda::get_block_count(
-                plan.numel, threads_per_block);
+                plan.numel,
+                lighter::cuda::constants::strided_copy_threads_per_block);
             auto* device_shape = copy_to_device(shape);
             auto* device_strides = copy_to_device(strides);
 
@@ -119,7 +120,7 @@ namespace lighter::memory::cuda
                 src_offset * plan.itemsize;
 
             copy_kernel<<<static_cast<unsigned int>(block_count),
-                          threads_per_block>>>(
+                          lighter::cuda::constants::strided_copy_threads_per_block>>>(
                 src_offset_bytes, static_cast<unsigned char*>(dst),
                 device_shape, device_strides, plan.numel, plan.itemsize,
                 plan.chunk_size, plan.chunk_begin_axis);

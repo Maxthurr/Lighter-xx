@@ -103,7 +103,9 @@ namespace lighter::memory::cpu
                 std::reduce(outer_shape.begin(), outer_shape.end(), 1zu,
                             std::multiplies<std::size_t>());
             const std::size_t grain_chunks = std::max<std::size_t>(
-                1, (GRAIN_SIZE + chunk_size - 1) / chunk_size);
+                1, (lighter::cpu::constants::strided_copy_grain_size +
+                    chunk_size - 1) /
+                       chunk_size);
             const tbb::blocked_range<std::size_t> chunk_range(0, num_chunks,
                                                               grain_chunks);
 

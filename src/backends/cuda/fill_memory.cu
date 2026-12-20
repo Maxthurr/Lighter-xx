@@ -1,4 +1,5 @@
 #include "fill_memory.cuh"
+#include "constants.cuh"
 #include "utils/device_utils.cuh"
 
 #include <cstddef>
@@ -9,7 +10,6 @@ namespace lighter::memory::cuda
 {
     namespace
     {
-        constexpr unsigned int threads_per_block = 256;
 
         template <typename T>
         __global__ void fill_kernel(T* dst, T value, std::size_t count)
@@ -24,10 +24,13 @@ namespace lighter::memory::cuda
         template <typename T> void fill(void* dst, T value, std::size_t count)
         {
             const auto blocks = static_cast<unsigned int>(
-                lighter::cuda::get_block_count(count, threads_per_block));
+                lighter::cuda::get_block_count(
+                    count,
+                    lighter::cuda::constants::fill_memory_threads_per_block));
 
-            fill_kernel<<<blocks, threads_per_block>>>(static_cast<T*>(dst),
-                                                       value, count);
+            fill_kernel<<<blocks,
+                          lighter::cuda::constants::fill_memory_threads_per_block>>>(
+                static_cast<T*>(dst), value, count);
             lighter::cuda::check_cuda_error(cudaGetLastError(),
                                             "Failed to launch fill kernel");
         }
