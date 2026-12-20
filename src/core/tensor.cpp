@@ -1,4 +1,5 @@
 #include "autograd/autograd_metadata.hpp"
+#include "autograd/autograd_tensor_access.hpp"
 #include "autograd/engine/autograd_engine.hpp"
 #include "autograd/grad_mode.hpp"
 #include "autograd/version_counter.hpp"
@@ -464,7 +465,13 @@ namespace lighter
             throw std::runtime_error("Tensor does not require gradients");
 
         Tensor gradient = Tensor::ones_like(*this);
-        autograd::detail::backward(ensure_autograd_meta().grad_fn, gradient);
+        auto& meta = ensure_autograd_meta();
+        auto root = meta.grad_fn;
+        if (!root)
+            root = autograd::detail::AutogradTensorAccess::
+                get_or_create_grad_accumulator(*this);
+
+        autograd::detail::backward(std::move(root), gradient);
     }
 
     void Tensor::backward(const Tensor& gradient)
@@ -482,7 +489,13 @@ namespace lighter
             throw std::invalid_argument(
                 "Gradient does not match the tensor's device");
 
-        autograd::detail::backward(ensure_autograd_meta().grad_fn, gradient);
+        auto& meta = ensure_autograd_meta();
+        auto root = meta.grad_fn;
+        if (!root)
+            root = autograd::detail::AutogradTensorAccess::
+                get_or_create_grad_accumulator(*this);
+
+        autograd::detail::backward(std::move(root), gradient);
     }
 
 #pragma endregion
