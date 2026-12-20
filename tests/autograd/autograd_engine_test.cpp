@@ -1,4 +1,4 @@
-#include "autograd/autograd_engine.hpp"
+#include "autograd/engine/autograd_engine.hpp"
 
 #include <gtest/gtest.h>
 #include <memory>
@@ -19,7 +19,8 @@ namespace
     std::shared_ptr<lighter::autograd::detail::AutogradNode>
     non_owning(const std::shared_ptr<TestNode>& node)
     {
-        return {node.get(), [](lighter::autograd::detail::AutogradNode*) {}};
+        return {node.get(), [](lighter::autograd::detail::AutogradNode*) {
+                }};
     }
 } // namespace
 

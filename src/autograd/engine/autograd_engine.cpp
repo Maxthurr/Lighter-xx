@@ -1,10 +1,11 @@
 #include "autograd_engine.hpp"
 
-#include "autograd_edge.hpp"
-#include "autograd_node.hpp"
+#include "autograd/autograd_edge.hpp"
+#include "autograd/autograd_node.hpp"
 
 #include <cstddef>
 #include <format>
+#include <lighter/autograd/no_grad.hpp>
 #include <lighter/core/tensor.hpp>
 #include <memory>
 #include <queue>
@@ -139,6 +140,8 @@ namespace lighter::autograd::detail
         root_state.grads[0] = initial_gradient;
         graph.ready_queue.push(root.get());
 
+        // TODO Allow higher order differenciation later
+        NoGrad guard;
         graph_backward(graph);
     }
 } // namespace lighter::autograd::detail

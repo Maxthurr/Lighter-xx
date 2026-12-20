@@ -73,7 +73,7 @@ target_link_libraries(lighter_memory
 add_library(lighter_autograd OBJECT
     src/autograd/grad_mode.cpp
     src/autograd/accumulate_grad.cpp
-    src/autograd/autograd_engine.cpp
+    src/autograd/engine/autograd_engine.cpp
 )
 
 target_include_directories(lighter_autograd
