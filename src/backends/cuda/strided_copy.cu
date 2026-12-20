@@ -1,3 +1,4 @@
+#include "constants.cuh"
 #include "memory/strided_copy_utils.hpp"
 #include "strided_copy.cuh"
 #include "utils/device_utils.cuh"
@@ -19,8 +20,8 @@ namespace lighter::memory::cuda
             const std::size_t bytes = source.size_bytes();
 
             cudaError_t error = cudaMalloc(&device_memory, bytes);
-            lighter::cuda::check_cuda_error(
-                error, "Failed to allocate CUDA metadata");
+            lighter::cuda::check_cuda_error(error,
+                                            "Failed to allocate CUDA metadata");
 
             error = cudaMemcpy(device_memory, source.data(), bytes,
                                cudaMemcpyHostToDevice);
@@ -119,8 +120,9 @@ namespace lighter::memory::cuda
                 static_cast<const unsigned char*>(src) +
                 src_offset * plan.itemsize;
 
-            copy_kernel<<<static_cast<unsigned int>(block_count),
-                          lighter::cuda::constants::strided_copy_threads_per_block>>>(
+            copy_kernel<<<
+                static_cast<unsigned int>(block_count),
+                lighter::cuda::constants::strided_copy_threads_per_block>>>(
                 src_offset_bytes, static_cast<unsigned char*>(dst),
                 device_shape, device_strides, plan.numel, plan.itemsize,
                 plan.chunk_size, plan.chunk_begin_axis);

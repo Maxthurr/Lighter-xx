@@ -1,7 +1,5 @@
 #pragma once
 
-#include "constants.hpp"
-
 #include <cstddef>
 #include <lighter/core/dtype.hpp>
 #include <span>

@@ -3,7 +3,6 @@
 #include <cstddef>
 #include <lighter/core/dtype.hpp>
 #include <span>
-#include "constants.cuh"
 
 namespace lighter::memory::cuda
 {
