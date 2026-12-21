@@ -13,6 +13,7 @@
 #include <lighter/core/device.hpp>
 #include <lighter/core/dtype.hpp>
 #include <lighter/operations/reductions.hpp>
+#include <lighter/operations/views.hpp>
 #include <memory>
 #include <numeric>
 #include <stdexcept>
@@ -231,7 +232,7 @@ namespace lighter
 
             // Remove leading dimensions
             for (std::size_t i = 0; i < leading_dims; ++i)
-                res = res.squeeze(0);
+                res = squeeze(res, 0);
 
             return res;
         }();

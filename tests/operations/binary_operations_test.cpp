@@ -2,6 +2,7 @@
 #include <lighter/autograd/no_grad.hpp>
 #include <lighter/core/tensor.hpp>
 #include <lighter/operations/arithmetic.hpp>
+#include <lighter/operations/views.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -163,7 +164,7 @@ namespace
         lighter::Tensor matrix(
             std::vector<float>{1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f}, {2, 3},
             device);
-        lighter::Tensor non_contiguous = matrix.T();
+        lighter::Tensor non_contiguous = lighter::T(matrix);
         const lighter::Tensor other(
             std::vector<float>{1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f}, {3, 2},
             device);
@@ -364,7 +365,7 @@ namespace
         expect_values(tensor, {2.0f, 3.0f, 4.0f, 5.0f});
         EXPECT_EQ(tensor.version(), 4);
 
-        lighter::Tensor non_contiguous = tensor.T();
+        lighter::Tensor non_contiguous = lighter::T(tensor);
         EXPECT_THROW(non_contiguous += 1.0, std::logic_error);
         EXPECT_THROW(non_contiguous -= 1.0, std::logic_error);
         EXPECT_THROW(non_contiguous *= 1.0, std::logic_error);

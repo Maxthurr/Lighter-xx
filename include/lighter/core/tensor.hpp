@@ -6,6 +6,8 @@
 #include <lighter/memory/storage.hpp>
 #include <memory>
 #include <optional>
+#include <span>
+#include <variant>
 #include <vector>
 
 namespace lighter
@@ -50,6 +52,16 @@ namespace lighter
         /** @brief Whether elements are laid out contiguously in memory. */
         bool contiguous = false;
     };
+
+    class Tensor;
+
+    namespace detail
+    {
+        struct TensorViewAccess;
+        using TensorIndex = std::variant<std::ptrdiff_t, Slice, NewAxis>;
+        Tensor index_tensor(const Tensor& input,
+                            std::span<const TensorIndex> indices);
+    } // namespace detail
 
     namespace autograd::detail
     {
@@ -281,36 +293,6 @@ namespace lighter
         Tensor to(Device device) const;
 
         /**
-         * @brief Flattens the tensor to one dimension.
-         *
-         * Returns a view when the layout permits; otherwise copies the values.
-         */
-        Tensor flatten() const;
-        /**
-         * @brief Reverses the order of the tensor's axes without copying
-         * values.
-         */
-        Tensor T() const;
-        /**
-         * @brief Removes axes of size one.
-         * @param dim If provided, removes only this axis when its size is one;
-         *            negative values count from the end.
-         *
-         * Returns a view. An axis not of size one is left unchanged.
-         * @throws std::invalid_argument If @p dim is out of range.
-         */
-        Tensor
-        squeeze(const std::optional<std::ptrdiff_t> dim = std::nullopt) const;
-        /**
-         * @brief Inserts an axis of size one.
-         * @param dim Insertion position; negative values count from the end.
-         *
-         * Returns a view.
-         * @throws std::invalid_argument If @p dim is out of range.
-         */
-        Tensor unsqueeze(std::ptrdiff_t dim) const;
-
-        /**
          * @brief Computes gradients using an implicit gradient of one.
          *
          * This is valid only for a single-element tensor that requires
@@ -474,6 +456,7 @@ namespace lighter
         friend struct TensorTestAccess;
 #endif
         friend struct autograd::detail::AutogradTensorAccess;
+        friend struct detail::TensorViewAccess;
 
         void get_item(void* dst, std::size_t size) const;
         void copy_from_host(const void* source);

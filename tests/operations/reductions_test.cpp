@@ -3,6 +3,7 @@
 #include <lighter/core/tensor.hpp>
 #include <lighter/operations/arithmetic.hpp>
 #include <lighter/operations/reductions.hpp>
+#include <lighter/operations/views.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -65,7 +66,7 @@ namespace
         expect_values(scalar_sum, {7.5f});
 
         // Non-contiguous (transposed)
-        const lighter::Tensor transposed = matrix.T();
+        const lighter::Tensor transposed = lighter::T(matrix);
         expect_values(lighter::sum(transposed), {21.0f});
 
         // Larger full reduction
@@ -105,7 +106,7 @@ namespace
         expect_values(multi_keep, {14.0f, 22.0f});
 
         // Non-contiguous input
-        const lighter::Tensor transposed = tensor.T(); // {3, 2}
+        const lighter::Tensor transposed = lighter::T(tensor); // {3, 2}
         const lighter::Tensor t_sum = lighter::sum(transposed, 1);
         EXPECT_EQ(t_sum.shape(), (std::vector<std::size_t>{3}));
         expect_values(t_sum, {5.0f, 7.0f, 9.0f});

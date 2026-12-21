@@ -6,6 +6,7 @@
 #include <format>
 #include <lighter/core/tensor.hpp>
 #include <lighter/operations/arithmetic.hpp>
+#include <lighter/operations/views.hpp>
 #include <optional>
 #include <stdexcept>
 #include <utility>
@@ -36,7 +37,7 @@ namespace lighter::autograd::detail
 
             Tensor expanded = *grad;
             for (const std::size_t dim : unsqueeze_dims_)
-                expanded = expanded.unsqueeze(static_cast<std::ptrdiff_t>(dim));
+                expanded = unsqueeze(expanded, static_cast<std::ptrdiff_t>(dim));
 
             return {Tensor::zeros(input_shape_, expanded.dtype(),
                                   expanded.device()) +

@@ -10,6 +10,7 @@
 #include <initializer_list>
 #include <lighter/core/tensor.hpp>
 #include <lighter/operations/arithmetic.hpp>
+#include <lighter/operations/views.hpp>
 #include <limits>
 #include <stdexcept>
 #include <utility>
@@ -100,7 +101,7 @@ namespace
 
         try
         {
-            const lighter::Tensor flattened = view.flatten();
+            const lighter::Tensor flattened = lighter::flatten(view);
             EXPECT_EQ(flattened.shape(),
                       (std::vector<std::size_t>{expected.size()}));
             EXPECT_EQ(flattened.strides(), (std::vector<std::ptrdiff_t>{1}));
@@ -152,17 +153,17 @@ TEST(TensorTest, TracksContiguityAcrossViewOperations)
     const lighter::Tensor tensor({2, 3});
     EXPECT_TRUE(tensor.is_contiguous());
 
-    const lighter::Tensor transposed = tensor.T();
+    const lighter::Tensor transposed = lighter::T(tensor);
     EXPECT_FALSE(transposed.is_contiguous());
-    EXPECT_TRUE(transposed.T().is_contiguous());
+    EXPECT_TRUE(lighter::T(transposed).is_contiguous());
 
     const lighter::Tensor strided =
         tensor[lighter::Slice{}, lighter::Slice{std::nullopt, std::nullopt, 2}];
     EXPECT_FALSE(strided.is_contiguous());
-    EXPECT_TRUE(strided.flatten().is_contiguous());
+    EXPECT_TRUE(lighter::flatten(strided).is_contiguous());
 
-    EXPECT_TRUE(tensor.unsqueeze(0).is_contiguous());
-    EXPECT_TRUE(tensor.squeeze().is_contiguous());
+    EXPECT_TRUE(lighter::unsqueeze(tensor, 0).is_contiguous());
+    EXPECT_TRUE(lighter::squeeze(tensor).is_contiguous());
 }
 
 TEST(TensorTest, RequiresGradDefaultsToFalseAndCanBeEnabled)
@@ -197,7 +198,7 @@ TEST(TensorTest, VersionCounterIsAllocatedAndSharedByShallowCopiesAndViews)
     EXPECT_EQ(tensor.version(), 0);
 
     lighter::Tensor shallow_copy = tensor;
-    lighter::Tensor view = tensor.T();
+    lighter::Tensor view = lighter::T(tensor);
     lighter::Tensor deep_copy = tensor.copy();
 
     lighter::TensorTestAccess::bump_version(view);
@@ -303,7 +304,7 @@ TEST(TensorTest, ViewsHaveIndependentAutogradMetadata)
 {
     lighter::Tensor tensor({2, 3}, lighter::DType::FLOAT32,
                            lighter::Device::CPU, true);
-    lighter::Tensor view = tensor.T();
+    lighter::Tensor view = lighter::T(tensor);
 
     EXPECT_TRUE(tensor.requires_grad());
     EXPECT_TRUE(view.requires_grad());
@@ -455,12 +456,12 @@ TEST(TensorTest, SupportsZeroDimensionalScalar)
     const lighter::Tensor copied = scalar.copy();
     EXPECT_FLOAT_EQ(static_cast<const float*>(copied.data())[0], 3.5f);
 
-    const lighter::Tensor transposed = scalar.T();
+    const lighter::Tensor transposed = lighter::T(scalar);
     EXPECT_EQ(transposed.ndim(), 0);
     EXPECT_EQ(transposed.size(), 1);
     EXPECT_EQ(transposed.data(), scalar.data());
 
-    const lighter::Tensor flattened = scalar.flatten();
+    const lighter::Tensor flattened = lighter::flatten(scalar);
     EXPECT_EQ(flattened.shape(), (std::vector<std::size_t>{1}));
     EXPECT_EQ(flattened.data(), scalar.data());
 }
@@ -472,7 +473,7 @@ TEST(TensorTest, FlattenContiguousTensorReturnsSharedOneDimensionalView)
     for (std::size_t i = 0; i < tensor.size(); ++i)
         original_data[i] = static_cast<float>(i);
 
-    lighter::Tensor flattened = tensor.flatten();
+    lighter::Tensor flattened = lighter::flatten(tensor);
 
     EXPECT_EQ(flattened.shape(), (std::vector<std::size_t>{6}));
     EXPECT_EQ(flattened.strides(), (std::vector<std::ptrdiff_t>{1}));
@@ -489,7 +490,7 @@ TEST(TensorTest, FlattenSkipsSingletonDimensions)
 {
     lighter::Tensor tensor({1, 2, 1, 3});
 
-    const lighter::Tensor flattened = tensor.flatten();
+    const lighter::Tensor flattened = lighter::flatten(tensor);
 
     EXPECT_EQ(flattened.shape(), (std::vector<std::size_t>{6}));
     EXPECT_EQ(flattened.strides(), (std::vector<std::ptrdiff_t>{1}));
@@ -500,7 +501,7 @@ TEST(TensorTest, FlattenSingleElementTensor)
 {
     lighter::Tensor tensor({1, 1});
 
-    const lighter::Tensor flattened = tensor.flatten();
+    const lighter::Tensor flattened = lighter::flatten(tensor);
 
     EXPECT_EQ(flattened.shape(), (std::vector<std::size_t>{1}));
     EXPECT_EQ(flattened.strides(), (std::vector<std::ptrdiff_t>{1}));
@@ -513,7 +514,7 @@ TEST(TensorTest, TLeavesOneDimensionalViewUnchanged)
     const lighter::Tensor view =
         lighter::TensorTestAccess::make_view(backing, {3}, {2}, 1);
 
-    const lighter::Tensor transposed = view.T();
+    const lighter::Tensor transposed = lighter::T(view);
 
     EXPECT_EQ(transposed.shape(), view.shape());
     EXPECT_EQ(transposed.strides(), view.strides());
@@ -525,13 +526,13 @@ TEST(TensorTest, TSwapsTwoDimensionalShapeAndStrides)
 {
     const lighter::Tensor tensor({2, 3});
 
-    const lighter::Tensor transposed = tensor.T();
+    const lighter::Tensor transposed = lighter::T(tensor);
 
     EXPECT_EQ(transposed.shape(), (std::vector<std::size_t>{3, 2}));
     EXPECT_EQ(transposed.strides(), (std::vector<std::ptrdiff_t>{1, 3}));
     EXPECT_EQ(transposed.data(), tensor.data());
 
-    const lighter::Tensor restored = transposed.T();
+    const lighter::Tensor restored = lighter::T(transposed);
     EXPECT_EQ(restored.shape(), tensor.shape());
     EXPECT_EQ(restored.strides(), tensor.strides());
     EXPECT_EQ(restored.data(), tensor.data());
@@ -543,7 +544,7 @@ TEST(TensorTest, TReversesAllDimensionsAndPreservesOffset)
     const lighter::Tensor view =
         lighter::TensorTestAccess::make_view(backing, {2, 3, 4}, {12, 4, 1}, 2);
 
-    const lighter::Tensor transposed = view.T();
+    const lighter::Tensor transposed = lighter::T(view);
 
     EXPECT_EQ(transposed.shape(), (std::vector<std::size_t>{4, 3, 2}));
     EXPECT_EQ(transposed.strides(), (std::vector<std::ptrdiff_t>{1, 4, 12}));
@@ -560,7 +561,7 @@ TEST(TensorTest, TTransposesNoncontiguousOffsetViewLogically)
 
     const lighter::Tensor view =
         lighter::TensorTestAccess::make_view(backing, {2, 3}, {4, 1}, 1);
-    const lighter::Tensor transposed = view.T();
+    const lighter::Tensor transposed = lighter::T(view);
 
     EXPECT_EQ(transposed.shape(), (std::vector<std::size_t>{3, 2}));
     EXPECT_EQ(transposed.strides(), (std::vector<std::ptrdiff_t>{1, 4}));
@@ -735,7 +736,7 @@ TEST(TensorTest, SqueezeWithoutDimensionRemovesAllSingletonDimensions)
 {
     const lighter::Tensor tensor({1, 2, 1, 3});
 
-    const lighter::Tensor view = tensor.squeeze();
+    const lighter::Tensor view = lighter::squeeze(tensor);
 
     EXPECT_EQ(view.shape(), (std::vector<std::size_t>{2, 3}));
     EXPECT_EQ(view.strides(), (std::vector<std::ptrdiff_t>{3, 1}));
@@ -747,23 +748,23 @@ TEST(TensorTest, UnsqueezeInsertsDimensionAndStride)
 {
     const lighter::Tensor tensor({2, 3});
 
-    const lighter::Tensor leading = tensor.unsqueeze(0);
+    const lighter::Tensor leading = lighter::unsqueeze(tensor, 0);
     EXPECT_EQ(leading.shape(), (std::vector<std::size_t>{1, 2, 3}));
     EXPECT_EQ(leading.strides(), (std::vector<std::ptrdiff_t>{6, 3, 1}));
 
-    const lighter::Tensor middle = tensor.unsqueeze(1);
+    const lighter::Tensor middle = lighter::unsqueeze(tensor, 1);
     EXPECT_EQ(middle.shape(), (std::vector<std::size_t>{2, 1, 3}));
     EXPECT_EQ(middle.strides(), (std::vector<std::ptrdiff_t>{3, 3, 1}));
 
-    const lighter::Tensor trailing = tensor.unsqueeze(2);
+    const lighter::Tensor trailing = lighter::unsqueeze(tensor, 2);
     EXPECT_EQ(trailing.shape(), (std::vector<std::size_t>{2, 3, 1}));
     EXPECT_EQ(trailing.strides(), (std::vector<std::ptrdiff_t>{3, 1, 1}));
 
-    const lighter::Tensor negative_trailing = tensor.unsqueeze(-1);
+    const lighter::Tensor negative_trailing = lighter::unsqueeze(tensor, -1);
     EXPECT_EQ(negative_trailing.shape(), trailing.shape());
     EXPECT_EQ(negative_trailing.strides(), trailing.strides());
 
-    const lighter::Tensor negative_leading = tensor.unsqueeze(-3);
+    const lighter::Tensor negative_leading = lighter::unsqueeze(tensor, -3);
     EXPECT_EQ(negative_leading.shape(), leading.shape());
     EXPECT_EQ(negative_leading.strides(), leading.strides());
 
@@ -774,8 +775,8 @@ TEST(TensorTest, UnsqueezeRejectsDimensionsOutsideValidRange)
 {
     const lighter::Tensor tensor({2, 3});
 
-    EXPECT_THROW(tensor.unsqueeze(-4), std::invalid_argument);
-    EXPECT_THROW(tensor.unsqueeze(3), std::invalid_argument);
+    EXPECT_THROW(lighter::unsqueeze(tensor, -4), std::invalid_argument);
+    EXPECT_THROW(lighter::unsqueeze(tensor, 3), std::invalid_argument);
 }
 
 TEST(TensorTest, SliceUsesClampedBoundsAndStep)
@@ -875,7 +876,7 @@ TEST(TensorTest, FlattenCUDAContiguousTensorReturnsSharedView)
 
     lighter::Tensor tensor({2, 3}, lighter::DType::FLOAT32,
                            lighter::Device::CUDA);
-    const lighter::Tensor flattened = tensor.flatten();
+    const lighter::Tensor flattened = lighter::flatten(tensor);
 
     EXPECT_EQ(flattened.shape(), (std::vector<std::size_t>{6}));
     EXPECT_EQ(flattened.strides(), (std::vector<std::ptrdiff_t>{1}));
