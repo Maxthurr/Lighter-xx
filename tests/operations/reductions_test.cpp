@@ -1,5 +1,7 @@
 #include <gtest/gtest.h>
+#include <lighter/autograd/no_grad.hpp>
 #include <lighter/core/tensor.hpp>
+#include <lighter/operations/arithmetic.hpp>
 #include <lighter/operations/reductions.hpp>
 
 #include <algorithm>
@@ -168,6 +170,66 @@ namespace
         EXPECT_THROW(lighter::sum_to(matrix, {2, 2}), std::invalid_argument);
         EXPECT_THROW(lighter::sum_to(matrix, {2}), std::invalid_argument);
     }
+
+    void test_sum_autograd(lighter::Device device)
+    {
+        // Full reduction: y = sum(x * 2) -> dy/dx = 2
+        lighter::Tensor x(
+            std::vector<float>{1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f}, {2, 3},
+            device);
+        x.requires_grad_(true);
+        const lighter::Tensor two(std::vector<float>{2.0f}, {1}, device);
+        lighter::Tensor scaled = x * two;
+        lighter::Tensor total = lighter::sum(scaled);
+        EXPECT_TRUE(total.requires_grad());
+        EXPECT_FALSE(total.is_leaf());
+        total.backward();
+        ASSERT_TRUE(x.grad().has_value());
+        EXPECT_EQ(x.grad()->shape(), (std::vector<std::size_t>{2, 3}));
+        expect_values(*x.grad(), {2.0f, 2.0f, 2.0f, 2.0f, 2.0f, 2.0f});
+
+        // Dim reduction (keepdim = false) with non-unit incoming grad
+        lighter::Tensor a(
+            std::vector<float>{1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f}, {2, 3},
+            device);
+        a.requires_grad_(true);
+        lighter::Tensor row_sum = lighter::sum(a, 0); // shape {3}
+        row_sum.backward(
+            lighter::Tensor(std::vector<float>{10.0f, 20.0f, 30.0f}, {3},
+                            device));
+        ASSERT_TRUE(a.grad().has_value());
+        expect_values(*a.grad(), {10.0f, 20.0f, 30.0f, 10.0f, 20.0f, 30.0f});
+
+        // Dim reduction (keepdim = true)
+        lighter::Tensor b(
+            std::vector<float>{1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f}, {2, 3},
+            device);
+        b.requires_grad_(true);
+        lighter::Tensor col_sum = lighter::sum(b, 1, true); // shape {2, 1}
+        col_sum.backward(
+            lighter::Tensor(std::vector<float>{3.0f, 5.0f}, {2, 1}, device));
+        ASSERT_TRUE(b.grad().has_value());
+        expect_values(*b.grad(), {3.0f, 3.0f, 3.0f, 5.0f, 5.0f, 5.0f});
+
+        // sum_to autograd
+        lighter::Tensor c(
+            std::vector<float>{1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f}, {2, 3},
+            device);
+        c.requires_grad_(true);
+        lighter::Tensor reduced = lighter::sum_to(c, {3});
+        reduced.backward(
+            lighter::Tensor(std::vector<float>{7.0f, 8.0f, 9.0f}, {3}, device));
+        ASSERT_TRUE(c.grad().has_value());
+        expect_values(*c.grad(), {7.0f, 8.0f, 9.0f, 7.0f, 8.0f, 9.0f});
+
+        // NoGrad disables gradient tracking
+        {
+            lighter::NoGrad no_grad;
+            lighter::Tensor untracked = lighter::sum(x);
+            EXPECT_FALSE(untracked.requires_grad());
+            EXPECT_TRUE(untracked.is_leaf());
+        }
+    }
 } // namespace
 
 TEST(ReductionsTest, CPUSumAll)
@@ -204,4 +266,16 @@ TEST(ReductionsTest, CUDASumTo)
     if (!cuda_available())
         GTEST_SKIP() << "No CUDA device available or CUDA support is disabled";
     test_sum_to(lighter::Device::CUDA);
+}
+
+TEST(ReductionsTest, CPUSumAutograd)
+{
+    test_sum_autograd(lighter::Device::CPU);
+}
+
+TEST(ReductionsTest, CUDASumAutograd)
+{
+    if (!cuda_available())
+        GTEST_SKIP() << "No CUDA device available or CUDA support is disabled";
+    test_sum_autograd(lighter::Device::CUDA);
 }
