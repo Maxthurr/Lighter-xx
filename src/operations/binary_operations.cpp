@@ -90,7 +90,8 @@ namespace lighter
             detail::binary_elementwise(lhs, rhs, ops::detail::Add{});
         attach_binary_grad_fn(result, lhs, rhs, [&] {
             return std::make_shared<autograd::detail::AddBackward>(
-                lhs.requires_grad(), rhs.requires_grad());
+                lhs.requires_grad(), rhs.requires_grad(), lhs.shape(),
+                rhs.shape());
         });
         return result;
     }
@@ -101,7 +102,8 @@ namespace lighter
             detail::binary_elementwise(lhs, rhs, ops::detail::Sub{});
         attach_binary_grad_fn(result, lhs, rhs, [&] {
             return std::make_shared<autograd::detail::SubBackward>(
-                lhs.requires_grad(), rhs.requires_grad());
+                lhs.requires_grad(), rhs.requires_grad(), lhs.shape(),
+                rhs.shape());
         });
         return result;
     }

@@ -6,11 +6,18 @@
 #include <format>
 #include <lighter/core/tensor.hpp>
 #include <lighter/operations/arithmetic.hpp>
+#include <lighter/operations/reductions.hpp>
 #include <optional>
 #include <stdexcept>
 
 namespace lighter::autograd::detail
 {
+    inline Tensor sum_to_input_shape(const Tensor& grad,
+                                     const std::vector<std::size_t>& shape)
+    {
+        return shape.empty() ? grad : sum_to(grad, shape);
+    }
+
     inline void validate_binary_grad_output(const AutogradNode& node,
                                             const Gradients& grad_output)
     {
@@ -23,10 +30,14 @@ namespace lighter::autograd::detail
     class AddBackward : public AutogradNode
     {
     public:
-        AddBackward(bool lhs_requires_grad, bool rhs_requires_grad)
+        AddBackward(bool lhs_requires_grad, bool rhs_requires_grad,
+                    std::vector<std::size_t> lhs_shape = {},
+                    std::vector<std::size_t> rhs_shape = {})
             : AutogradNode()
             , lhs_requires_grad_(lhs_requires_grad)
             , rhs_requires_grad_(rhs_requires_grad)
+            , lhs_shape_(std::move(lhs_shape))
+            , rhs_shape_(std::move(rhs_shape))
         {}
 
         Gradients backward(const Gradients& grad_output) override
@@ -36,9 +47,15 @@ namespace lighter::autograd::detail
             const auto& grad = grad_output[0];
             Gradients result;
             if (lhs_requires_grad_)
-                result.push_back(grad);
+                result.push_back(grad ?
+                                     std::optional<Tensor>(sum_to_input_shape(
+                                         *grad, lhs_shape_)) :
+                                     std::nullopt);
             if (rhs_requires_grad_)
-                result.push_back(grad);
+                result.push_back(grad ?
+                                     std::optional<Tensor>(sum_to_input_shape(
+                                         *grad, rhs_shape_)) :
+                                     std::nullopt);
 
             return result;
         }
@@ -46,15 +63,21 @@ namespace lighter::autograd::detail
     private:
         bool lhs_requires_grad_;
         bool rhs_requires_grad_;
+        std::vector<std::size_t> lhs_shape_;
+        std::vector<std::size_t> rhs_shape_;
     };
 
     class SubBackward : public AutogradNode
     {
     public:
-        SubBackward(bool lhs_requires_grad, bool rhs_requires_grad)
+        SubBackward(bool lhs_requires_grad, bool rhs_requires_grad,
+                    std::vector<std::size_t> lhs_shape = {},
+                    std::vector<std::size_t> rhs_shape = {})
             : AutogradNode()
             , lhs_requires_grad_(lhs_requires_grad)
             , rhs_requires_grad_(rhs_requires_grad)
+            , lhs_shape_(std::move(lhs_shape))
+            , rhs_shape_(std::move(rhs_shape))
         {}
 
         Gradients backward(const Gradients& grad_output) override
@@ -64,10 +87,15 @@ namespace lighter::autograd::detail
             const auto& grad = grad_output[0];
             Gradients result;
             if (lhs_requires_grad_)
-                result.push_back(grad);
+                result.push_back(grad ?
+                                     std::optional<Tensor>(sum_to_input_shape(
+                                         *grad, lhs_shape_)) :
+                                     std::nullopt);
             if (rhs_requires_grad_)
-                result.push_back(grad ? std::optional<Tensor>(-(*grad)) :
-                                        std::nullopt);
+                result.push_back(grad ?
+                                     std::optional<Tensor>(sum_to_input_shape(
+                                         -(*grad), rhs_shape_)) :
+                                     std::nullopt);
 
             return result;
         }
@@ -75,6 +103,8 @@ namespace lighter::autograd::detail
     private:
         bool lhs_requires_grad_;
         bool rhs_requires_grad_;
+        std::vector<std::size_t> lhs_shape_;
+        std::vector<std::size_t> rhs_shape_;
     };
 
     class MulBackward : public AutogradNode
@@ -84,6 +114,8 @@ namespace lighter::autograd::detail
             : AutogradNode()
             , lhs_requires_grad_(lhs.requires_grad())
             , rhs_requires_grad_(rhs.requires_grad())
+            , lhs_shape_(lhs.shape())
+            , rhs_shape_(rhs.shape())
         {
             if (rhs_requires_grad_)
             {
@@ -104,11 +136,15 @@ namespace lighter::autograd::detail
             const auto& grad = grad_output[0];
             Gradients result;
             if (lhs_requires_grad_)
-                result.push_back(grad ? std::optional<Tensor>((*rhs_) * (*grad)) :
-                                        std::nullopt);
+                result.push_back(grad ?
+                                     std::optional<Tensor>(sum_to_input_shape(
+                                         (*rhs_) * (*grad), lhs_shape_)) :
+                                     std::nullopt);
             if (rhs_requires_grad_)
-                result.push_back(grad ? std::optional<Tensor>((*lhs_) * (*grad)) :
-                                        std::nullopt);
+                result.push_back(grad ?
+                                     std::optional<Tensor>(sum_to_input_shape(
+                                         (*lhs_) * (*grad), rhs_shape_)) :
+                                     std::nullopt);
 
             return result;
         }
@@ -116,6 +152,8 @@ namespace lighter::autograd::detail
     private:
         bool lhs_requires_grad_;
         bool rhs_requires_grad_;
+        std::vector<std::size_t> lhs_shape_;
+        std::vector<std::size_t> rhs_shape_;
         std::optional<Tensor> lhs_;
         std::optional<Tensor> rhs_;
     };
@@ -127,6 +165,8 @@ namespace lighter::autograd::detail
             : AutogradNode()
             , lhs_requires_grad_(lhs.requires_grad())
             , rhs_requires_grad_(rhs.requires_grad())
+            , lhs_shape_(lhs.shape())
+            , rhs_shape_(rhs.shape())
         {
             if (rhs_requires_grad_)
             {
@@ -147,13 +187,16 @@ namespace lighter::autograd::detail
             const auto& grad = grad_output[0];
             Gradients result;
             if (lhs_requires_grad_)
-                result.push_back(grad ? std::optional<Tensor>((*grad) / (*rhs_)) :
-                                        std::nullopt);
+                result.push_back(grad ?
+                                     std::optional<Tensor>(sum_to_input_shape(
+                                         (*grad) / (*rhs_), lhs_shape_)) :
+                                     std::nullopt);
             if (rhs_requires_grad_)
-                result.push_back(grad ? std::optional<Tensor>(
-                                            -((*grad) * (*lhs_)) /
-                                            ((*rhs_) * (*rhs_))) :
-                                        std::nullopt);
+                result.push_back(
+                    grad ? std::optional<Tensor>(sum_to_input_shape(
+                               -((*grad) * (*lhs_)) / ((*rhs_) * (*rhs_)),
+                               rhs_shape_)) :
+                           std::nullopt);
 
             return result;
         }
@@ -161,6 +204,8 @@ namespace lighter::autograd::detail
     private:
         bool lhs_requires_grad_;
         bool rhs_requires_grad_;
+        std::vector<std::size_t> lhs_shape_;
+        std::vector<std::size_t> rhs_shape_;
         std::optional<Tensor> lhs_;
         std::optional<Tensor> rhs_;
     };
