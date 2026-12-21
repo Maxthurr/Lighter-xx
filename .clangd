@@ -41,6 +41,29 @@ CompileFlags:
     - --cuda-gpu-arch=sm_86
     - -x
     - cuda
+---
+# Autograd nodes are host-only headers, including when included by CUDA TUs.
+If:
+  PathMatch: 'src/autograd/nodes/.*\.hpp$'
+CompileFlags:
+  Remove:
+    - -forward-unknown-to-host-compiler
+    - --generate-code*
+    - -gencode*
+    - -ccbin*
+    - -arch=*
+    - -rdc*
+    - -Xcompiler*
+    - -Xptxas*
+    - --Werror=all-warnings
+    - --expt-*
+    - -use_fast_math
+    - -x
+    - cu
+  Add:
+    - -std=c++23
+    - -x
+    - c++
 # Do not check build files
 If:
   PathMatch: build/.*
