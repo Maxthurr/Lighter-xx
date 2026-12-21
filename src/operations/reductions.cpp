@@ -71,16 +71,28 @@ namespace lighter
         const std::vector<bool> is_reduced = normalize_reduce_dims(ndim, dims);
 
         std::vector<std::size_t> out_shape;
+        std::vector<std::size_t> kept_shape;
+        std::vector<std::ptrdiff_t> kept_in_strides;
+        std::vector<std::size_t> reduce_shape;
+        std::vector<std::ptrdiff_t> reduce_in_strides;
+
+        std::size_t reduce_numel = 1;
+        // Determine which dimensions to reduce
         for (std::size_t i = 0; i < ndim; ++i)
         {
             if (is_reduced[i])
             {
                 if (keepdim)
                     out_shape.push_back(1);
+                reduce_shape.push_back(in_shape[i]);
+                reduce_in_strides.push_back(in_strides[i]);
+                reduce_numel *= in_shape[i];
             }
             else
             {
                 out_shape.push_back(in_shape[i]);
+                kept_shape.push_back(in_shape[i]);
+                kept_in_strides.push_back(in_strides[i]);
             }
         }
 
@@ -89,7 +101,10 @@ namespace lighter
             return output;
 
         std::vector<std::ptrdiff_t> out_in_strides(ndim, 0);
+        std::vector<std::ptrdiff_t> kept_out_strides;
+        kept_out_strides.reserve(kept_shape.size());
         std::size_t out_axis = 0;
+        // Map kept dimensions to output strides
         for (std::size_t i = 0; i < ndim; ++i)
         {
             if (is_reduced[i])
@@ -98,24 +113,35 @@ namespace lighter
                     ++out_axis;
             }
             else
-                out_in_strides[i] = output.strides()[out_axis++];
+            {
+                const std::ptrdiff_t stride = output.strides()[out_axis++];
+                out_in_strides[i] = stride;
+                kept_out_strides.push_back(stride);
+            }
         }
 
-        detail::OffsetCalculator<2> offset_calc(
+        detail::OffsetCalculator<2> in_offset_calc(
             in_shape, {out_in_strides, in_strides},
             {output.storage_offset(), input.storage_offset()});
+        detail::OffsetCalculator<2> out_offset_calc(
+            kept_shape, {kept_out_strides, kept_in_strides},
+            {output.storage_offset(), input.storage_offset()});
+        detail::OffsetCalculator<1> reduce_offset_calc(
+            reduce_shape, {reduce_in_strides}, {0});
 
         dtype::dispatch(output.dtype(), [&]<typename T>() {
             if (output.device() == Device::CPU)
                 cpu::sum<T>(static_cast<const T*>(input.data()),
-                            static_cast<T*>(output.data()), offset_calc,
-                            input.size(), output.size());
+                            static_cast<T*>(output.data()), in_offset_calc,
+                            out_offset_calc, reduce_offset_calc, input.size(),
+                            output.size(), reduce_numel);
             else if (output.device() == Device::CUDA)
             {
 #if defined(LIGHTER_ENABLE_CUDA)
                 cuda::sum<T>(static_cast<const T*>(input.data()),
-                             static_cast<T*>(output.data()), offset_calc,
-                             input.size());
+                             static_cast<T*>(output.data()), in_offset_calc,
+                             out_offset_calc, reduce_offset_calc, input.size(),
+                             output.size(), reduce_numel);
 #else
                 throw std::logic_error("CUDA is not enabled");
 #endif
@@ -149,11 +175,14 @@ namespace lighter
                 if (target_shape[j] != 1)
                     throw std::invalid_argument(
                         "Input shape cannot be reduced to target shape");
+
                 reduce_dims.push_back(static_cast<std::ptrdiff_t>(i));
             }
         }
 
         Tensor result = sum(input, reduce_dims, true);
+
+        // Remove leading dimensions
         for (std::size_t i = 0; i < leading_dims; ++i)
             result = result.squeeze(0);
 

@@ -65,6 +65,11 @@ namespace
         // Non-contiguous (transposed)
         const lighter::Tensor transposed = matrix.T();
         expect_values(lighter::sum(transposed), {21.0f});
+
+        // Larger full reduction
+        std::vector<float> large_data(10000, 1.0f);
+        const lighter::Tensor large(large_data, {10000}, device);
+        expect_values(lighter::sum(large), {10000.0f});
     }
 
     void test_sum_dims(lighter::Device device)
@@ -108,6 +113,13 @@ namespace
         const lighter::Tensor empty_sum = lighter::sum(empty_in, 0);
         EXPECT_EQ(empty_sum.shape(), (std::vector<std::size_t>{3}));
         expect_values(empty_sum, {0.0f, 0.0f, 0.0f});
+
+        // Large output count (> 4096) exercises parallel_for-over-outputs path
+        std::vector<float> many_out_data(5000 * 2, 1.5f);
+        const lighter::Tensor many_out(many_out_data, {5000, 2}, device);
+        const lighter::Tensor many_out_sum = lighter::sum(many_out, 1);
+        EXPECT_EQ(many_out_sum.shape(), (std::vector<std::size_t>{5000}));
+        expect_values(many_out_sum, std::vector<float>(5000, 3.0f));
 
         // Errors
         EXPECT_THROW(lighter::sum(tensor, 2), std::invalid_argument);

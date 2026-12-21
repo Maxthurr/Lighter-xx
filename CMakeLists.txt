@@ -169,8 +169,10 @@ if (LIGHTER_ENABLE_CUDA)
 
     enable_language(CUDA)
 
-    # Compile binary_operations.cpp with cuda for proper template instanciation
-    set_source_files_properties(src/operations/binary_operations.cpp
+    # Compile operation sources with CUDA for proper template instantiation
+    set_source_files_properties(
+        src/operations/binary_operations.cpp
+        src/operations/reductions.cpp
         PROPERTIES LANGUAGE CUDA
     )
 
