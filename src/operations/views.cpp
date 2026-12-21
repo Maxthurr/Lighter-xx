@@ -259,6 +259,180 @@ namespace lighter
 
             return 0;
         }
+
+        std::size_t checked_size_multiply(std::size_t lhs, std::size_t rhs)
+        {
+            if (rhs != 0 && lhs > std::numeric_limits<std::size_t>::max() / rhs)
+                throw std::overflow_error(
+                    "Reshape target element count overflows size_t");
+            return lhs * rhs;
+        }
+
+        std::vector<std::size_t>
+        resolve_reshape_target(std::size_t input_size,
+                               const std::vector<std::ptrdiff_t>& shape)
+        {
+            std::vector<std::size_t> target;
+            target.reserve(shape.size());
+
+            std::optional<std::size_t> inferred_axis;
+            std::size_t known_product = 1;
+            bool has_zero = false;
+
+            for (std::size_t i = 0; i < shape.size(); ++i)
+            {
+                const std::ptrdiff_t dim = shape[i];
+                if (dim == -1)
+                {
+                    if (inferred_axis.has_value())
+                        throw std::invalid_argument(
+                            "Only one dimension can be inferred (-1) in "
+                            "reshape");
+                    inferred_axis = i;
+                    target.push_back(0);
+                    continue;
+                }
+                if (dim < -1)
+                    throw std::invalid_argument(
+                        "Reshape dimensions must be non-negative or -1");
+
+                const auto size = static_cast<std::size_t>(dim);
+                target.push_back(size);
+                has_zero = has_zero || (size == 0);
+                if (!has_zero)
+                    known_product = checked_size_multiply(known_product, size);
+            }
+
+            if (inferred_axis.has_value())
+            {
+                if (has_zero)
+                    throw std::invalid_argument(
+                        "Cannot infer reshape dimension (-1) alongside a "
+                        "zero-sized dimension");
+                if (input_size % known_product != 0)
+                    throw std::invalid_argument(std::format(
+                        "Cannot reshape tensor of {} elements into requested "
+                        "shape",
+                        input_size));
+
+                target[*inferred_axis] = input_size / known_product;
+                return target;
+            }
+
+            const std::size_t total = has_zero ? 0 : known_product;
+            if (total != input_size)
+                throw std::invalid_argument(std::format(
+                    "Cannot reshape tensor of {} elements into shape of {} "
+                    "elements",
+                    input_size, total));
+
+            return target;
+        }
+
+        std::vector<std::ptrdiff_t>
+        make_contiguous_strides(const std::vector<std::size_t>& shape)
+        {
+            std::vector<std::ptrdiff_t> strides(shape.size(), 1);
+            std::ptrdiff_t stride = 1;
+            for (std::size_t i = shape.size(); i > 0; --i)
+            {
+                const std::size_t axis = i - 1;
+                strides[axis] = stride;
+                if (shape[axis] != 0)
+                    stride *= static_cast<std::ptrdiff_t>(shape[axis]);
+            }
+            return strides;
+        }
+
+        struct StrideChunk
+        {
+            std::size_t size;
+            std::ptrdiff_t stride;
+        };
+
+        std::vector<StrideChunk> collapse_contiguous_chunks(const Tensor& input)
+        {
+            std::vector<StrideChunk> chunks;
+            for (std::size_t i = input.ndim(); i > 0; --i)
+            {
+                const std::size_t axis = i - 1;
+                const std::size_t dim = input.shape()[axis];
+                if (dim == 1)
+                    continue;
+
+                const std::ptrdiff_t stride = input.strides()[axis];
+                const bool merges = !chunks.empty() &&
+                                    stride == chunks.back().stride *
+                                                  static_cast<std::ptrdiff_t>(
+                                                      chunks.back().size);
+                if (merges)
+                    chunks.back().size *= dim;
+                else
+                    chunks.push_back({dim, stride});
+            }
+            return chunks;
+        }
+
+        std::optional<std::ptrdiff_t>
+        fill_chunk_strides(const std::vector<std::size_t>& target,
+                           std::vector<std::ptrdiff_t>& strides,
+                           std::size_t& remaining, const StrideChunk& chunk)
+        {
+            std::size_t accumulated = 1;
+            std::ptrdiff_t stride = chunk.stride;
+
+            while (remaining > 0 && accumulated < chunk.size)
+            {
+                const std::size_t axis = --remaining;
+                strides[axis] = stride;
+                if (target[axis] != 1)
+                {
+                    accumulated *= target[axis];
+                    stride *= static_cast<std::ptrdiff_t>(target[axis]);
+                }
+            }
+
+            if (accumulated != chunk.size)
+                return std::nullopt;
+            return stride;
+        }
+
+        std::optional<std::vector<std::ptrdiff_t>>
+        compute_reshape_view_strides(const Tensor& input,
+                                     const std::vector<std::size_t>& target)
+        {
+            if (input.size() == 0 || input.is_contiguous())
+                return make_contiguous_strides(target);
+            if (target.empty())
+                return std::vector<std::ptrdiff_t>{};
+
+            const auto chunks = collapse_contiguous_chunks(input);
+            std::vector<std::ptrdiff_t> strides(target.size(), 1);
+            std::size_t chunk_idx = 0;
+            std::size_t remaining = target.size();
+            std::ptrdiff_t prev_stride = 1;
+
+            while (remaining > 0)
+            {
+                if (target[remaining - 1] == 1)
+                {
+                    strides[--remaining] = prev_stride;
+                    continue;
+                }
+                if (chunk_idx >= chunks.size())
+                    return std::nullopt;
+
+                const auto next_stride = fill_chunk_strides(
+                    target, strides, remaining, chunks[chunk_idx++]);
+                if (!next_stride.has_value())
+                    return std::nullopt;
+                prev_stride = *next_stride;
+            }
+
+            if (chunk_idx != chunks.size())
+                return std::nullopt;
+            return strides;
+        }
     } // namespace
 
     Tensor flatten(const Tensor& input)
@@ -299,6 +473,7 @@ namespace lighter
         std::reverse(new_shape.begin(), new_shape.end());
         std::reverse(new_strides.begin(), new_strides.end());
 
+        // TODO Attach Gradient node
         return detail::TensorViewAccess::make_view(input, std::move(new_shape),
                                                    std::move(new_strides));
     }
@@ -323,6 +498,7 @@ namespace lighter
                 new_strides.erase(new_strides.begin() + d);
             }
 
+            // TODO Attach Gradient node
             return detail::TensorViewAccess::make_view(
                 input, std::move(new_shape), std::move(new_strides));
         }
@@ -365,8 +541,30 @@ namespace lighter
         new_shape.emplace(new_shape.begin() + dim, 1);
         new_strides.emplace(new_strides.begin() + dim, stride);
 
+        // TODO Attach Gradient node
         return detail::TensorViewAccess::make_view(input, std::move(new_shape),
                                                    std::move(new_strides));
+    }
+
+    Tensor reshape(const Tensor& input,
+                   const std::vector<std::ptrdiff_t>& shape)
+    {
+        std::vector<std::size_t> target_shape =
+            resolve_reshape_target(input.size(), shape);
+
+        if (auto view_strides =
+                compute_reshape_view_strides(input, target_shape))
+            return detail::TensorViewAccess::make_view(
+                input, std::move(target_shape), std::move(*view_strides));
+
+        Tensor result{std::move(target_shape), input.dtype(), input.device()};
+        // TODO Add corresponding autograd node
+        autograd::detail::AutogradTensorAccess::prepare_operation_result(
+            result, input, false);
+        memory::strided_copy(input.data(), result.data(), input.shape(),
+                             input.strides(), input.storage_offset(),
+                             input.dtype(), input.device());
+        return result;
     }
 
     namespace detail

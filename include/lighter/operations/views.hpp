@@ -8,6 +8,7 @@
 #include <cstddef>
 #include <lighter/core/tensor.hpp>
 #include <optional>
+#include <vector>
 
 namespace lighter
 {
@@ -45,4 +46,28 @@ namespace lighter
      * @throws std::invalid_argument If @p dim is out of range.
      */
     Tensor unsqueeze(const Tensor& input, std::ptrdiff_t dim);
+
+    /**
+     * @brief Returns a tensor with the same data and element count as
+     *        @p input, arranged in @p shape.
+     *
+     * At most one dimension in @p shape may be `-1`, in which case its size is
+     * inferred from the remaining dimensions and `input.size()`. Returns a
+     * view whenever the input strides are compatible with @p shape; otherwise
+     * returns a contiguous copy.
+     *
+     * @param input Input tensor.
+     * @param shape Target shape, with non-negative dimensions and at most one
+     *              `-1`.
+     * @return A tensor with the requested shape and the same dtype and device
+     *         as @p input.
+     * @throws std::invalid_argument If @p shape contains invalid dimensions,
+     *         more than one `-1`, an ambiguous `-1` with a zero-sized
+     *         dimension, or an element count that does not match
+     *         `input.size()`.
+     * @throws std::overflow_error If the product of dimensions in @p shape
+     *         overflows `std::size_t`.
+     */
+    Tensor reshape(const Tensor& input,
+                   const std::vector<std::ptrdiff_t>& shape);
 } // namespace lighter

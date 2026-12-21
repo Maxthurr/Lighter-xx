@@ -905,3 +905,70 @@ TEST(TensorTest, RejectsCUDAWhenSupportIsNotCompiled)
         std::runtime_error);
 }
 #endif
+
+TEST(TensorTest, ReshapeContiguousAndInferredDimensionsReturnView)
+{
+    const lighter::Tensor tensor(
+        std::vector<float>{0.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f}, {2, 3});
+
+    const lighter::Tensor reshaped = lighter::reshape(tensor, {3, 2});
+    EXPECT_EQ(reshaped.shape(), (std::vector<std::size_t>{3, 2}));
+    EXPECT_EQ(reshaped.strides(), (std::vector<std::ptrdiff_t>{2, 1}));
+    EXPECT_EQ(reshaped.data(), tensor.data());
+
+    const lighter::Tensor inferred = lighter::reshape(tensor, {-1, 2});
+    EXPECT_EQ(inferred.shape(), (std::vector<std::size_t>{3, 2}));
+    EXPECT_EQ(inferred.data(), tensor.data());
+
+    const lighter::Tensor flat = lighter::reshape(tensor, {-1});
+    EXPECT_EQ(flat.shape(), (std::vector<std::size_t>{6}));
+    EXPECT_EQ(flat.data(), tensor.data());
+
+    const lighter::Tensor single(std::vector<float>{42.0f}, {1, 1});
+    const lighter::Tensor scalar = lighter::reshape(single, {});
+    EXPECT_EQ(scalar.ndim(), 0);
+    EXPECT_EQ(scalar.size(), 1);
+    EXPECT_EQ(scalar.data(), single.data());
+}
+
+TEST(TensorTest, ReshapeNonContiguousViewAndCopyFallback)
+{
+    const lighter::Tensor backing(
+        std::vector<float>{0.0f, 1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f},
+        {8});
+    const lighter::Tensor gapped =
+        lighter::TensorTestAccess::make_view(backing, {2, 3}, {4, 1}, 1);
+
+    // Compatible with non-contiguous strides: returns view
+    const lighter::Tensor view_compatible =
+        lighter::reshape(gapped, {2, 1, 3});
+    EXPECT_EQ(view_compatible.shape(), (std::vector<std::size_t>{2, 1, 3}));
+    EXPECT_EQ(view_compatible.strides(), (std::vector<std::ptrdiff_t>{4, 3, 1}));
+    EXPECT_EQ(view_compatible.data(), gapped.data());
+
+    // Incompatible with non-contiguous strides: copies elements logically
+    const lighter::Tensor copied = lighter::reshape(gapped, {3, 2});
+    EXPECT_EQ(copied.shape(), (std::vector<std::size_t>{3, 2}));
+    EXPECT_TRUE(copied.is_contiguous());
+    EXPECT_NE(copied.data(), gapped.data());
+    const std::vector<float> expected{1.0f, 2.0f, 3.0f, 5.0f, 6.0f, 7.0f};
+    for (std::size_t i = 0; i < expected.size(); ++i)
+        EXPECT_FLOAT_EQ(static_cast<const float*>(copied.data())[i],
+                        expected[i]);
+}
+
+TEST(TensorTest, ReshapeEmptyAndInvalidShapes)
+{
+    const lighter::Tensor empty(std::vector<float>{}, {0, 3});
+    const lighter::Tensor empty_reshaped = lighter::reshape(empty, {2, 0, 3});
+    EXPECT_EQ(empty_reshaped.shape(), (std::vector<std::size_t>{2, 0, 3}));
+    EXPECT_EQ(empty_reshaped.size(), 0);
+
+    const lighter::Tensor tensor(std::vector<float>{1.0f, 2.0f, 3.0f, 4.0f},
+                                 {2, 2});
+    EXPECT_THROW(lighter::reshape(tensor, {-1, -1}), std::invalid_argument);
+    EXPECT_THROW(lighter::reshape(tensor, {2, -2}), std::invalid_argument);
+    EXPECT_THROW(lighter::reshape(tensor, {3, 2}), std::invalid_argument);
+    EXPECT_THROW(lighter::reshape(tensor, {-1, 3}), std::invalid_argument);
+    EXPECT_THROW(lighter::reshape(empty, {0, -1}), std::invalid_argument);
+}
