@@ -1,16 +1,40 @@
 #include "autograd/autograd_tensor_access.hpp"
 #include "autograd/grad_mode.hpp"
+#include "autograd/nodes/binary.hpp"
 #include "operations/detail/binary_elementwise.hpp"
 #include "operations/functors/binary_functors.hpp"
 
 #include <format>
 #include <lighter/operations/arithmetic.hpp>
+#include <memory>
 #include <stdexcept>
+#include <utility>
 
 namespace lighter
 {
     namespace
     {
+        template <typename MakeNode>
+        void attach_binary_grad_fn(Tensor& result, const Tensor& lhs,
+                                   const Tensor& rhs, MakeNode make_node)
+        {
+            if (!autograd::detail::get_grad_enabled() ||
+                (!lhs.requires_grad() && !rhs.requires_grad()))
+                return;
+
+            auto grad_fn = make_node();
+            if (lhs.requires_grad())
+                grad_fn->add_edge(
+                    autograd::detail::AutogradTensorAccess::make_edge(lhs));
+            if (rhs.requires_grad())
+                grad_fn->add_edge(
+                    autograd::detail::AutogradTensorAccess::make_edge(rhs));
+
+            const Tensor& tracked_input = lhs.requires_grad() ? lhs : rhs;
+            autograd::detail::AutogradTensorAccess::prepare_operation_result(
+                result, tracked_input, false, std::move(grad_fn));
+        }
+
         template <typename Op>
         Tensor& binary_inplace(Tensor& self, const Tensor& other,
                                const char* op_name, Op op)
@@ -62,19 +86,43 @@ namespace lighter
 
     Tensor add(const Tensor& lhs, const Tensor& rhs)
     {
-        return detail::binary_elementwise(lhs, rhs, ops::detail::Add{});
+        Tensor result =
+            detail::binary_elementwise(lhs, rhs, ops::detail::Add{});
+        attach_binary_grad_fn(result, lhs, rhs, [&] {
+            return std::make_shared<autograd::detail::AddBackward>(
+                lhs.requires_grad(), rhs.requires_grad());
+        });
+        return result;
     }
 
     Tensor sub(const Tensor& lhs, const Tensor& rhs)
     {
-        return detail::binary_elementwise(lhs, rhs, ops::detail::Sub{});
+        Tensor result =
+            detail::binary_elementwise(lhs, rhs, ops::detail::Sub{});
+        attach_binary_grad_fn(result, lhs, rhs, [&] {
+            return std::make_shared<autograd::detail::SubBackward>(
+                lhs.requires_grad(), rhs.requires_grad());
+        });
+        return result;
     }
+
     Tensor mul(const Tensor& lhs, const Tensor& rhs)
     {
-        return detail::binary_elementwise(lhs, rhs, ops::detail::Mul{});
+        Tensor result =
+            detail::binary_elementwise(lhs, rhs, ops::detail::Mul{});
+        attach_binary_grad_fn(result, lhs, rhs, [&] {
+            return std::make_shared<autograd::detail::MulBackward>(lhs, rhs);
+        });
+        return result;
     }
+
     Tensor div(const Tensor& lhs, const Tensor& rhs)
     {
-        return detail::binary_elementwise(lhs, rhs, ops::detail::Div{});
+        Tensor result =
+            detail::binary_elementwise(lhs, rhs, ops::detail::Div{});
+        attach_binary_grad_fn(result, lhs, rhs, [&] {
+            return std::make_shared<autograd::detail::DivBackward>(lhs, rhs);
+        });
+        return result;
     }
 } // namespace lighter

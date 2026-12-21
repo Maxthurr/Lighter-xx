@@ -51,6 +51,14 @@ namespace lighter::autograd::detail
             return accumulator;
         }
 
+        static Edge make_edge(const Tensor& tensor)
+        {
+            if (tensor.is_leaf())
+                return {get_or_create_grad_accumulator(tensor), 0};
+
+            return {metadata(tensor).grad_fn, 0};
+        }
+
         static SavedTensorVersion capture_version(const Tensor& tensor)
         {
             const auto& version_counter = tensor.version_counter_;

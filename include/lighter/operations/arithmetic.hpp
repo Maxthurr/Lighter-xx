@@ -22,8 +22,6 @@ namespace lighter
      * of dimensions must be equal or one; missing leading dimensions are
      * treated as one. The result uses the larger size in each aligned pair.
      *
-     * @note The result does not track gradients, even when either operand does.
-     *
      * @code{.cpp}
      * Tensor matrix({1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f}, {2, 3});
      * Tensor row({10.0f, 20.0f, 30.0f}, {3});

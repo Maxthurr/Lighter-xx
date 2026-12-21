@@ -199,6 +199,63 @@ namespace
         EXPECT_EQ(empty.size(), 0);
         EXPECT_EQ(empty.version(), 1);
     }
+
+    void test_autograd_graph(lighter::Device device)
+    {
+        lighter::Tensor x(std::vector<float>{6.0f}, {1}, device);
+        x.requires_grad_(true);
+        lighter::Tensor y(std::vector<float>{2.0f}, {1}, device);
+        y.requires_grad_(true);
+        const lighter::Tensor z(std::vector<float>{4.0f}, {1}, device);
+
+        // f(x, y) = ((x + y) * (x - y)) / z = (x^2 - y^2) / z
+        // df/dx = 2x / z = 12 / 4 = 3
+        // df/dy = -2y / z = -4 / 4 = -1
+        lighter::Tensor sum = lighter::add(x, y);
+        lighter::Tensor diff = lighter::sub(x, y);
+        lighter::Tensor prod = lighter::mul(sum, diff);
+        lighter::Tensor out = lighter::div(prod, z);
+
+        EXPECT_TRUE(sum.requires_grad());
+        EXPECT_FALSE(sum.is_leaf());
+        EXPECT_TRUE(out.requires_grad());
+        EXPECT_FALSE(out.is_leaf());
+
+        out.backward();
+        ASSERT_TRUE(x.grad().has_value());
+        ASSERT_TRUE(y.grad().has_value());
+        EXPECT_FALSE(z.grad().has_value());
+        expect_values(*x.grad(), {3.0f});
+        expect_values(*y.grad(), {-1.0f});
+
+        // Only rhs requires grad
+        lighter::Tensor w(std::vector<float>{3.0f}, {1}, device);
+        w.requires_grad_(true);
+        lighter::Tensor rhs_only = z / w;
+        EXPECT_TRUE(rhs_only.requires_grad());
+        EXPECT_FALSE(rhs_only.is_leaf());
+        rhs_only.backward();
+        ASSERT_TRUE(w.grad().has_value());
+        // d(4/w)/dw at w=3 is -4/9
+        expect_values(*w.grad(), {-4.0f / 9.0f});
+
+        // NoGrad disables gradient tracking on operation results
+        {
+            lighter::NoGrad no_grad;
+            lighter::Tensor untracked = lighter::add(x, y);
+            EXPECT_FALSE(untracked.requires_grad());
+            EXPECT_TRUE(untracked.is_leaf());
+        }
+
+        // In-place modification of saved non-tracked operand invalidates
+        // backward
+        lighter::Tensor a(std::vector<float>{2.0f}, {1}, device);
+        a.requires_grad_(true);
+        lighter::Tensor b(std::vector<float>{5.0f}, {1}, device);
+        lighter::Tensor product = a * b;
+        b += lighter::Tensor(std::vector<float>{1.0f}, {1}, device);
+        EXPECT_THROW(product.backward(), std::runtime_error);
+    }
 } // namespace
 
 TEST(BinaryOperationsTest, CPUElementwiseArithmetic)
@@ -271,4 +328,16 @@ TEST(BinaryOperationsTest, CUDAInPlaceErrorsAndAutograd)
     if (!cuda_available())
         GTEST_SKIP() << "No CUDA device available or CUDA support is disabled";
     test_inplace_errors(lighter::Device::CUDA);
+}
+
+TEST(BinaryOperationsTest, CPUAutogradGraph)
+{
+    test_autograd_graph(lighter::Device::CPU);
+}
+
+TEST(BinaryOperationsTest, CUDAAutogradGraph)
+{
+    if (!cuda_available())
+        GTEST_SKIP() << "No CUDA device available or CUDA support is disabled";
+    test_autograd_graph(lighter::Device::CUDA);
 }
