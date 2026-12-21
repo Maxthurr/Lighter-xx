@@ -1,0 +1,195 @@
+#include <gtest/gtest.h>
+#include <lighter/core/tensor.hpp>
+#include <lighter/operations/reductions.hpp>
+
+#include <algorithm>
+#include <cstddef>
+#include <stdexcept>
+#include <vector>
+
+#ifdef LIGHTER_ENABLE_CUDA
+#include "memory/data_transfer.hpp"
+#include <lighter/backend/cuda/availability.hpp>
+#endif
+
+namespace
+{
+    void expect_values(const lighter::Tensor& result,
+                       const std::vector<float>& expected)
+    {
+        ASSERT_EQ(result.size(), expected.size());
+        std::vector<float> actual(expected.size());
+        if (result.size() == 0)
+            return;
+        if (result.device() == lighter::Device::CPU)
+        {
+            const auto* data = static_cast<const float*>(result.data());
+            std::copy(data, data + expected.size(), actual.begin());
+        }
+#ifdef LIGHTER_ENABLE_CUDA
+        else
+        {
+            lighter::memory::transfer_data(
+                result.data(), result.device(), actual.data(),
+                lighter::Device::CPU, expected.size() * sizeof(float));
+        }
+#endif
+        for (std::size_t i = 0; i < expected.size(); ++i)
+            EXPECT_FLOAT_EQ(actual[i], expected[i]) << "index " << i;
+    }
+
+    bool cuda_available()
+    {
+#ifdef LIGHTER_ENABLE_CUDA
+        return lighter::cuda::is_available();
+#else
+        return false;
+#endif
+    }
+
+    void test_sum_all(lighter::Device device)
+    {
+        const lighter::Tensor matrix(
+            std::vector<float>{1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f}, {2, 3},
+            device);
+        const lighter::Tensor total = lighter::sum(matrix);
+        EXPECT_EQ(total.shape(), (std::vector<std::size_t>{}));
+        expect_values(total, {21.0f});
+
+        // 0-D scalar
+        const lighter::Tensor scalar(std::vector<float>{7.5f}, {}, device);
+        const lighter::Tensor scalar_sum = lighter::sum(scalar);
+        EXPECT_EQ(scalar_sum.shape(), (std::vector<std::size_t>{}));
+        expect_values(scalar_sum, {7.5f});
+
+        // Non-contiguous (transposed)
+        const lighter::Tensor transposed = matrix.T();
+        expect_values(lighter::sum(transposed), {21.0f});
+    }
+
+    void test_sum_dims(lighter::Device device)
+    {
+        const lighter::Tensor tensor(
+            std::vector<float>{1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f}, {2, 3},
+            device);
+
+        // Single dim, keepdim = false
+        const lighter::Tensor sum0 = lighter::sum(tensor, 0);
+        EXPECT_EQ(sum0.shape(), (std::vector<std::size_t>{3}));
+        expect_values(sum0, {5.0f, 7.0f, 9.0f});
+
+        // Negative dim, keepdim = true
+        const lighter::Tensor sum1 = lighter::sum(tensor, -1, true);
+        EXPECT_EQ(sum1.shape(), (std::vector<std::size_t>{2, 1}));
+        expect_values(sum1, {6.0f, 15.0f});
+
+        // Multiple dims
+        const lighter::Tensor tensor3d(
+            std::vector<float>{1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f},
+            {2, 2, 2}, device);
+        const lighter::Tensor multi =
+            lighter::sum(tensor3d, std::vector<std::ptrdiff_t>{0, 2}, false);
+        EXPECT_EQ(multi.shape(), (std::vector<std::size_t>{2}));
+        expect_values(multi, {14.0f, 22.0f});
+
+        const lighter::Tensor multi_keep =
+            lighter::sum(tensor3d, std::vector<std::ptrdiff_t>{0, 2}, true);
+        EXPECT_EQ(multi_keep.shape(), (std::vector<std::size_t>{1, 2, 1}));
+        expect_values(multi_keep, {14.0f, 22.0f});
+
+        // Non-contiguous input
+        const lighter::Tensor transposed = tensor.T(); // {3, 2}
+        const lighter::Tensor t_sum = lighter::sum(transposed, 1);
+        EXPECT_EQ(t_sum.shape(), (std::vector<std::size_t>{3}));
+        expect_values(t_sum, {5.0f, 7.0f, 9.0f});
+
+        // Empty reduced dimension yields zeros
+        const lighter::Tensor empty_in(std::vector<float>{}, {0, 3}, device);
+        const lighter::Tensor empty_sum = lighter::sum(empty_in, 0);
+        EXPECT_EQ(empty_sum.shape(), (std::vector<std::size_t>{3}));
+        expect_values(empty_sum, {0.0f, 0.0f, 0.0f});
+
+        // Errors
+        EXPECT_THROW(lighter::sum(tensor, 2), std::invalid_argument);
+        EXPECT_THROW(lighter::sum(tensor, -3), std::invalid_argument);
+        EXPECT_THROW(
+            lighter::sum(tensor, std::vector<std::ptrdiff_t>{0, -2}),
+            std::invalid_argument);
+    }
+
+    void test_sum_to(lighter::Device device)
+    {
+        const lighter::Tensor matrix(
+            std::vector<float>{1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f}, {2, 3},
+            device);
+
+        // Same shape
+        const lighter::Tensor same = lighter::sum_to(matrix, {2, 3});
+        EXPECT_EQ(same.shape(), (std::vector<std::size_t>{2, 3}));
+        expect_values(same, {1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f});
+
+        // Broadcasted row {3} -> {2, 3}
+        const lighter::Tensor to_row = lighter::sum_to(matrix, {3});
+        EXPECT_EQ(to_row.shape(), (std::vector<std::size_t>{3}));
+        expect_values(to_row, {5.0f, 7.0f, 9.0f});
+
+        // Broadcasted column {2, 1} -> {2, 3}
+        const lighter::Tensor to_col = lighter::sum_to(matrix, {2, 1});
+        EXPECT_EQ(to_col.shape(), (std::vector<std::size_t>{2, 1}));
+        expect_values(to_col, {6.0f, 15.0f});
+
+        // Broadcasted scalar {} -> {2, 3}
+        const lighter::Tensor to_scalar = lighter::sum_to(matrix, {});
+        EXPECT_EQ(to_scalar.shape(), (std::vector<std::size_t>{}));
+        expect_values(to_scalar, {21.0f});
+
+        // Leading singleton removal {1, 3} -> {3}
+        const lighter::Tensor row_1x3(std::vector<float>{10.0f, 20.0f, 30.0f},
+                                      {1, 3}, device);
+        const lighter::Tensor squeezed = lighter::sum_to(row_1x3, {3});
+        EXPECT_EQ(squeezed.shape(), (std::vector<std::size_t>{3}));
+        expect_values(squeezed, {10.0f, 20.0f, 30.0f});
+
+        // Invalid target shapes
+        EXPECT_THROW(lighter::sum_to(matrix, {1, 2, 3}),
+                     std::invalid_argument);
+        EXPECT_THROW(lighter::sum_to(matrix, {2, 2}), std::invalid_argument);
+        EXPECT_THROW(lighter::sum_to(matrix, {2}), std::invalid_argument);
+    }
+} // namespace
+
+TEST(ReductionsTest, CPUSumAll)
+{
+    test_sum_all(lighter::Device::CPU);
+}
+
+TEST(ReductionsTest, CPUSumDims)
+{
+    test_sum_dims(lighter::Device::CPU);
+}
+
+TEST(ReductionsTest, CPUSumTo)
+{
+    test_sum_to(lighter::Device::CPU);
+}
+
+TEST(ReductionsTest, CUDASumAll)
+{
+    if (!cuda_available())
+        GTEST_SKIP() << "No CUDA device available or CUDA support is disabled";
+    test_sum_all(lighter::Device::CUDA);
+}
+
+TEST(ReductionsTest, CUDASumDims)
+{
+    if (!cuda_available())
+        GTEST_SKIP() << "No CUDA device available or CUDA support is disabled";
+    test_sum_dims(lighter::Device::CUDA);
+}
+
+TEST(ReductionsTest, CUDASumTo)
+{
+    if (!cuda_available())
+        GTEST_SKIP() << "No CUDA device available or CUDA support is disabled";
+    test_sum_to(lighter::Device::CUDA);
+}

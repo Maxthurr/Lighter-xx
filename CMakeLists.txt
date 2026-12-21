@@ -108,6 +108,7 @@ target_link_libraries(lighter_core
 
 add_library(lighter_operations OBJECT
     src/operations/binary_operations.cpp
+    src/operations/reductions.cpp
     src/operations/detail/pre_op.cpp
 )
 
