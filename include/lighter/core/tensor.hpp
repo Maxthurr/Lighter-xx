@@ -115,22 +115,46 @@ namespace lighter
 
         /**
          * @brief Adds another tensor to this tensor in place.
-         * @throws std::logic_error This operation is not implemented yet.
+         * @param other Right-hand operand, broadcastable to this tensor's shape.
+         * @return A reference to this tensor.
+         * @throws std::runtime_error If this tensor is a leaf requiring
+         *         gradients while gradient tracking is enabled.
+         * @throws std::logic_error If this tensor is not contiguous.
+         * @throws std::invalid_argument If devices or dtypes differ, or the
+         *         broadcast output shape does not match this tensor's shape.
          */
         Tensor& operator+=(const Tensor& other);
         /**
          * @brief Subtracts another tensor from this tensor in place.
-         * @throws std::logic_error This operation is not implemented yet.
+         * @param other Right-hand operand, broadcastable to this tensor's shape.
+         * @return A reference to this tensor.
+         * @throws std::runtime_error If this tensor is a leaf requiring
+         *         gradients while gradient tracking is enabled.
+         * @throws std::logic_error If this tensor is not contiguous.
+         * @throws std::invalid_argument If devices or dtypes differ, or the
+         *         broadcast output shape does not match this tensor's shape.
          */
         Tensor& operator-=(const Tensor& other);
         /**
          * @brief Multiplies this tensor by another tensor in place.
-         * @throws std::logic_error This operation is not implemented yet.
+         * @param other Right-hand operand, broadcastable to this tensor's shape.
+         * @return A reference to this tensor.
+         * @throws std::runtime_error If this tensor is a leaf requiring
+         *         gradients while gradient tracking is enabled.
+         * @throws std::logic_error If this tensor is not contiguous.
+         * @throws std::invalid_argument If devices or dtypes differ, or the
+         *         broadcast output shape does not match this tensor's shape.
          */
         Tensor& operator*=(const Tensor& other);
         /**
          * @brief Divides this tensor by another tensor in place.
-         * @throws std::logic_error This operation is not implemented yet.
+         * @param other Right-hand operand, broadcastable to this tensor's shape.
+         * @return A reference to this tensor.
+         * @throws std::runtime_error If this tensor is a leaf requiring
+         *         gradients while gradient tracking is enabled.
+         * @throws std::logic_error If this tensor is not contiguous.
+         * @throws std::invalid_argument If devices or dtypes differ, or the
+         *         broadcast output shape does not match this tensor's shape.
          */
         Tensor& operator/=(const Tensor& other);
 

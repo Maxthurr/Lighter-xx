@@ -177,24 +177,6 @@ namespace lighter
         return *this;
     }
 
-    Tensor& Tensor::operator-=(const Tensor& other)
-    {
-        (void)other;
-        throw std::logic_error("Not implemented yet");
-    }
-
-    Tensor& Tensor::operator*=(const Tensor& other)
-    {
-        (void)other;
-        throw std::logic_error("Not implemented yet");
-    }
-
-    Tensor& Tensor::operator/=(const Tensor& other)
-    {
-        (void)other;
-        throw std::logic_error("Not implemented yet");
-    }
-
     Tensor Tensor::empty(std::vector<std::size_t> shape, DType dtype,
                          Device device)
     {
