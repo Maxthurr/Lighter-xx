@@ -68,9 +68,19 @@ namespace lighter
         return binary_inplace(*this, other, "addition", ops::detail::Add{});
     }
 
+    Tensor& Tensor::operator+=(double other)
+    {
+        return *this += Tensor::full({}, other, dtype(), device());
+    }
+
     Tensor& Tensor::operator-=(const Tensor& other)
     {
         return binary_inplace(*this, other, "subtraction", ops::detail::Sub{});
+    }
+
+    Tensor& Tensor::operator-=(double other)
+    {
+        return *this -= Tensor::full({}, other, dtype(), device());
     }
 
     Tensor& Tensor::operator*=(const Tensor& other)
@@ -79,9 +89,19 @@ namespace lighter
                               ops::detail::Mul{});
     }
 
+    Tensor& Tensor::operator*=(double other)
+    {
+        return *this *= Tensor::full({}, other, dtype(), device());
+    }
+
     Tensor& Tensor::operator/=(const Tensor& other)
     {
         return binary_inplace(*this, other, "division", ops::detail::Div{});
+    }
+
+    Tensor& Tensor::operator/=(double other)
+    {
+        return *this /= Tensor::full({}, other, dtype(), device());
     }
 
     Tensor add(const Tensor& lhs, const Tensor& rhs)
@@ -96,6 +116,16 @@ namespace lighter
         return result;
     }
 
+    Tensor add(const Tensor& lhs, double rhs)
+    {
+        return add(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
+    }
+
+    Tensor add(double lhs, const Tensor& rhs)
+    {
+        return add(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
+    }
+
     Tensor sub(const Tensor& lhs, const Tensor& rhs)
     {
         Tensor result =
@@ -108,6 +138,16 @@ namespace lighter
         return result;
     }
 
+    Tensor sub(const Tensor& lhs, double rhs)
+    {
+        return sub(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
+    }
+
+    Tensor sub(double lhs, const Tensor& rhs)
+    {
+        return sub(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
+    }
+
     Tensor mul(const Tensor& lhs, const Tensor& rhs)
     {
         Tensor result =
@@ -118,6 +158,16 @@ namespace lighter
         return result;
     }
 
+    Tensor mul(const Tensor& lhs, double rhs)
+    {
+        return mul(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
+    }
+
+    Tensor mul(double lhs, const Tensor& rhs)
+    {
+        return mul(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
+    }
+
     Tensor div(const Tensor& lhs, const Tensor& rhs)
     {
         Tensor result =
@@ -126,5 +176,14 @@ namespace lighter
             return std::make_shared<autograd::detail::DivBackward>(lhs, rhs);
         });
         return result;
+    }
+    Tensor div(const Tensor& lhs, double rhs)
+    {
+        return div(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
+    }
+
+    Tensor div(double lhs, const Tensor& rhs)
+    {
+        return div(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
     }
 } // namespace lighter

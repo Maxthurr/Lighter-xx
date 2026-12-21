@@ -312,6 +312,98 @@ namespace
             expect_values(*rhs.grad(), {-3.0f, -1.875f});
         }
     }
+
+    void test_scalar_arithmetic(lighter::Device device)
+    {
+        const lighter::Tensor tensor(
+            std::vector<float>{1.0f, 2.0f, -4.0f, 8.0f}, {2, 2}, device);
+
+        expect_values(lighter::add(tensor, 2.5), {3.5f, 4.5f, -1.5f, 10.5f});
+        expect_values(lighter::add(2.5, tensor), {3.5f, 4.5f, -1.5f, 10.5f});
+        expect_values(tensor + 2.5, {3.5f, 4.5f, -1.5f, 10.5f});
+        expect_values(2.5 + tensor, {3.5f, 4.5f, -1.5f, 10.5f});
+
+        expect_values(lighter::sub(tensor, 2.0), {-1.0f, 0.0f, -6.0f, 6.0f});
+        expect_values(lighter::sub(2.0, tensor), {1.0f, 0.0f, 6.0f, -6.0f});
+        expect_values(tensor - 2.0, {-1.0f, 0.0f, -6.0f, 6.0f});
+        expect_values(2.0 - tensor, {1.0f, 0.0f, 6.0f, -6.0f});
+
+        expect_values(lighter::mul(tensor, 3.0), {3.0f, 6.0f, -12.0f, 24.0f});
+        expect_values(lighter::mul(3.0, tensor), {3.0f, 6.0f, -12.0f, 24.0f});
+        expect_values(tensor * 3.0, {3.0f, 6.0f, -12.0f, 24.0f});
+        expect_values(3.0 * tensor, {3.0f, 6.0f, -12.0f, 24.0f});
+
+        expect_values(lighter::div(tensor, 2.0), {0.5f, 1.0f, -2.0f, 4.0f});
+        expect_values(lighter::div(8.0, tensor), {8.0f, 4.0f, -2.0f, 1.0f});
+        expect_values(tensor / 2.0, {0.5f, 1.0f, -2.0f, 4.0f});
+        expect_values(8.0 / tensor, {8.0f, 4.0f, -2.0f, 1.0f});
+
+        const lighter::Tensor empty(std::vector<float>{}, {0, 3}, device);
+        const lighter::Tensor empty_out = empty + 5.0;
+        EXPECT_EQ(empty_out.shape(), (std::vector<std::size_t>{0, 3}));
+        EXPECT_EQ(empty_out.size(), 0);
+    }
+
+    void test_scalar_inplace_and_autograd(lighter::Device device)
+    {
+        lighter::Tensor tensor(std::vector<float>{2.0f, 4.0f, 6.0f, 8.0f}, {2, 2},
+                               device);
+        EXPECT_EQ(&(tensor += 3.0), &tensor);
+        expect_values(tensor, {5.0f, 7.0f, 9.0f, 11.0f});
+        EXPECT_EQ(tensor.version(), 1);
+
+        EXPECT_EQ(&(tensor -= 1.0), &tensor);
+        expect_values(tensor, {4.0f, 6.0f, 8.0f, 10.0f});
+        EXPECT_EQ(tensor.version(), 2);
+
+        EXPECT_EQ(&(tensor *= 2.0), &tensor);
+        expect_values(tensor, {8.0f, 12.0f, 16.0f, 20.0f});
+        EXPECT_EQ(tensor.version(), 3);
+
+        EXPECT_EQ(&(tensor /= 4.0), &tensor);
+        expect_values(tensor, {2.0f, 3.0f, 4.0f, 5.0f});
+        EXPECT_EQ(tensor.version(), 4);
+
+        lighter::Tensor non_contiguous = tensor.T();
+        EXPECT_THROW(non_contiguous += 1.0, std::logic_error);
+        EXPECT_THROW(non_contiguous -= 1.0, std::logic_error);
+        EXPECT_THROW(non_contiguous *= 1.0, std::logic_error);
+        EXPECT_THROW(non_contiguous /= 1.0, std::logic_error);
+
+        lighter::Tensor leaf(std::vector<float>{2.0f, 4.0f}, {2}, device);
+        leaf.requires_grad_(true);
+        EXPECT_THROW(leaf += 1.0, std::runtime_error);
+        EXPECT_THROW(leaf -= 1.0, std::runtime_error);
+        EXPECT_THROW(leaf *= 2.0, std::runtime_error);
+        EXPECT_THROW(leaf /= 2.0, std::runtime_error);
+        EXPECT_EQ(leaf.version(), 0);
+
+        {
+            lighter::NoGrad no_grad;
+            leaf += 1.0;
+            expect_values(leaf, {3.0f, 5.0f});
+            EXPECT_EQ(leaf.version(), 1);
+        }
+
+        // Autograd with scalar on both lhs and rhs
+        lighter::Tensor x(std::vector<float>{3.0f}, {1}, device);
+        x.requires_grad_(true);
+        // f(x) = ((2.0 + x) * 3.0 - 1.0) / 2.0 = (3x + 5) / 2 => df/dx = 1.5
+        lighter::Tensor out = (((2.0 + x) * 3.0) - 1.0) / 2.0;
+        EXPECT_TRUE(out.requires_grad());
+        EXPECT_FALSE(out.is_leaf());
+        out.backward();
+        ASSERT_TRUE(x.grad().has_value());
+        expect_values(*x.grad(), {1.5f});
+
+        lighter::Tensor y(std::vector<float>{2.0f}, {1}, device);
+        y.requires_grad_(true);
+        // g(y) = 12.0 / (5.0 - y) => dg/dy = 12 / (5 - y)^2 = 12 / 9 = 4/3
+        lighter::Tensor out2 = 12.0 / (5.0 - y);
+        out2.backward();
+        ASSERT_TRUE(y.grad().has_value());
+        expect_values(*y.grad(), {4.0f / 3.0f});
+    }
 } // namespace
 
 TEST(BinaryOperationsTest, CPUElementwiseArithmetic)
@@ -401,4 +493,28 @@ TEST(BinaryOperationsTest, CUDAAutogradGraph)
     if (!cuda_available())
         GTEST_SKIP() << "No CUDA device available or CUDA support is disabled";
     test_autograd_graph(lighter::Device::CUDA);
+}
+
+TEST(BinaryOperationsTest, CPUScalarArithmetic)
+{
+    test_scalar_arithmetic(lighter::Device::CPU);
+}
+
+TEST(BinaryOperationsTest, CPUScalarInPlaceAndAutograd)
+{
+    test_scalar_inplace_and_autograd(lighter::Device::CPU);
+}
+
+TEST(BinaryOperationsTest, CUDAScalarArithmetic)
+{
+    if (!cuda_available())
+        GTEST_SKIP() << "No CUDA device available or CUDA support is disabled";
+    test_scalar_arithmetic(lighter::Device::CUDA);
+}
+
+TEST(BinaryOperationsTest, CUDAScalarInPlaceAndAutograd)
+{
+    if (!cuda_available())
+        GTEST_SKIP() << "No CUDA device available or CUDA support is disabled";
+    test_scalar_inplace_and_autograd(lighter::Device::CUDA);
 }

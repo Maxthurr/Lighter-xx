@@ -125,6 +125,17 @@ namespace lighter
          */
         Tensor& operator+=(const Tensor& other);
         /**
+         * @brief Adds a scalar value to this tensor in place.
+         * @param other Scalar value converted to this tensor's dtype.
+         * @return A reference to this tensor.
+         * @throws std::runtime_error If this tensor is a leaf requiring
+         *         gradients while gradient tracking is enabled.
+         * @throws std::logic_error If this tensor is not contiguous.
+         * @throws std::invalid_argument If @p other cannot be represented in
+         *         this tensor's integer dtype.
+         */
+        Tensor& operator+=(double other);
+        /**
          * @brief Subtracts another tensor from this tensor in place.
          * @param other Right-hand operand, broadcastable to this tensor's shape.
          * @return A reference to this tensor.
@@ -135,6 +146,17 @@ namespace lighter
          *         broadcast output shape does not match this tensor's shape.
          */
         Tensor& operator-=(const Tensor& other);
+        /**
+         * @brief Subtracts a scalar value from this tensor in place.
+         * @param other Scalar value converted to this tensor's dtype.
+         * @return A reference to this tensor.
+         * @throws std::runtime_error If this tensor is a leaf requiring
+         *         gradients while gradient tracking is enabled.
+         * @throws std::logic_error If this tensor is not contiguous.
+         * @throws std::invalid_argument If @p other cannot be represented in
+         *         this tensor's integer dtype.
+         */
+        Tensor& operator-=(double other);
         /**
          * @brief Multiplies this tensor by another tensor in place.
          * @param other Right-hand operand, broadcastable to this tensor's shape.
@@ -147,6 +169,17 @@ namespace lighter
          */
         Tensor& operator*=(const Tensor& other);
         /**
+         * @brief Multiplies this tensor by a scalar value in place.
+         * @param other Scalar value converted to this tensor's dtype.
+         * @return A reference to this tensor.
+         * @throws std::runtime_error If this tensor is a leaf requiring
+         *         gradients while gradient tracking is enabled.
+         * @throws std::logic_error If this tensor is not contiguous.
+         * @throws std::invalid_argument If @p other cannot be represented in
+         *         this tensor's integer dtype.
+         */
+        Tensor& operator*=(double other);
+        /**
          * @brief Divides this tensor by another tensor in place.
          * @param other Right-hand operand, broadcastable to this tensor's shape.
          * @return A reference to this tensor.
@@ -157,6 +190,17 @@ namespace lighter
          *         broadcast output shape does not match this tensor's shape.
          */
         Tensor& operator/=(const Tensor& other);
+        /**
+         * @brief Divides this tensor by a scalar value in place.
+         * @param other Scalar value converted to this tensor's dtype.
+         * @return A reference to this tensor.
+         * @throws std::runtime_error If this tensor is a leaf requiring
+         *         gradients while gradient tracking is enabled.
+         * @throws std::logic_error If this tensor is not contiguous.
+         * @throws std::invalid_argument If @p other cannot be represented in
+         *         this tensor's integer dtype.
+         */
+        Tensor& operator/=(double other);
 
         /**
          * @brief Creates a tensor with uninitialized values.

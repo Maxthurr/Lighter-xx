@@ -30,8 +30,55 @@ namespace lighter
      */
     Tensor add(const Tensor& lhs, const Tensor& rhs);
 
-    /** @copydoc lighter::add */
+    /**
+     * @brief Adds a scalar value to each element of a tensor.
+     * @param lhs Left tensor operand.
+     * @param rhs Scalar value converted to @p lhs's dtype.
+     * @return A newly allocated tensor with @p lhs's shape, dtype, and device.
+     * @throws std::invalid_argument If @p rhs cannot be represented in @p
+     *         lhs's integer dtype.
+     */
+    Tensor add(const Tensor& lhs, double rhs);
+
+    /**
+     * @brief Adds each element of a tensor to a scalar value.
+     * @param lhs Scalar value converted to @p rhs's dtype.
+     * @param rhs Right tensor operand.
+     * @return A newly allocated tensor with @p rhs's shape, dtype, and device.
+     * @throws std::invalid_argument If @p lhs cannot be represented in @p
+     *         rhs's integer dtype.
+     */
+    Tensor add(double lhs, const Tensor& rhs);
+
+    /**
+     * @brief Element-wise tensor addition.
+     * @param lhs Left operand.
+     * @param rhs Right operand.
+     * @return Result of @ref lighter::add(const lighter::Tensor&,const lighter::Tensor&).
+     */
     inline Tensor operator+(const Tensor& lhs, const Tensor& rhs)
+    {
+        return add(lhs, rhs);
+    }
+
+    /**
+     * @brief Tensor-scalar addition.
+     * @param lhs Left tensor operand.
+     * @param rhs Scalar value converted to @p lhs's dtype.
+     * @return Result of @ref lighter::add(const lighter::Tensor&,double).
+     */
+    inline Tensor operator+(const Tensor& lhs, double rhs)
+    {
+        return add(lhs, rhs);
+    }
+
+    /**
+     * @brief Scalar-tensor addition.
+     * @param lhs Scalar value converted to @p rhs's dtype.
+     * @param rhs Right tensor operand.
+     * @return Result of @ref lighter::add(double,const lighter::Tensor&).
+     */
+    inline Tensor operator+(double lhs, const Tensor& rhs)
     {
         return add(lhs, rhs);
     }
@@ -44,18 +91,70 @@ namespace lighter
      * @throws std::invalid_argument If the operands have different dtypes or
      *         devices, or their shapes cannot be broadcast together.
      *
-     * The operands use the same broadcasting rules as @ref add. The result
-     * keeps their dtype and device.
+     * The operands use the same broadcasting rules as
+     * @ref lighter::add(const lighter::Tensor&,const lighter::Tensor&). The
+     * result keeps their dtype and device.
      */
     Tensor sub(const Tensor& lhs, const Tensor& rhs);
 
-    /** @copydoc lighter::sub */
+    /**
+     * @brief Subtracts a scalar value from each element of a tensor.
+     * @param lhs Left tensor operand.
+     * @param rhs Scalar value converted to @p lhs's dtype.
+     * @return A newly allocated tensor with @p lhs's shape, dtype, and device.
+     * @throws std::invalid_argument If @p rhs cannot be represented in @p
+     *         lhs's integer dtype.
+     */
+    Tensor sub(const Tensor& lhs, double rhs);
 
+    /**
+     * @brief Subtracts each element of a tensor from a scalar value.
+     * @param lhs Scalar value converted to @p rhs's dtype.
+     * @param rhs Right tensor operand.
+     * @return A newly allocated tensor with @p rhs's shape, dtype, and device.
+     * @throws std::invalid_argument If @p lhs cannot be represented in @p
+     *         rhs's integer dtype.
+     */
+    Tensor sub(double lhs, const Tensor& rhs);
+
+    /**
+     * @brief Element-wise tensor subtraction.
+     * @param lhs Left operand.
+     * @param rhs Right operand.
+     * @return Result of @ref lighter::sub(const lighter::Tensor&,const lighter::Tensor&).
+     */
     inline Tensor operator-(const Tensor& lhs, const Tensor& rhs)
     {
         return sub(lhs, rhs);
     }
 
+    /**
+     * @brief Tensor-scalar subtraction.
+     * @param lhs Left tensor operand.
+     * @param rhs Scalar value converted to @p lhs's dtype.
+     * @return Result of @ref lighter::sub(const lighter::Tensor&,double).
+     */
+    inline Tensor operator-(const Tensor& lhs, double rhs)
+    {
+        return sub(lhs, rhs);
+    }
+
+    /**
+     * @brief Scalar-tensor subtraction.
+     * @param lhs Scalar value converted to @p rhs's dtype.
+     * @param rhs Right tensor operand.
+     * @return Result of @ref lighter::sub(double,const lighter::Tensor&).
+     */
+    inline Tensor operator-(double lhs, const Tensor& rhs)
+    {
+        return sub(lhs, rhs);
+    }
+
+    /**
+     * @brief Element-wise negation of a tensor.
+     * @param lhs Input tensor.
+     * @return A newly allocated tensor with negated elements.
+     */
     inline Tensor operator-(const Tensor& lhs)
     {
         return sub(Tensor::zeros_like(lhs),
@@ -71,13 +170,61 @@ namespace lighter
      * @throws std::invalid_argument If the operands have different dtypes or
      *         devices, or their shapes cannot be broadcast together.
      *
-     * The operands use the same broadcasting rules as @ref add. The result
-     * keeps their dtype and device.
+     * The operands use the same broadcasting rules as
+     * @ref lighter::add(const lighter::Tensor&,const lighter::Tensor&). The
+     * result keeps their dtype and device.
      */
     Tensor mul(const Tensor& lhs, const Tensor& rhs);
 
-    /** @copydoc lighter::mul */
+    /**
+     * @brief Multiplies each element of a tensor by a scalar value.
+     * @param lhs Left tensor operand.
+     * @param rhs Scalar value converted to @p lhs's dtype.
+     * @return A newly allocated tensor with @p lhs's shape, dtype, and device.
+     * @throws std::invalid_argument If @p rhs cannot be represented in @p
+     *         lhs's integer dtype.
+     */
+    Tensor mul(const Tensor& lhs, double rhs);
+
+    /**
+     * @brief Multiplies a scalar value by each element of a tensor.
+     * @param lhs Scalar value converted to @p rhs's dtype.
+     * @param rhs Right tensor operand.
+     * @return A newly allocated tensor with @p rhs's shape, dtype, and device.
+     * @throws std::invalid_argument If @p lhs cannot be represented in @p
+     *         rhs's integer dtype.
+     */
+    Tensor mul(double lhs, const Tensor& rhs);
+
+    /**
+     * @brief Element-wise tensor multiplication.
+     * @param lhs Left operand.
+     * @param rhs Right operand.
+     * @return Result of @ref lighter::mul(const lighter::Tensor&,const lighter::Tensor&).
+     */
     inline Tensor operator*(const Tensor& lhs, const Tensor& rhs)
+    {
+        return mul(lhs, rhs);
+    }
+
+    /**
+     * @brief Tensor-scalar multiplication.
+     * @param lhs Left tensor operand.
+     * @param rhs Scalar value converted to @p lhs's dtype.
+     * @return Result of @ref lighter::mul(const lighter::Tensor&,double).
+     */
+    inline Tensor operator*(const Tensor& lhs, double rhs)
+    {
+        return mul(lhs, rhs);
+    }
+
+    /**
+     * @brief Scalar-tensor multiplication.
+     * @param lhs Scalar value converted to @p rhs's dtype.
+     * @param rhs Right tensor operand.
+     * @return Result of @ref lighter::mul(double,const lighter::Tensor&).
+     */
+    inline Tensor operator*(double lhs, const Tensor& rhs)
     {
         return mul(lhs, rhs);
     }
@@ -90,14 +237,68 @@ namespace lighter
      * @throws std::invalid_argument If the operands have different dtypes or
      *         devices, or their shapes cannot be broadcast together.
      *
-     * The operands use the same broadcasting rules as @ref add. The result
-     * keeps their dtype and device. For integer dtypes, division follows C++
-     * integer division semantics and truncates toward zero.
+     * The operands use the same broadcasting rules as
+     * @ref lighter::add(const lighter::Tensor&,const lighter::Tensor&). The
+     * result keeps their dtype and device. For integer dtypes, division
+     * follows C++ integer division semantics and truncates toward zero.
      */
     Tensor div(const Tensor& lhs, const Tensor& rhs);
 
-    /** @copydoc lighter::div */
+    /**
+     * @brief Divides each element of a tensor by a scalar value.
+     * @param lhs Numerator tensor.
+     * @param rhs Scalar denominator converted to @p lhs's dtype.
+     * @return A newly allocated tensor with @p lhs's shape, dtype, and device.
+     * @throws std::invalid_argument If @p rhs cannot be represented in @p
+     *         lhs's integer dtype.
+     *
+     * For integer dtypes, division follows C++ integer division semantics and
+     * truncates toward zero.
+     */
+    Tensor div(const Tensor& lhs, double rhs);
+
+    /**
+     * @brief Divides a scalar value by each element of a tensor.
+     * @param lhs Scalar numerator converted to @p rhs's dtype.
+     * @param rhs Denominator tensor.
+     * @return A newly allocated tensor with @p rhs's shape, dtype, and device.
+     * @throws std::invalid_argument If @p lhs cannot be represented in @p
+     *         rhs's integer dtype.
+     *
+     * For integer dtypes, division follows C++ integer division semantics and
+     * truncates toward zero.
+     */
+    Tensor div(double lhs, const Tensor& rhs);
+
+    /**
+     * @brief Element-wise tensor division.
+     * @param lhs Numerator tensor.
+     * @param rhs Denominator tensor.
+     * @return Result of @ref lighter::div(const lighter::Tensor&,const lighter::Tensor&).
+     */
     inline Tensor operator/(const Tensor& lhs, const Tensor& rhs)
+    {
+        return div(lhs, rhs);
+    }
+
+    /**
+     * @brief Tensor-scalar division.
+     * @param lhs Numerator tensor.
+     * @param rhs Scalar denominator converted to @p lhs's dtype.
+     * @return Result of @ref lighter::div(const lighter::Tensor&,double).
+     */
+    inline Tensor operator/(const Tensor& lhs, double rhs)
+    {
+        return div(lhs, rhs);
+    }
+
+    /**
+     * @brief Scalar-tensor division.
+     * @param lhs Scalar numerator converted to @p rhs's dtype.
+     * @param rhs Denominator tensor.
+     * @return Result of @ref lighter::div(double,const lighter::Tensor&).
+     */
+    inline Tensor operator/(double lhs, const Tensor& rhs)
     {
         return div(lhs, rhs);
     }
