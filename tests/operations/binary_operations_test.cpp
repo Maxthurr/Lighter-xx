@@ -256,6 +256,62 @@ namespace
         b += lighter::Tensor(std::vector<float>{1.0f}, {1}, device);
         EXPECT_THROW(product.backward(), std::runtime_error);
     }
+
+    void test_broadcast_autograd(lighter::Device device)
+    {
+        const std::vector<float> matrix_values{2.0f, 4.0f, 6.0f,
+                                               8.0f, 10.0f, 12.0f};
+        const std::vector<float> column_values{2.0f, 4.0f};
+        const std::vector<float> ones(6, 1.0f);
+        auto matrix = [&] {
+            lighter::Tensor value(matrix_values, {2, 3}, device);
+            value.requires_grad_(true);
+            return value;
+        };
+        auto column = [&] {
+            lighter::Tensor value(column_values, {2, 1}, device);
+            value.requires_grad_(true);
+            return value;
+        };
+        auto backward_with_ones = [&](lighter::Tensor& output) {
+            output.backward(lighter::Tensor(ones, {2, 3}, device));
+        };
+
+        {
+            auto lhs = matrix();
+            auto rhs = column();
+            auto output = lhs + rhs;
+            backward_with_ones(output);
+            expect_values(*lhs.grad(), ones);
+            expect_values(*rhs.grad(), {3.0f, 3.0f});
+        }
+        {
+            auto lhs = matrix();
+            auto rhs = column();
+            auto output = lhs - rhs;
+            backward_with_ones(output);
+            expect_values(*lhs.grad(), ones);
+            expect_values(*rhs.grad(), {-3.0f, -3.0f});
+        }
+        {
+            auto lhs = matrix();
+            auto rhs = column();
+            auto output = lhs * rhs;
+            backward_with_ones(output);
+            expect_values(*lhs.grad(), {2.0f, 2.0f, 2.0f,
+                                        4.0f, 4.0f, 4.0f});
+            expect_values(*rhs.grad(), {12.0f, 30.0f});
+        }
+        {
+            auto lhs = matrix();
+            auto rhs = column();
+            auto output = lhs / rhs;
+            backward_with_ones(output);
+            expect_values(*lhs.grad(), {0.5f, 0.5f, 0.5f,
+                                        0.25f, 0.25f, 0.25f});
+            expect_values(*rhs.grad(), {-3.0f, -1.875f});
+        }
+    }
 } // namespace
 
 TEST(BinaryOperationsTest, CPUElementwiseArithmetic)
@@ -266,6 +322,11 @@ TEST(BinaryOperationsTest, CPUElementwiseArithmetic)
 TEST(BinaryOperationsTest, CPUBroadcasting)
 {
     test_broadcast(lighter::Device::CPU);
+}
+
+TEST(BinaryOperationsTest, CPUBroadcastAwareGradients)
+{
+    test_broadcast_autograd(lighter::Device::CPU);
 }
 
 TEST(BinaryOperationsTest, CPUEdgeCases)
