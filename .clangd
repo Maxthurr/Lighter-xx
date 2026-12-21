@@ -19,7 +19,7 @@ Documentation:
 ---
 # CUDA-specific rules scoped to your CUDA backend
 If:
-  PathMatch: 'src/(backends/cuda/.*\.(cu|cuh)|operations/binary_operations\.cpp|operations/detail/binary_elementwise\.(hpp|hxx))$'
+  PathMatch: '(src/(backends/cuda/.*\.(cu|cuh)|operations/binary_operations\.cpp|operations/detail/binary_elementwise\.(hpp|hxx))|include/lighter/operations/arithmetic\.hpp)$'
 CompileFlags:
   Remove:
     - -forward-unknown-to-host-compiler
@@ -30,12 +30,14 @@ CompileFlags:
     - -rdc*
     - -Xcompiler*
     - -Xptxas*
+    - --Werror=all-warnings
     - --expt-*
     - -use_fast_math
     - -x
     - cu
   Add:
     - -DLIGHTER_ENABLE_CUDA
+    - -std=c++23
     - --cuda-gpu-arch=sm_86
     - -x
     - cuda
