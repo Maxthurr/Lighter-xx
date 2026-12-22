@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.27)
 
 project(Lighter
-    VERSION 0.2.1
+    VERSION 0.3.0
     DESCRIPTION "A lightweight PyTorch-like deep learning framework in C++ and CUDA"
     LANGUAGES CXX
 )
