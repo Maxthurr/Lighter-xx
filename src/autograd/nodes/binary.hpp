@@ -1,3 +1,8 @@
+/**
+ * @file binary.hpp
+ * @brief Autograd backward nodes for binary elementwise arithmetic operations.
+ */
+
 #pragma once
 
 #include "autograd/autograd_node.hpp"
@@ -10,15 +15,50 @@
 
 namespace lighter::autograd::detail
 {
+    /**
+     * @brief Reduces a broadcasted gradient back to an operand's original
+     *        shape, if needed.
+     *
+     * @param grad Gradient tensor in the broadcasted output shape.
+     * @param shape Target operand shape, or empty `{}` as a sentinel meaning
+     *              "already matches the operand shape — skip reduction".
+     * @return @p grad unchanged when @p shape is empty; otherwise
+     *         `sum_to(grad, shape)`.
+     *
+     * @note Because an empty vector is used as the no-op sentinel, callers
+     *       handling 0-D scalar tensors that were broadcasted should pass the
+     *       explicit target shape only when reduction is actually required
+     *       (or rely on `sum_to` when `lhs_shape`/`rhs_shape` are populated).
+     */
     inline Tensor sum_to_input_shape(const Tensor& grad,
                                      const std::vector<std::size_t>& shape)
     {
         return shape.empty() ? grad : sum_to(grad, shape);
     }
 
+    /**
+     * @brief Backward node for elementwise addition (`lhs + rhs`).
+     *
+     * Propagates `grad_output[0]` unchanged (modulo broadcast reduction via
+     * @ref sum_to_input_shape()) to each operand that required gradients.
+     *
+     * @note Only operands with `requires_grad == true` produce an entry in the
+     *       returned @ref Gradients vector, matching the exact order of edges
+     *       attached by the forward operation (`lhs` first if tracked, then
+     *       `rhs` if tracked).
+     */
     class AddBackward : public AutogradNode
     {
     public:
+        /**
+         * @brief Constructs an addition backward node.
+         * @param lhs_requires_grad Whether the left operand tracks gradients.
+         * @param rhs_requires_grad Whether the right operand tracks gradients.
+         * @param lhs_shape Optional shape to reduce the LHS gradient to (empty
+         *                  skips reduction).
+         * @param rhs_shape Optional shape to reduce the RHS gradient to (empty
+         *                  skips reduction).
+         */
         AddBackward(bool lhs_requires_grad, bool rhs_requires_grad,
                     std::vector<std::size_t> lhs_shape = {},
                     std::vector<std::size_t> rhs_shape = {})
@@ -29,6 +69,12 @@ namespace lighter::autograd::detail
             , rhs_shape_(std::move(rhs_shape))
         {}
 
+        /**
+         * @brief Returns reduced copies of `grad_output[0]` for tracked inputs.
+         * @param grad_output Single-element vector holding the output gradient.
+         * @return 0, 1, or 2 gradients matching the tracked operands in order.
+         * @throws std::logic_error If `grad_output.size() != output_count()`.
+         */
         Gradients backward(const Gradients& grad_output) override
         {
             validate_grad_output(grad_output);
@@ -56,9 +102,25 @@ namespace lighter::autograd::detail
         std::vector<std::size_t> rhs_shape_;
     };
 
+    /**
+     * @brief Backward node for elementwise subtraction (`lhs - rhs`).
+     *
+     * Propagates `+grad` to `lhs` and `-grad` to `rhs`, reducing each back to
+     * its original shape via @ref sum_to_input_shape(). Only tracked operands
+     * receive entries in the returned vector.
+     */
     class SubBackward : public AutogradNode
     {
     public:
+        /**
+         * @brief Constructs a subtraction backward node.
+         * @param lhs_requires_grad Whether the left operand tracks gradients.
+         * @param rhs_requires_grad Whether the right operand tracks gradients.
+         * @param lhs_shape Optional shape to reduce the LHS gradient to (empty
+         *                  skips reduction).
+         * @param rhs_shape Optional shape to reduce the RHS gradient to (empty
+         *                  skips reduction).
+         */
         SubBackward(bool lhs_requires_grad, bool rhs_requires_grad,
                     std::vector<std::size_t> lhs_shape = {},
                     std::vector<std::size_t> rhs_shape = {})
@@ -69,6 +131,12 @@ namespace lighter::autograd::detail
             , rhs_shape_(std::move(rhs_shape))
         {}
 
+        /**
+         * @brief Returns `+grad` for `lhs` and `-grad` for `rhs` when tracked.
+         * @param grad_output Single-element vector holding the output gradient.
+         * @return 0, 1, or 2 gradients matching the tracked operands in order.
+         * @throws std::logic_error If `grad_output.size() != output_count()`.
+         */
         Gradients backward(const Gradients& grad_output) override
         {
             validate_grad_output(grad_output);
@@ -96,9 +164,29 @@ namespace lighter::autograd::detail
         std::vector<std::size_t> rhs_shape_;
     };
 
+    /**
+     * @brief Backward node for elementwise multiplication (`lhs * rhs`).
+     *
+     * Computes:
+     * - `dL/dlhs = sum_to(rhs * grad, lhs_shape)` when `lhs` requires grad
+     * - `dL/drhs = sum_to(lhs * grad, rhs_shape)` when `rhs` requires grad
+     *
+     * @note To avoid retaining unnecessary tensors, the constructor saves only
+     *       the **opposite** operand for each tracked input (`lhs_` is saved
+     *       only if `rhs` requires grad, and `rhs_` only if `lhs` requires
+     *       grad). Every saved operand also registers its version counter so
+     *       in-place mutation before `backward()` throws `std::runtime_error`.
+     */
     class MulBackward : public AutogradNode
     {
     public:
+        /**
+         * @brief Constructs a multiplication backward node, saving only the
+         *        operands needed for @ref backward() and capturing their
+         *        version counters.
+         * @param lhs Left operand from the forward multiplication.
+         * @param rhs Right operand from the forward multiplication.
+         */
         MulBackward(const Tensor& lhs, const Tensor& rhs)
             : AutogradNode()
             , lhs_requires_grad_(lhs.requires_grad())
@@ -118,6 +206,12 @@ namespace lighter::autograd::detail
             }
         }
 
+        /**
+         * @brief Computes product-rule gradients for each tracked operand.
+         * @param grad_output Single-element vector holding the output gradient.
+         * @return 0, 1, or 2 gradients matching the tracked operands in order.
+         * @throws std::logic_error If `grad_output.size() != output_count()`.
+         */
         Gradients backward(const Gradients& grad_output) override
         {
             validate_grad_output(grad_output);
@@ -147,9 +241,28 @@ namespace lighter::autograd::detail
         std::optional<Tensor> rhs_;
     };
 
+    /**
+     * @brief Backward node for elementwise division (`lhs / rhs`).
+     *
+     * Computes:
+     * - `dL/dlhs = sum_to(grad / rhs, lhs_shape)` when `lhs` requires grad
+     * - `dL/drhs = sum_to(-(grad * lhs) / (rhs * rhs), rhs_shape)` when `rhs`
+     *   requires grad
+     *
+     * @note `lhs_` is saved only when `rhs` requires grad, whereas `rhs_` is
+     *       saved whenever **either** operand requires grad because it appears
+     *       in both partial derivatives. Version counters are captured for
+     *       every saved operand.
+     */
     class DivBackward : public AutogradNode
     {
     public:
+        /**
+         * @brief Constructs a division backward node, saving required operands
+         *        and capturing their version counters.
+         * @param lhs Numerator operand from the forward division.
+         * @param rhs Denominator operand from the forward division.
+         */
         DivBackward(const Tensor& lhs, const Tensor& rhs)
             : AutogradNode()
             , lhs_requires_grad_(lhs.requires_grad())
@@ -169,6 +282,12 @@ namespace lighter::autograd::detail
             }
         }
 
+        /**
+         * @brief Computes quotient-rule gradients for each tracked operand.
+         * @param grad_output Single-element vector holding the output gradient.
+         * @return 0, 1, or 2 gradients matching the tracked operands in order.
+         * @throws std::logic_error If `grad_output.size() != output_count()`.
+         */
         Gradients backward(const Gradients& grad_output) override
         {
             validate_grad_output(grad_output);
