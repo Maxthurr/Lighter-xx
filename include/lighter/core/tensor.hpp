@@ -53,6 +53,7 @@ namespace lighter
         bool contiguous = false;
     };
 
+    struct ExtremumResult;
     class Tensor;
 
     namespace detail
@@ -386,6 +387,32 @@ namespace lighter
          */
         Tensor mean(const std::vector<std::ptrdiff_t>& dims,
                     bool keepdim = false) const;
+
+        /** @brief Returns maximum value across all elements. */
+        Tensor amax() const;
+        /** @brief Returns maximum values along a single dimension. */
+        Tensor amax(std::ptrdiff_t dim, bool keepdim = false) const;
+        /** @brief Returns maximum values along multiple dimensions. */
+        Tensor amax(const std::vector<std::ptrdiff_t>& dims,
+                    bool keepdim = false) const;
+
+        /** @brief Returns minimum value across all elements. */
+        Tensor amin() const;
+        /** @brief Returns minimum values along a single dimension. */
+        Tensor amin(std::ptrdiff_t dim, bool keepdim = false) const;
+        /** @brief Returns minimum values along multiple dimensions. */
+        Tensor amin(const std::vector<std::ptrdiff_t>& dims,
+                    bool keepdim = false) const;
+
+        /** @brief Returns maximum value across all elements (alias of @ref amax). */
+        Tensor max() const;
+        /** @brief Returns `{values, indices}` along a single dimension. */
+        ExtremumResult max(std::ptrdiff_t dim, bool keepdim = false) const;
+
+        /** @brief Returns minimum value across all elements (alias of @ref amin). */
+        Tensor min() const;
+        /** @brief Returns `{values, indices}` along a single dimension. */
+        ExtremumResult min(std::ptrdiff_t dim, bool keepdim = false) const;
 
         /** @brief Returns element-wise absolute value. */
         Tensor abs() const;

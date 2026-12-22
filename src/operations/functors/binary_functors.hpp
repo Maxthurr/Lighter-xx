@@ -114,4 +114,20 @@ namespace lighter::ops::detail
             }
         }
     };
+
+    /** @brief Mask returning `1` where `lhs == rhs` (including `NaN == NaN`)
+     *         and `0` otherwise. */
+    struct EqualMask
+    {
+        template <typename T>
+        LIGHTER_HOST_DEVICE T operator()(const T lhs, const T rhs) const
+        {
+            if constexpr (std::is_floating_point_v<T>)
+            {
+                if (std::isnan(lhs) && std::isnan(rhs))
+                    return static_cast<T>(1);
+            }
+            return lhs == rhs ? static_cast<T>(1) : static_cast<T>(0);
+        }
+    };
 } // namespace lighter::ops::detail

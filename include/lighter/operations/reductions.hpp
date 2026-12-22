@@ -11,6 +11,15 @@
 
 namespace lighter
 {
+    /** @brief Result of a single-dimension `max` or `min` reduction. */
+    struct ExtremumResult
+    {
+        /** @brief Reduced extremum values with the input's dtype and device. */
+        Tensor values;
+        /** @brief First-occurrence `DType::INT64` indices along the reduced
+         *         dimension. */
+        Tensor indices;
+    };
     /**
      * @brief Sums all elements of a tensor into a 0-D scalar tensor.
      * @param input Input tensor.
@@ -93,4 +102,140 @@ namespace lighter
      */
     Tensor sum_to(const Tensor& input,
                   const std::vector<std::size_t>& target_shape);
+
+    /**
+     * @brief Computes the maximum value of all elements in a tensor into a 0-D
+     *        scalar tensor.
+     * @param input Input tensor.
+     * @return A newly allocated 0-D tensor containing the maximum with the same
+     *         dtype and device as @p input.
+     * @throws std::invalid_argument If @p input is empty.
+     *
+     * Propagates `NaN` for floating-point tensors. On backward, gradients are
+     * routed to elements equal to the maximum and split evenly across ties.
+     */
+    Tensor amax(const Tensor& input);
+
+    /**
+     * @brief Computes the maximum of elements along a single dimension.
+     * @param input Input tensor.
+     * @param dim Dimension to reduce (supports negative indexing).
+     * @param keepdim Whether to retain the reduced dimension with size 1.
+     * @return A newly allocated tensor with @p dim reduced.
+     * @throws std::invalid_argument If @p dim is out of range or the reduced
+     *         dimension has size 0.
+     *
+     * Propagates `NaN` for floating-point tensors. On backward, gradients are
+     * routed to elements equal to the maximum and split evenly across ties.
+     */
+    Tensor amax(const Tensor& input, std::ptrdiff_t dim, bool keepdim = false);
+
+    /**
+     * @brief Computes the maximum of elements along multiple dimensions.
+     * @param input Input tensor.
+     * @param dims Dimensions to reduce (each supports negative indexing).
+     * @param keepdim Whether to retain reduced dimensions with size 1.
+     * @return A newly allocated tensor with @p dims reduced.
+     * @throws std::invalid_argument If any dimension is out of range,
+     *         duplicated, or the reduction contains 0 elements.
+     *
+     * Propagates `NaN` for floating-point tensors. On backward, gradients are
+     * routed to elements equal to the maximum and split evenly across ties.
+     */
+    Tensor amax(const Tensor& input, const std::vector<std::ptrdiff_t>& dims,
+                bool keepdim = false);
+
+    /**
+     * @brief Computes the minimum value of all elements in a tensor into a 0-D
+     *        scalar tensor.
+     * @param input Input tensor.
+     * @return A newly allocated 0-D tensor containing the minimum with the same
+     *         dtype and device as @p input.
+     * @throws std::invalid_argument If @p input is empty.
+     *
+     * Propagates `NaN` for floating-point tensors. On backward, gradients are
+     * routed to elements equal to the minimum and split evenly across ties.
+     */
+    Tensor amin(const Tensor& input);
+
+    /**
+     * @brief Computes the minimum of elements along a single dimension.
+     * @param input Input tensor.
+     * @param dim Dimension to reduce (supports negative indexing).
+     * @param keepdim Whether to retain the reduced dimension with size 1.
+     * @return A newly allocated tensor with @p dim reduced.
+     * @throws std::invalid_argument If @p dim is out of range or the reduced
+     *         dimension has size 0.
+     *
+     * Propagates `NaN` for floating-point tensors. On backward, gradients are
+     * routed to elements equal to the minimum and split evenly across ties.
+     */
+    Tensor amin(const Tensor& input, std::ptrdiff_t dim, bool keepdim = false);
+
+    /**
+     * @brief Computes the minimum of elements along multiple dimensions.
+     * @param input Input tensor.
+     * @param dims Dimensions to reduce (each supports negative indexing).
+     * @param keepdim Whether to retain reduced dimensions with size 1.
+     * @return A newly allocated tensor with @p dims reduced.
+     * @throws std::invalid_argument If any dimension is out of range,
+     *         duplicated, or the reduction contains 0 elements.
+     *
+     * Propagates `NaN` for floating-point tensors. On backward, gradients are
+     * routed to elements equal to the minimum and split evenly across ties.
+     */
+    Tensor amin(const Tensor& input, const std::vector<std::ptrdiff_t>& dims,
+                bool keepdim = false);
+
+    /**
+     * @brief Computes the maximum value of all elements in a tensor into a 0-D
+     *        scalar tensor.
+     * @param input Input tensor.
+     * @return Result of @ref lighter::amax(const lighter::Tensor&).
+     * @throws std::invalid_argument If @p input is empty.
+     */
+    Tensor max(const Tensor& input);
+
+    /**
+     * @brief Computes the maximum values and first-occurrence `INT64` indices
+     *        along a single dimension.
+     * @param input Input tensor.
+     * @param dim Dimension to reduce (supports negative indexing).
+     * @param keepdim Whether to retain the reduced dimension with size 1.
+     * @return @ref ExtremumResult with `values` keeping @p input's dtype and
+     *         `indices` having dtype `DType::INT64`.
+     * @throws std::invalid_argument If @p dim is out of range or the reduced
+     *         dimension has size 0.
+     *
+     * Propagates `NaN` for floating-point tensors. On backward, gradients are
+     * routed to the first winning index along @p dim.
+     */
+    ExtremumResult max(const Tensor& input, std::ptrdiff_t dim,
+                       bool keepdim = false);
+
+    /**
+     * @brief Computes the minimum value of all elements in a tensor into a 0-D
+     *        scalar tensor.
+     * @param input Input tensor.
+     * @return Result of @ref lighter::amin(const lighter::Tensor&).
+     * @throws std::invalid_argument If @p input is empty.
+     */
+    Tensor min(const Tensor& input);
+
+    /**
+     * @brief Computes the minimum values and first-occurrence `INT64` indices
+     *        along a single dimension.
+     * @param input Input tensor.
+     * @param dim Dimension to reduce (supports negative indexing).
+     * @param keepdim Whether to retain the reduced dimension with size 1.
+     * @return @ref ExtremumResult with `values` keeping @p input's dtype and
+     *         `indices` having dtype `DType::INT64`.
+     * @throws std::invalid_argument If @p dim is out of range or the reduced
+     *         dimension has size 0.
+     *
+     * Propagates `NaN` for floating-point tensors. On backward, gradients are
+     * routed to the first winning index along @p dim.
+     */
+    ExtremumResult min(const Tensor& input, std::ptrdiff_t dim,
+                       bool keepdim = false);
 } // namespace lighter

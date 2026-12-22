@@ -4,6 +4,7 @@
 #include "core/offset_calculator/offset_calculator.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <oneapi/tbb/blocked_range.h>
 #include <oneapi/tbb/parallel_for.h>
 #include <oneapi/tbb/parallel_reduce.h>
@@ -100,5 +101,71 @@ namespace lighter::cpu
         else
             per_output_kernel(input, output, out_offset_calc,
                               reduce_offset_calc, out_numel, reduce_numel, op);
+    }
+
+    /** @brief Single-dimension CPU extremum reduction writing both values and
+     *         first-occurrence `int64` indices. */
+    template <typename T, typename Op>
+    void reduce_with_index(const T* input, T* values, std::int64_t* indices,
+                           detail::OffsetCalculator<2> out_offset_calc,
+                           detail::OffsetCalculator<1> reduce_offset_calc,
+                           std::size_t out_numel, std::size_t reduce_numel,
+                           Op op)
+    {
+        const tbb::blocked_range<std::size_t> range(
+            0, out_numel, constants::binary_elementwise_grain_size);
+
+        tbb::parallel_for(
+            range, [&](const tbb::blocked_range<std::size_t>& subrange) {
+                for (std::size_t out_idx = subrange.begin();
+                     out_idx != subrange.end(); ++out_idx)
+                {
+                    const auto [out_offset, in_base_offset] =
+                        out_offset_calc(out_idx);
+
+                    T best_val =
+                        input[in_base_offset + reduce_offset_calc(0)[0]];
+                    std::int64_t best_idx = 0;
+
+                    for (std::size_t r_idx = 1; r_idx < reduce_numel; ++r_idx)
+                    {
+                        const T candidate =
+                            input[in_base_offset + reduce_offset_calc(r_idx)[0]];
+                        if (op.is_better(candidate, best_val))
+                        {
+                            best_val = candidate;
+                            best_idx = static_cast<std::int64_t>(r_idx);
+                        }
+                    }
+
+                    values[out_offset] = best_val;
+                    indices[out_offset] = best_idx;
+                }
+            });
+    }
+
+    /** @brief Scatters `grad` into `output` at `indices` along a single
+     *         dimension. */
+    template <typename T>
+    void scatter_dim_grad(const T* grad, const std::int64_t* indices, T* output,
+                          detail::OffsetCalculator<2> out_offset_calc,
+                          std::ptrdiff_t dim_stride, std::size_t out_numel)
+    {
+        const tbb::blocked_range<std::size_t> range(
+            0, out_numel, constants::binary_elementwise_grain_size);
+
+        tbb::parallel_for(
+            range, [&](const tbb::blocked_range<std::size_t>& subrange) {
+                for (std::size_t out_idx = subrange.begin();
+                     out_idx != subrange.end(); ++out_idx)
+                {
+                    const auto [grad_offset, in_base_offset] =
+                        out_offset_calc(out_idx);
+                    const std::ptrdiff_t idx =
+                        static_cast<std::ptrdiff_t>(indices[grad_offset]);
+                    output[in_base_offset + idx * dim_stride] =
+                        grad[grad_offset];
+                }
+            });
     }
 } // namespace lighter::cpu

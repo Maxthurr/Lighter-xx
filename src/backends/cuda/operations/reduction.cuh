@@ -224,6 +224,172 @@ namespace lighter::cuda
                 output[out_offset] = acc;
             }
         }
+        template <typename T, typename Op>
+        __device__ bool is_better_pair(T cand_val, std::int64_t cand_idx,
+                                       T curr_val, std::int64_t curr_idx, Op op)
+        {
+            if (cand_idx < 0)
+                return false;
+            if (curr_idx < 0)
+                return true;
+            if (op.is_better(cand_val, curr_val))
+                return true;
+            if (op.is_better(curr_val, cand_val))
+                return false;
+            // Deterministic tie-break: keep first (lowest) index
+            return cand_idx < curr_idx;
+        }
+
+        template <typename T, typename Op>
+        __device__ void warp_reduce_with_index(T& val, std::int64_t& idx, Op op)
+        {
+            for (int offset = warp_size / 2; offset > 0; offset >>= 1)
+            {
+                T other_val{};
+                if constexpr (std::is_same_v<T, bool>)
+                    other_val =
+                        __shfl_down_sync(0xFFFFFFFFu, val ? 1u : 0u, offset) !=
+                        0;
+                else if constexpr (sizeof(T) < 4)
+                    other_val = static_cast<T>(__shfl_down_sync(
+                        0xFFFFFFFFu, static_cast<int>(val), offset));
+                else
+                    other_val = __shfl_down_sync(0xFFFFFFFFu, val, offset);
+
+                const std::int64_t other_idx =
+                    __shfl_down_sync(0xFFFFFFFFu, idx, offset);
+
+                if (is_better_pair(other_val, other_idx, val, idx, op))
+                {
+                    val = other_val;
+                    idx = other_idx;
+                }
+            }
+        }
+
+        template <typename T, typename Op>
+        __device__ void block_reduce_with_index(T& val, std::int64_t& idx,
+                                                Op op)
+        {
+            __shared__ T warp_vals[warp_size];
+            __shared__ std::int64_t warp_idxs[warp_size];
+
+            const unsigned int lane = threadIdx.x % warp_size;
+            const unsigned int warp_id = threadIdx.x / warp_size;
+
+            warp_reduce_with_index(val, idx, op);
+            if (lane == 0)
+            {
+                warp_vals[warp_id] = val;
+                warp_idxs[warp_id] = idx;
+            }
+
+            __syncthreads();
+
+            const unsigned int num_warps =
+                (blockDim.x + warp_size - 1) / warp_size;
+            if (threadIdx.x < num_warps)
+            {
+                val = warp_vals[lane];
+                idx = warp_idxs[lane];
+            }
+            else
+            {
+                val = Op::template identity<T>();
+                idx = -1;
+            }
+
+            if (warp_id == 0)
+                warp_reduce_with_index(val, idx, op);
+        }
+
+        template <typename T, typename Op>
+        __global__ void reduce_with_index_block_per_output_kernel(
+            const T* input, T* values, std::int64_t* indices,
+            lighter::detail::OffsetCalculator<2> out_offset_calc,
+            lighter::detail::OffsetCalculator<1> reduce_offset_calc,
+            std::size_t out_numel, std::size_t reduce_numel, Op op)
+        {
+            const std::size_t out_idx = blockIdx.x;
+            if (out_idx >= out_numel)
+                return;
+
+            const auto [out_offset, in_base_offset] = out_offset_calc(out_idx);
+
+            T best_val = Op::template identity<T>();
+            std::int64_t best_idx = -1;
+            for (std::size_t r_idx = threadIdx.x; r_idx < reduce_numel;
+                 r_idx += blockDim.x)
+            {
+                const T candidate =
+                    input[in_base_offset + reduce_offset_calc(r_idx)[0]];
+                const std::int64_t cand_idx = static_cast<std::int64_t>(r_idx);
+                if (is_better_pair(candidate, cand_idx, best_val, best_idx, op))
+                {
+                    best_val = candidate;
+                    best_idx = cand_idx;
+                }
+            }
+
+            block_reduce_with_index(best_val, best_idx, op);
+            if (threadIdx.x == 0)
+            {
+                values[out_offset] = best_val;
+                indices[out_offset] = best_idx;
+            }
+        }
+
+        template <typename T, typename Op>
+        __global__ void reduce_with_index_thread_per_output_kernel(
+            const T* input, T* values, std::int64_t* indices,
+            lighter::detail::OffsetCalculator<2> out_offset_calc,
+            lighter::detail::OffsetCalculator<1> reduce_offset_calc,
+            std::size_t out_numel, std::size_t reduce_numel, Op op)
+        {
+            std::size_t out_idx = blockIdx.x * blockDim.x + threadIdx.x;
+            const std::size_t stride = blockDim.x * gridDim.x;
+
+            for (; out_idx < out_numel; out_idx += stride)
+            {
+                const auto [out_offset, in_base_offset] =
+                    out_offset_calc(out_idx);
+
+                T best_val = input[in_base_offset + reduce_offset_calc(0)[0]];
+                std::int64_t best_idx = 0;
+                for (std::size_t r_idx = 1; r_idx < reduce_numel; ++r_idx)
+                {
+                    const T candidate =
+                        input[in_base_offset + reduce_offset_calc(r_idx)[0]];
+                    if (op.is_better(candidate, best_val))
+                    {
+                        best_val = candidate;
+                        best_idx = static_cast<std::int64_t>(r_idx);
+                    }
+                }
+
+                values[out_offset] = best_val;
+                indices[out_offset] = best_idx;
+            }
+        }
+
+        template <typename T>
+        __global__ void scatter_dim_grad_kernel(
+            const T* grad, const std::int64_t* indices, T* output,
+            lighter::detail::OffsetCalculator<2> out_offset_calc,
+            std::ptrdiff_t dim_stride, std::size_t out_numel)
+        {
+            std::size_t out_idx = blockIdx.x * blockDim.x + threadIdx.x;
+            const std::size_t stride = blockDim.x * gridDim.x;
+
+            for (; out_idx < out_numel; out_idx += stride)
+            {
+                const auto [grad_offset, in_base_offset] =
+                    out_offset_calc(out_idx);
+                const std::ptrdiff_t idx =
+                    static_cast<std::ptrdiff_t>(indices[grad_offset]);
+                output[in_base_offset + idx * dim_stride] = grad[grad_offset];
+            }
+        }
     } // namespace detail
 
     /** @brief Generic CUDA reduction driven by a functor providing
@@ -262,5 +428,46 @@ namespace lighter::cuda
                 input, output, out_offset_calc, reduce_offset_calc, out_numel,
                 reduce_numel, op);
         }
+    }
+
+    /** @brief Single-dimension CUDA extremum reduction writing both values and
+     *         first-occurrence `int64` indices. */
+    template <typename T, typename Op>
+    void reduce_with_index(
+        const T* input, T* values, std::int64_t* indices,
+        lighter::detail::OffsetCalculator<2> out_offset_calc,
+        lighter::detail::OffsetCalculator<1> reduce_offset_calc,
+        std::size_t out_numel, std::size_t reduce_numel, Op op)
+    {
+        constexpr unsigned int threads = constants::operation_threads_per_block;
+
+        if (reduce_numel >= detail::block_reduce_min_reduce_numel)
+        {
+            detail::reduce_with_index_block_per_output_kernel<<<out_numel,
+                                                                threads>>>(
+                input, values, indices, out_offset_calc, reduce_offset_calc,
+                out_numel, reduce_numel, op);
+        }
+        else
+        {
+            const auto block_count = get_block_count(out_numel, threads);
+            detail::reduce_with_index_thread_per_output_kernel<<<block_count,
+                                                                 threads>>>(
+                input, values, indices, out_offset_calc, reduce_offset_calc,
+                out_numel, reduce_numel, op);
+        }
+    }
+
+    /** @brief Scatters `grad` into `output` at `indices` along a single
+     *         dimension. */
+    template <typename T>
+    void scatter_dim_grad(const T* grad, const std::int64_t* indices, T* output,
+                          lighter::detail::OffsetCalculator<2> out_offset_calc,
+                          std::ptrdiff_t dim_stride, std::size_t out_numel)
+    {
+        constexpr unsigned int threads = constants::operation_threads_per_block;
+        const auto block_count = get_block_count(out_numel, threads);
+        detail::scatter_dim_grad_kernel<<<block_count, threads>>>(
+            grad, indices, output, out_offset_calc, dim_stride, out_numel);
     }
 } // namespace lighter::cuda

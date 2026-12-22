@@ -57,6 +57,20 @@ namespace lighter::ops::detail
             }
             return lhs >= rhs ? lhs : rhs;
         }
+
+        template <typename T>
+        LIGHTER_HOST_DEVICE bool is_better(T candidate,
+                                           T current) const noexcept
+        {
+            if constexpr (std::is_floating_point_v<T>)
+            {
+                if (std::isnan(current))
+                    return false;
+                if (std::isnan(candidate))
+                    return true;
+            }
+            return candidate > current;
+        }
     };
 
     /** @brief Reduction functor for minimum; propagates `NaN` for floats. */
@@ -84,6 +98,20 @@ namespace lighter::ops::detail
                     return rhs;
             }
             return lhs <= rhs ? lhs : rhs;
+        }
+
+        template <typename T>
+        LIGHTER_HOST_DEVICE bool is_better(T candidate,
+                                           T current) const noexcept
+        {
+            if constexpr (std::is_floating_point_v<T>)
+            {
+                if (std::isnan(current))
+                    return false;
+                if (std::isnan(candidate))
+                    return true;
+            }
+            return candidate < current;
         }
     };
 } // namespace lighter::ops::detail

@@ -7,6 +7,9 @@
 #endif
 
 #include "core/offset_calculator/offset_calculator.hpp"
+#include "memory/fill_memory.hpp"
+#include "operations/detail/binary_elementwise.hpp"
+#include "operations/functors/binary_functors.hpp"
 #include "operations/functors/reduction_functors.hpp"
 
 #include <cstddef>
@@ -106,9 +109,42 @@ namespace lighter
             return plan;
         }
 
-        void dispatch_sum(const Tensor& input, Tensor& output,
-                          const std::vector<bool>& is_reduced,
-                          const ReductionPlan& plan, bool keepdim)
+        template <typename Op>
+        Tensor make_identity_output(const std::vector<std::size_t>& shape,
+                                    DType dtype, Device device, Op)
+        {
+            Tensor output = Tensor::empty(shape, dtype, device);
+            if (output.size() > 0)
+            {
+                dtype::dispatch(dtype, [&]<typename T>() {
+                    const T identity = Op::template identity<T>();
+                    memory::fill_memory(output.data(), dtype, &identity, device,
+                                        output.size());
+                });
+            }
+            return output;
+        }
+
+        template <typename Node>
+        void attach_extremum_grad_fn(Tensor& result, const Tensor& input,
+                                     std::vector<std::ptrdiff_t> dims,
+                                     std::vector<std::size_t> unsqueeze_dims)
+        {
+            if (!autograd::detail::get_grad_enabled() || !input.requires_grad())
+                return;
+
+            auto grad_fn = std::make_shared<Node>(input, std::move(dims),
+                                                  std::move(unsqueeze_dims));
+            grad_fn->add_edge(
+                autograd::detail::AutogradTensorAccess::make_edge(input));
+            autograd::detail::AutogradTensorAccess::prepare_operation_result(
+                result, input, false, std::move(grad_fn));
+        }
+
+        template <typename Op>
+        void dispatch_reduce(const Tensor& input, Tensor& output,
+                             const std::vector<bool>& is_reduced,
+                             const ReductionPlan& plan, bool keepdim, Op op)
         {
             const std::size_t ndim = input.ndim();
             std::vector<std::ptrdiff_t> out_in_strides(ndim, 0);
@@ -146,8 +182,7 @@ namespace lighter
                                    static_cast<T*>(output.data()),
                                    in_offset_calc, out_offset_calc,
                                    reduce_offset_calc, input.size(),
-                                   output.size(), plan.reduce_numel,
-                                   ops::detail::ReduceSum{});
+                                   output.size(), plan.reduce_numel, op);
                 else if (output.device() == Device::CUDA)
                 {
 #if defined(LIGHTER_ENABLE_CUDA)
@@ -155,13 +190,186 @@ namespace lighter
                                     static_cast<T*>(output.data()),
                                     in_offset_calc, out_offset_calc,
                                     reduce_offset_calc, input.size(),
-                                    output.size(), plan.reduce_numel,
-                                    ops::detail::ReduceSum{});
+                                    output.size(), plan.reduce_numel, op);
 #else
                     throw std::logic_error("CUDA is not enabled");
 #endif
                 }
             });
+        }
+
+        template <typename Op, typename BackwardNode>
+        Tensor reduce_extremum(const Tensor& input,
+                               const std::vector<std::ptrdiff_t>& dims,
+                               bool keepdim, Op op)
+        {
+            if (dims.empty())
+            {
+                Tensor result = input.copy();
+                attach_extremum_grad_fn<BackwardNode>(result, input, {}, {});
+                return result;
+            }
+
+            const std::vector<bool> is_reduced =
+                normalize_reduce_dims(input.ndim(), dims);
+            ReductionPlan plan =
+                make_reduction_plan(input, is_reduced, keepdim);
+
+            if (plan.reduce_numel == 0)
+                throw std::invalid_argument(
+                    "Cannot compute extremum of empty reduction");
+
+            Tensor output = make_identity_output(plan.out_shape, input.dtype(),
+                                                 input.device(), op);
+            if (input.size() > 0 && output.size() > 0)
+                dispatch_reduce(input, output, is_reduced, plan, keepdim, op);
+
+            attach_extremum_grad_fn<BackwardNode>(
+                output, input, dims, std::move(plan.unsqueeze_dims));
+            return output;
+        }
+        template <typename Op, typename BackwardNode>
+        ExtremumResult
+        reduce_extremum_with_index(const Tensor& input, std::ptrdiff_t raw_dim,
+                                   bool keepdim, Op op)
+        {
+            const std::vector<bool> is_reduced =
+                normalize_reduce_dims(input.ndim(), {raw_dim});
+            std::size_t dim = 0;
+            for (std::size_t i = 0; i < input.ndim(); ++i)
+                if (is_reduced[i])
+                    dim = i;
+
+            ReductionPlan plan =
+                make_reduction_plan(input, is_reduced, keepdim);
+            if (plan.reduce_numel == 0)
+                throw std::invalid_argument(
+                    "Cannot compute extremum of empty reduction");
+
+            Tensor values =
+                Tensor::empty(plan.out_shape, input.dtype(), input.device());
+            Tensor indices =
+                Tensor::empty(plan.out_shape, DType::INT64, input.device());
+
+            if (values.size() > 0)
+            {
+                std::vector<std::ptrdiff_t> kept_out_strides;
+                kept_out_strides.reserve(plan.kept_shape.size());
+                std::size_t out_axis = 0;
+                for (std::size_t i = 0; i < input.ndim(); ++i)
+                {
+                    if (is_reduced[i])
+                    {
+                        if (keepdim)
+                            ++out_axis;
+                    }
+                    else
+                    {
+                        kept_out_strides.push_back(
+                            values.strides()[out_axis++]);
+                    }
+                }
+
+                detail::OffsetCalculator<2> out_offset_calc(
+                    plan.kept_shape, {kept_out_strides, plan.kept_in_strides},
+                    {values.storage_offset(), input.storage_offset()});
+                detail::OffsetCalculator<1> reduce_offset_calc(
+                    plan.reduce_shape, {plan.reduce_in_strides}, {0});
+
+                dtype::dispatch(values.dtype(), [&]<typename T>() {
+                    if (values.device() == Device::CPU)
+                        cpu::reduce_with_index<T>(
+                            static_cast<const T*>(input.data()),
+                            static_cast<T*>(values.data()),
+                            static_cast<std::int64_t*>(indices.data()),
+                            out_offset_calc, reduce_offset_calc, values.size(),
+                            plan.reduce_numel, op);
+                    else if (values.device() == Device::CUDA)
+                    {
+#if defined(LIGHTER_ENABLE_CUDA)
+                        cuda::reduce_with_index<T>(
+                            static_cast<const T*>(input.data()),
+                            static_cast<T*>(values.data()),
+                            static_cast<std::int64_t*>(indices.data()),
+                            out_offset_calc, reduce_offset_calc, values.size(),
+                            plan.reduce_numel, op);
+#else
+                        throw std::logic_error("CUDA is not enabled");
+#endif
+                    }
+                });
+            }
+
+            if (autograd::detail::get_grad_enabled() && input.requires_grad())
+            {
+                auto grad_fn = std::make_shared<BackwardNode>(
+                    indices, input.shape(), dim, keepdim);
+                grad_fn->add_edge(
+                    autograd::detail::AutogradTensorAccess::make_edge(input));
+                autograd::detail::AutogradTensorAccess::
+                    prepare_operation_result(values, input, false,
+                                             std::move(grad_fn));
+            }
+
+            return {std::move(values), std::move(indices)};
+        }
+
+        Tensor extremum_dim_grad_impl(
+            const Tensor& indices, const Tensor& grad,
+            const std::vector<std::size_t>& input_shape, std::size_t dim,
+            bool keepdim)
+        {
+            Tensor out =
+                Tensor::zeros(input_shape, grad.dtype(), grad.device());
+            if (grad.size() == 0)
+                return out;
+
+            std::vector<std::size_t> kept_shape;
+            std::vector<std::ptrdiff_t> kept_grad_strides;
+            std::vector<std::ptrdiff_t> kept_out_strides;
+            std::size_t grad_axis = 0;
+            for (std::size_t i = 0; i < input_shape.size(); ++i)
+            {
+                if (i == dim)
+                {
+                    if (keepdim)
+                        ++grad_axis;
+                }
+                else
+                {
+                    kept_shape.push_back(input_shape[i]);
+                    kept_grad_strides.push_back(grad.strides()[grad_axis++]);
+                    kept_out_strides.push_back(out.strides()[i]);
+                }
+            }
+
+            detail::OffsetCalculator<2> out_offset_calc(
+                kept_shape, {kept_grad_strides, kept_out_strides},
+                {grad.storage_offset(), out.storage_offset()});
+            const std::ptrdiff_t dim_stride = out.strides()[dim];
+
+            dtype::dispatch(out.dtype(), [&]<typename T>() {
+                if (out.device() == Device::CPU)
+                    cpu::scatter_dim_grad<T>(
+                        static_cast<const T*>(grad.data()),
+                        static_cast<const std::int64_t*>(indices.data()),
+                        static_cast<T*>(out.data()), out_offset_calc,
+                        dim_stride, grad.size());
+                else if (out.device() == Device::CUDA)
+                {
+#if defined(LIGHTER_ENABLE_CUDA)
+                    cuda::scatter_dim_grad<T>(
+                        static_cast<const T*>(grad.data()),
+                        static_cast<const std::int64_t*>(indices.data()),
+                        static_cast<T*>(out.data()), out_offset_calc,
+                        dim_stride, grad.size());
+#else
+                    throw std::logic_error("CUDA is not enabled");
+#endif
+                }
+            });
+
+            return out;
         }
     } // namespace
 
@@ -196,7 +404,8 @@ namespace lighter
         Tensor output =
             Tensor::zeros(plan.out_shape, input.dtype(), input.device());
         if (input.size() > 0 && output.size() > 0)
-            dispatch_sum(input, output, is_reduced, plan, keepdim);
+            dispatch_reduce(input, output, is_reduced, plan, keepdim,
+                            ops::detail::ReduceSum{});
 
         attach_sum_grad_fn(output, input, std::move(plan.unsqueeze_dims));
         return output;
@@ -284,6 +493,102 @@ namespace lighter
         return result;
     }
 
+    namespace autograd::detail
+    {
+        Tensor extremum_grad(const Tensor& input, const Tensor& grad,
+                             const std::vector<std::ptrdiff_t>& dims,
+                             const std::vector<std::size_t>& unsqueeze_dims,
+                             bool is_max)
+        {
+            if (dims.empty())
+                return grad;
+
+            const Tensor reduced =
+                is_max ? amax(input, dims, true) : amin(input, dims, true);
+            const Tensor mask = lighter::detail::binary_elementwise(
+                input, reduced, ops::detail::EqualMask{});
+            const Tensor tie_count = sum(mask, dims, true);
+
+            Tensor expanded = grad;
+            for (const std::size_t dim : unsqueeze_dims)
+                expanded = unsqueeze(expanded, static_cast<std::ptrdiff_t>(dim));
+
+            return mask * (expanded / tie_count);
+        }
+
+        Tensor extremum_dim_grad(const Tensor& indices, const Tensor& grad,
+                                 const std::vector<std::size_t>& input_shape,
+                                 std::size_t dim, bool keepdim)
+        {
+            return extremum_dim_grad_impl(indices, grad, input_shape, dim,
+                                          keepdim);
+        }
+    } // namespace autograd::detail
+
+    Tensor amax(const Tensor& input)
+    {
+        std::vector<std::ptrdiff_t> all_dims(input.ndim());
+        std::iota(all_dims.begin(), all_dims.end(), std::ptrdiff_t{0});
+        return amax(input, all_dims, false);
+    }
+
+    Tensor amax(const Tensor& input, std::ptrdiff_t dim, bool keepdim)
+    {
+        return amax(input, std::vector<std::ptrdiff_t>{dim}, keepdim);
+    }
+
+    Tensor amax(const Tensor& input, const std::vector<std::ptrdiff_t>& dims,
+                bool keepdim)
+    {
+        return reduce_extremum<ops::detail::ReduceMax,
+                               autograd::detail::AmaxBackward>(
+            input, dims, keepdim, ops::detail::ReduceMax{});
+    }
+
+    Tensor amin(const Tensor& input)
+    {
+        std::vector<std::ptrdiff_t> all_dims(input.ndim());
+        std::iota(all_dims.begin(), all_dims.end(), std::ptrdiff_t{0});
+        return amin(input, all_dims, false);
+    }
+
+    Tensor amin(const Tensor& input, std::ptrdiff_t dim, bool keepdim)
+    {
+        return amin(input, std::vector<std::ptrdiff_t>{dim}, keepdim);
+    }
+
+    Tensor amin(const Tensor& input, const std::vector<std::ptrdiff_t>& dims,
+                bool keepdim)
+    {
+        return reduce_extremum<ops::detail::ReduceMin,
+                               autograd::detail::AminBackward>(
+            input, dims, keepdim, ops::detail::ReduceMin{});
+    }
+
+    Tensor max(const Tensor& input)
+    {
+        return amax(input);
+    }
+
+    ExtremumResult max(const Tensor& input, std::ptrdiff_t dim, bool keepdim)
+    {
+        return reduce_extremum_with_index<ops::detail::ReduceMax,
+                                          autograd::detail::MaxDimBackward>(
+            input, dim, keepdim, ops::detail::ReduceMax{});
+    }
+
+    Tensor min(const Tensor& input)
+    {
+        return amin(input);
+    }
+
+    ExtremumResult min(const Tensor& input, std::ptrdiff_t dim, bool keepdim)
+    {
+        return reduce_extremum_with_index<ops::detail::ReduceMin,
+                                          autograd::detail::MinDimBackward>(
+            input, dim, keepdim, ops::detail::ReduceMin{});
+    }
+
     Tensor Tensor::sum() const
     {
         return lighter::sum(*this);
@@ -314,5 +619,57 @@ namespace lighter
                         bool keepdim) const
     {
         return lighter::mean(*this, dims, keepdim);
+    }
+
+    Tensor Tensor::amax() const
+    {
+        return lighter::amax(*this);
+    }
+
+    Tensor Tensor::amax(std::ptrdiff_t dim, bool keepdim) const
+    {
+        return lighter::amax(*this, dim, keepdim);
+    }
+
+    Tensor Tensor::amax(const std::vector<std::ptrdiff_t>& dims,
+                        bool keepdim) const
+    {
+        return lighter::amax(*this, dims, keepdim);
+    }
+
+    Tensor Tensor::amin() const
+    {
+        return lighter::amin(*this);
+    }
+
+    Tensor Tensor::amin(std::ptrdiff_t dim, bool keepdim) const
+    {
+        return lighter::amin(*this, dim, keepdim);
+    }
+
+    Tensor Tensor::amin(const std::vector<std::ptrdiff_t>& dims,
+                        bool keepdim) const
+    {
+        return lighter::amin(*this, dims, keepdim);
+    }
+
+    Tensor Tensor::max() const
+    {
+        return lighter::max(*this);
+    }
+
+    ExtremumResult Tensor::max(std::ptrdiff_t dim, bool keepdim) const
+    {
+        return lighter::max(*this, dim, keepdim);
+    }
+
+    Tensor Tensor::min() const
+    {
+        return lighter::min(*this);
+    }
+
+    ExtremumResult Tensor::min(std::ptrdiff_t dim, bool keepdim) const
+    {
+        return lighter::min(*this, dim, keepdim);
     }
 } // namespace lighter
