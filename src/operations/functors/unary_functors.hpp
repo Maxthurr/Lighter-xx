@@ -1,3 +1,8 @@
+/**
+ * @file unary_functors.hpp
+ * @brief Host/device functors for unary elementwise operations.
+ */
+
 #pragma once
 
 #include <cmath>
@@ -8,6 +13,8 @@ namespace lighter::ops::detail
 {
     // --- Elementary ---
 
+    /** @brief Functor for negation; returns `!x` for `bool` and wraps for
+     *         unsigned types (`0 - x`). */
     struct Neg
     {
         template <typename T> LIGHTER_HOST_DEVICE T operator()(const T x) const
@@ -21,6 +28,8 @@ namespace lighter::ops::detail
         }
     };
 
+    /** @brief Functor for absolute value; returns `x` unchanged for `bool` and
+     *         unsigned types. */
     struct Abs
     {
         template <typename T> LIGHTER_HOST_DEVICE T operator()(const T x) const
@@ -35,6 +44,8 @@ namespace lighter::ops::detail
         }
     };
 
+    /** @brief Functor for sign (`-1`, `0`, `1`); preserves `+0`, `-0`, and `NaN`
+     *         for floating-point inputs, and returns `x` for `bool`. */
     struct Sign
     {
         template <typename T> LIGHTER_HOST_DEVICE T operator()(const T x) const
@@ -49,7 +60,7 @@ namespace lighter::ops::detail
                     return static_cast<T>(1);
                 if (x < static_cast<T>(0))
                     return static_cast<T>(-1);
-                return x; // preserves +0, -0, and NaN
+                return x;
             }
             else
                 return static_cast<T>((x > static_cast<T>(0)) -
@@ -59,6 +70,7 @@ namespace lighter::ops::detail
 
     // --- Rounding ---
 
+    /** @brief Functor for floor; no-op for integral and `bool` types. */
     struct Floor
     {
         template <typename T> LIGHTER_HOST_DEVICE T operator()(const T x) const
@@ -70,6 +82,7 @@ namespace lighter::ops::detail
         }
     };
 
+    /** @brief Functor for ceiling; no-op for integral and `bool` types. */
     struct Ceil
     {
         template <typename T> LIGHTER_HOST_DEVICE T operator()(const T x) const
@@ -81,6 +94,8 @@ namespace lighter::ops::detail
         }
     };
 
+    /** @brief Functor for rounding to nearest integer (half away from zero);
+     *         no-op for integral and `bool` types. */
     struct Round
     {
         template <typename T> LIGHTER_HOST_DEVICE T operator()(const T x) const
@@ -92,6 +107,8 @@ namespace lighter::ops::detail
         }
     };
 
+    /** @brief Functor for truncation toward zero; no-op for integral and `bool`
+     *         types. */
     struct Trunc
     {
         template <typename T> LIGHTER_HOST_DEVICE T operator()(const T x) const
@@ -105,6 +122,8 @@ namespace lighter::ops::detail
 
     // --- Exponential, logarithmic, and root ---
 
+    /** @brief Functor for natural logarithm; evaluates via `double` and casts
+     *         back for non-floating types. */
     struct Log
     {
         template <typename T> LIGHTER_HOST_DEVICE T operator()(const T x) const
@@ -116,6 +135,8 @@ namespace lighter::ops::detail
         }
     };
 
+    /** @brief Functor for exponential (`e^x`); evaluates via `double` and casts
+     *         back for non-floating types. */
     struct Exp
     {
         template <typename T> LIGHTER_HOST_DEVICE T operator()(const T x) const
@@ -127,6 +148,8 @@ namespace lighter::ops::detail
         }
     };
 
+    /** @brief Functor for square root; evaluates via `double` and casts back
+     *         for non-floating types. */
     struct Sqrt
     {
         template <typename T> LIGHTER_HOST_DEVICE T operator()(const T x) const
@@ -140,6 +163,8 @@ namespace lighter::ops::detail
 
     // --- Trigonometric and hyperbolic ---
 
+    /** @brief Functor for sine; evaluates via `double` and casts back for
+     *         non-floating types. */
     struct Sin
     {
         template <typename T> LIGHTER_HOST_DEVICE T operator()(const T x) const
@@ -151,6 +176,8 @@ namespace lighter::ops::detail
         }
     };
 
+    /** @brief Functor for cosine; evaluates via `double` and casts back for
+     *         non-floating types. */
     struct Cos
     {
         template <typename T> LIGHTER_HOST_DEVICE T operator()(const T x) const
@@ -162,6 +189,8 @@ namespace lighter::ops::detail
         }
     };
 
+    /** @brief Functor for hyperbolic tangent; evaluates via `double` and casts
+     *         back for non-floating types. */
     struct Tanh
     {
         template <typename T> LIGHTER_HOST_DEVICE T operator()(const T x) const
