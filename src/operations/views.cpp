@@ -1,3 +1,9 @@
+/**
+ * @file views.cpp
+ * @brief Implementations and internal layout helpers for tensor view and
+ *        indexing operations.
+ */
+
 #include "autograd/nodes/views.hpp"
 
 #include "autograd/autograd_tensor_access.hpp"
@@ -23,8 +29,29 @@ namespace lighter
 {
     namespace detail
     {
+        /**
+         * @brief Friend-access bridge for constructing strided tensor views.
+         */
         struct TensorViewAccess
         {
+            /**
+             * @brief Constructs a view sharing @p input's underlying storage
+             *        with updated shape, strides, and optional offset/size.
+             *
+             * Copies @p input's metadata handle, marks the result as a view via
+             * `prepare_operation_result(input, true)`, installs the new layout
+             * fields, and recomputes the cached contiguity flag.
+             *
+             * @param input Source tensor whose storage is shared.
+             * @param shape Shape of the resulting view.
+             * @param strides Strides (in elements, not bytes) of the view.
+             * @param storage_offset Optional override for `storage_offset`.
+             *                       When `std::nullopt`, inherits @p input's
+             *                       offset unchanged.
+             * @param size Optional override for total element count. When
+             *             `std::nullopt`, inherits @p input's size unchanged.
+             * @return A view tensor aliasing @p input's storage.
+             */
             static Tensor make_view(
                 const Tensor& input, std::vector<std::size_t> shape,
                 std::vector<std::ptrdiff_t> strides,
@@ -32,7 +59,6 @@ namespace lighter
                 std::optional<std::size_t> size = std::nullopt)
             {
                 Tensor t{input};
-                // TODO Add corresponding autograd node
                 t.prepare_operation_result(input, true);
                 t.metadata_.shape = std::move(shape);
                 t.metadata_.strides = std::move(strides);
@@ -48,6 +74,22 @@ namespace lighter
 
     namespace
     {
+        /**
+         * @brief Attaches a single-input autograd backward node to @p result
+         *        when gradient tracking is active.
+         *
+         * Returns immediately without invoking @p make_node if grad mode is
+         * disabled or if `!input.requires_grad()`.
+         *
+         * @tparam MakeNode Zero-argument callable returning a
+         *         `std::shared_ptr` to an `AutogradNode` subclass.
+         * @param result Operation output tensor to attach `grad_fn` to.
+         * @param input Forward input tensor whose edge is added at index `0`.
+         * @param make_node Factory invoked lazily only when tracking is needed.
+         *
+         * @note Calls `AutogradTensorAccess::prepare_operation_result()` with
+         *       `is_view = false` when recording the node on @p result.
+         */
         template <typename MakeNode>
         void attach_unary_grad_fn(Tensor& result, const Tensor& input,
                                   MakeNode make_node)
@@ -62,6 +104,22 @@ namespace lighter
                 result, input, false, std::move(grad_fn));
         }
 
+        /**
+         * @brief Multiplies two signed offsets while rejecting
+         *        `std::ptrdiff_t` overflow without triggering undefined
+         *        behavior.
+         *
+         * Checks all four sign combinations of (@p lhs, @p rhs) before
+         * multiplying.
+         *
+         * @param lhs Left signed operand.
+         * @param rhs Right signed operand.
+         * @param calculation Human-readable label included in the error message
+         *                    on overflow.
+         * @return `lhs * rhs`.
+         * @throws std::overflow_error If the mathematical product falls outside
+         *                             `[PTRDIFF_MIN, PTRDIFF_MAX]`.
+         */
         std::ptrdiff_t checked_multiply(std::ptrdiff_t lhs, std::ptrdiff_t rhs,
                                         std::string_view calculation)
         {
@@ -88,6 +146,16 @@ namespace lighter
             return lhs * rhs;
         }
 
+        /**
+         * @brief Adds two signed offsets while rejecting `std::ptrdiff_t`
+         *        overflow without triggering undefined behavior.
+         *
+         * @param lhs Left signed operand.
+         * @param rhs Right signed operand.
+         * @return `lhs + rhs`.
+         * @throws std::overflow_error If the mathematical sum falls outside
+         *                             `[PTRDIFF_MIN, PTRDIFF_MAX]`.
+         */
         std::ptrdiff_t checked_add(std::ptrdiff_t lhs, std::ptrdiff_t rhs)
         {
             constexpr auto min = std::numeric_limits<std::ptrdiff_t>::min();
@@ -100,6 +168,21 @@ namespace lighter
             return lhs + rhs;
         }
 
+        /**
+         * @brief Converts a possibly-negative integer index into `[0, dimension)`.
+         *
+         * Negative indices wrap once from the end of the axis
+         * (`index += dimension`).
+         *
+         * @param index Raw index supplied by the caller.
+         * @param dimension Extent of the indexed axis.
+         * @return Non-negative index strictly less than @p dimension.
+         * @throws std::overflow_error If @p dimension exceeds `PTRDIFF_MAX`
+         *                             (cannot be represented safely for signed
+         *                             wrapping arithmetic).
+         * @throws std::out_of_range If the wrapped index is outside
+         *                           `[0, dimension)`.
+         */
         std::ptrdiff_t normalize_index(std::ptrdiff_t index,
                                        std::size_t dimension)
         {
@@ -124,12 +207,52 @@ namespace lighter
             return index;
         }
 
+        /**
+         * @brief Resolved start offset (in elements along an axis) and element
+         *        count produced by @ref normalize_slice().
+         */
         struct NormalizedSlice
         {
+            /** @brief First selected index along the axis (valid if length > 0). */
             std::ptrdiff_t start;
+
+            /** @brief Number of elements selected by the slice. */
             std::size_t length;
         };
 
+        /**
+         * @brief Normalizes a Python-style half-open `[start, stop)` slice with
+         *        arbitrary non-zero step against an axis of size @p dimension.
+         *
+         * Boundary clamping follows Python slicing rules:
+         * - **Positive step (`step > 0`)**: omitted `start`/`stop` default to
+         *   `0` and `extent`; both are clamped to `[0, extent]`. The slice is
+         *   empty when `start >= stop`.
+         * - **Negative step (`step < 0`)**: omitted `start`/`stop` default to
+         *   `extent - 1` and `-1`; both are clamped to `[-1, extent - 1]`. The
+         *   slice is empty when `start <= stop`.
+         *
+         * ```text
+         * // extent = 5
+         * // Slice{nullopt, nullopt, -1} -> start = 4, stop = -1, length = 5
+         * //   selects indices: 4, 3, 2, 1, 0
+         * // Slice{2, 2, 1}               -> start = 2, stop = 2,  length = 0
+         * ```
+         *
+         * @note Uses `std::uintmax_t` for the distance and computes the
+         *       magnitude of negative steps as
+         *       `static_cast<std::uintmax_t>(-(slice.step + 1)) + 1` to avoid
+         *       signed overflow when `slice.step == PTRDIFF_MIN`.
+         * @note For empty slices, the returned `start` is clamped and may equal
+         *       `extent` or `-1`; callers must check `length > 0` before
+         *       folding `start * stride` into a storage offset.
+         *
+         * @param slice Raw slice descriptor.
+         * @param dimension Extent of the sliced axis.
+         * @return Resolved `(start, length)` pair.
+         * @throws std::invalid_argument If `slice.step == 0`.
+         * @throws std::overflow_error If @p dimension exceeds `PTRDIFF_MAX`.
+         */
         NormalizedSlice normalize_slice(const Slice& slice,
                                         std::size_t dimension)
         {
@@ -184,16 +307,32 @@ namespace lighter
             return {start, static_cast<std::size_t>(1 + (distance - 1) / step)};
         }
 
+        /**
+         * @brief Cursor state threaded through `apply_index` visitors while
+         *        translating a sequence of `TensorIndex` entries into view
+         *        metadata.
+         */
         struct IndexingState
         {
+            /** @brief Input tensor shape. */
             const std::vector<std::size_t>& input_shape;
+            /** @brief Input tensor strides (in elements). */
             const std::vector<std::ptrdiff_t>& input_strides;
+            /** @brief Accumulated output view shape. */
             std::vector<std::size_t>& output_shape;
+            /** @brief Accumulated output view strides (in elements). */
             std::vector<std::ptrdiff_t>& output_strides;
+            /** @brief Next unconsumed axis in @ref input_shape. */
             std::size_t axis = 0;
+            /** @brief Accumulated storage offset (in elements). */
             std::ptrdiff_t offset = 0;
         };
 
+        /**
+         * @brief Ensures at least one input axis remains to consume.
+         * @param state Current indexing cursor.
+         * @throws std::out_of_range If `state.axis >= state.input_shape.size()`.
+         */
         void require_index_axis(const IndexingState& state)
         {
             if (state.axis >= state.input_shape.size())
@@ -202,6 +341,12 @@ namespace lighter
                     state.input_shape.size()));
         }
 
+        /**
+         * @brief Applies an integer index: collapses the current axis by
+         *        folding `normalized * stride` into `state.offset`.
+         *
+         * Consumes one input axis and emits no output axis.
+         */
         void apply_index(IndexingState& state, std::ptrdiff_t index)
         {
             require_index_axis(state);
@@ -214,6 +359,15 @@ namespace lighter
             ++state.axis;
         }
 
+        /**
+         * @brief Applies `NewAxis`: inserts a size-1 output axis without
+         *        consuming an input axis.
+         *
+         * When positioned before an existing input axis, assigns the stride
+         * `input_strides[axis] * input_shape[axis]` (the span of one slice
+         * along that axis). When appended past the last input axis, assigns
+         * stride `1`.
+         */
         void apply_index(IndexingState& state, NewAxis)
         {
             const std::ptrdiff_t new_stride =
@@ -228,6 +382,14 @@ namespace lighter
             state.output_strides.push_back(new_stride);
         }
 
+        /**
+         * @brief Applies a `Slice`: consumes one input axis and emits one
+         *        output axis with stride `input_strides[axis] * slice.step`.
+         *
+         * @note `state.offset` is adjusted only when `normalized.length > 0`
+         *       because an empty slice's clamped `start` can lie outside the
+         *       axis bounds (e.g., `extent` or `-1`).
+         */
         void apply_index(IndexingState& state, const Slice& slice)
         {
             require_index_axis(state);
@@ -247,6 +409,21 @@ namespace lighter
 
             ++state.axis;
         }
+        /**
+         * @brief Finds the outermost axis from which @p tensor can be flattened
+         *        into a single stride without copying.
+         *
+         * Trailing size-1 dimensions are ignored first because they do not
+         * affect element spacing in memory. The function then walks backward
+         * tracking `expected_stride = prev_stride * shape[dim + 1]` and returns
+         * `dim + 1` at the first non-singleton axis whose stride breaks the
+         * contiguous chain.
+         *
+         * @param tensor Tensor to inspect.
+         * @return `0` if the entire tensor can be flattened as a zero-copy view
+         *         (including 0-D or all-singleton tensors); otherwise the index
+         *         of the first axis after the contiguity break.
+         */
         std::size_t get_last_flattenable_dim(const Tensor& tensor)
         {
             const auto& shape = tensor.shape();
@@ -278,6 +455,15 @@ namespace lighter
             return 0;
         }
 
+        /**
+         * @brief Multiplies two `std::size_t` extents while rejecting unsigned
+         *        overflow.
+         *
+         * @param lhs Left extent.
+         * @param rhs Right extent (returns `0` safely when zero).
+         * @return `lhs * rhs`.
+         * @throws std::overflow_error If the product overflows `std::size_t`.
+         */
         std::size_t checked_size_multiply(std::size_t lhs, std::size_t rhs)
         {
             if (rhs != 0 && lhs > std::numeric_limits<std::size_t>::max() / rhs)
@@ -286,6 +472,21 @@ namespace lighter
             return lhs * rhs;
         }
 
+        /**
+         * @brief Validates a user-supplied reshape target and resolves at most
+         *        one `-1` inferred dimension.
+         *
+         * @param input_size Total element count of the source tensor.
+         * @param shape Requested shape (entries must be `>= 0` or `-1`).
+         * @return Concrete non-negative target shape whose product equals
+         *         @p input_size.
+         * @throws std::invalid_argument If @p shape contains more than one
+         *         `-1`, a value `< -1`, a `-1` combined with any `0` (ambiguous
+         *         inference), or an element count incompatible with
+         *         @p input_size.
+         * @throws std::overflow_error If multiplying the known dimensions
+         *         overflows `std::size_t`.
+         */
         std::vector<std::size_t>
         resolve_reshape_target(std::size_t input_size,
                                const std::vector<std::ptrdiff_t>& shape)
@@ -347,6 +548,17 @@ namespace lighter
             return target;
         }
 
+        /**
+         * @brief Computes standard row-major (C-contiguous) strides for
+         *        @p shape.
+         *
+         * @note When an axis has size `0`, the running stride is **not**
+         *       multiplied by `0`, preventing all outer axes from collapsing to
+         *       stride `0`.
+         *
+         * @param shape Target tensor shape.
+         * @return Stride vector of length `shape.size()`.
+         */
         std::vector<std::ptrdiff_t>
         make_contiguous_strides(const std::vector<std::size_t>& shape)
         {
@@ -362,12 +574,34 @@ namespace lighter
             return strides;
         }
 
+        /**
+         * @brief A maximal group of adjacent non-singleton dimensions that form
+         *        one contiguous strided block in memory.
+         */
         struct StrideChunk
         {
+            /** @brief Product of the merged dimension sizes. */
             std::size_t size;
+            /** @brief Innermost stride shared by consecutive elements. */
             std::ptrdiff_t stride;
         };
 
+        /**
+         * @brief Collapses a tensor's layout right-to-left into maximal
+         *        contiguous @ref StrideChunk blocks.
+         *
+         * Size-1 axes are skipped because they contribute no stride constraint.
+         * An outer axis merges into the current chunk iff
+         * `stride == chunk.stride * chunk.size`.
+         *
+         * ```text
+         * // shape = (2, 3, 4), strides = (12, 4, 1)  -> [{24, 1}]
+         * // shape = (2, 3, 4), strides = (24, 4, 1)  -> [{12, 1}, {2, 24}]
+         * ```
+         *
+         * @param input Source tensor whose shape and strides are analyzed.
+         * @return Chunks ordered from innermost (rightmost) to outermost.
+         */
         std::vector<StrideChunk> collapse_contiguous_chunks(const Tensor& input)
         {
             std::vector<StrideChunk> chunks;
@@ -391,6 +625,25 @@ namespace lighter
             return chunks;
         }
 
+        /**
+         * @brief Assigns strides for one input @ref StrideChunk across a
+         *        suffix of target axes ending at @p remaining.
+         *
+         * Consumes target axes from right to left until their product reaches
+         * `chunk.size`, assigning geometrically increasing strides starting at
+         * `chunk.stride`. Size-1 target axes receive the current stride without
+         * changing the accumulated element count.
+         *
+         * @param target Concrete target shape.
+         * @param strides Output stride vector being populated in place.
+         * @param remaining Index one past the next unassigned target axis;
+         *                  decremented as axes are consumed.
+         * @param chunk Contiguous input block that must align exactly with a
+         *              boundary in @p target.
+         * @return The next outer stride (`chunk.stride * chunk.size`) on exact
+         *         alignment, or `std::nullopt` if the target dimensions
+         *         overshoot `chunk.size` (a copy is required).
+         */
         std::optional<std::ptrdiff_t>
         fill_chunk_strides(const std::vector<std::size_t>& target,
                            std::vector<std::ptrdiff_t>& strides,
@@ -415,6 +668,23 @@ namespace lighter
             return stride;
         }
 
+        /**
+         * @brief Computes view strides for reshaping @p input to @p target
+         *        without copying, if the memory layout permits.
+         *
+         * Fast-paths empty and contiguous tensors to
+         * @ref make_contiguous_strides(). For non-contiguous tensors, collapses
+         * @p input into contiguous blocks via @ref collapse_contiguous_chunks()
+         * and checks whether @p target partitions every block cleanly along
+         * dimension boundaries via @ref fill_chunk_strides(). Any trailing or
+         * intermediate size-1 target axes inherit the preceding stride without
+         * consuming a chunk.
+         *
+         * @param input Source tensor.
+         * @param target Validated target shape with the same element count.
+         * @return Stride vector for a zero-copy view, or `std::nullopt` if
+         *         `reshape()` must materialize a contiguous copy.
+         */
         std::optional<std::vector<std::ptrdiff_t>>
         compute_reshape_view_strides(const Tensor& input,
                                      const std::vector<std::size_t>& target)
