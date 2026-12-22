@@ -5,7 +5,9 @@
 #include <lighter/operations/views.hpp>
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
+#include <limits>
 #include <stdexcept>
 #include <vector>
 
@@ -405,6 +407,108 @@ namespace
         ASSERT_TRUE(y.grad().has_value());
         expect_values(*y.grad(), {4.0f / 3.0f});
     }
+
+    void test_max_min(lighter::Device device)
+    {
+        const lighter::Tensor lhs(std::vector<float>{1.0f, 5.0f, -2.0f, 3.0f},
+                                  {4}, device);
+        const lighter::Tensor rhs(std::vector<float>{4.0f, 2.0f, -2.0f, -1.0f},
+                                  {4}, device);
+        expect_values(lighter::max(lhs, rhs), {4.0f, 5.0f, -2.0f, 3.0f});
+        expect_values(lighter::min(lhs, rhs), {1.0f, 2.0f, -2.0f, -1.0f});
+
+        // Scalar overloads
+        expect_values(lighter::max(lhs, 2.0), {2.0f, 5.0f, 2.0f, 3.0f});
+        expect_values(lighter::max(2.0, lhs), {2.0f, 5.0f, 2.0f, 3.0f});
+        expect_values(lighter::min(lhs, 2.0), {1.0f, 2.0f, -2.0f, 2.0f});
+        expect_values(lighter::min(2.0, lhs), {1.0f, 2.0f, -2.0f, 2.0f});
+
+        // Broadcasting
+        const lighter::Tensor matrix(
+            std::vector<float>{1.0f, 4.0f, 2.0f, 0.0f, 5.0f, 3.0f}, {2, 3},
+            device);
+        const lighter::Tensor row(std::vector<float>{2.0f, 3.0f, 2.0f}, {3},
+                                  device);
+        expect_values(lighter::max(matrix, row),
+                      {2.0f, 4.0f, 2.0f, 2.0f, 5.0f, 3.0f});
+        expect_values(lighter::min(matrix, row),
+                      {1.0f, 3.0f, 2.0f, 0.0f, 3.0f, 2.0f});
+
+        // NaN propagation
+        const float nan = std::numeric_limits<float>::quiet_NaN();
+        const lighter::Tensor a(std::vector<float>{nan, 1.0f}, {2}, device);
+        const lighter::Tensor b(std::vector<float>{2.0f, nan}, {2}, device);
+        auto check_all_nan = [&](const lighter::Tensor& t) {
+            std::vector<float> vals(2);
+            if (t.device() == lighter::Device::CPU)
+            {
+                const auto* data = static_cast<const float*>(t.data());
+                std::copy(data, data + 2, vals.begin());
+            }
+#ifdef LIGHTER_ENABLE_CUDA
+            else
+            {
+                lighter::memory::transfer_data(t.data(), t.device(),
+                                               vals.data(), lighter::Device::CPU,
+                                               2 * sizeof(float));
+            }
+#endif
+            EXPECT_TRUE(std::isnan(vals[0]));
+            EXPECT_TRUE(std::isnan(vals[1]));
+        };
+        check_all_nan(lighter::max(a, b));
+        check_all_nan(lighter::min(a, b));
+    }
+
+    void test_max_min_autograd(lighter::Device device)
+    {
+        const lighter::Tensor upstream(std::vector<float>{2.0f, 4.0f, 6.0f},
+                                       {3}, device);
+
+        // max: lhs wins idx 0, tie idx 1 (0.5/0.5), rhs wins idx 2
+        {
+            lighter::Tensor lhs(std::vector<float>{5.0f, 2.0f, -1.0f}, {3},
+                                device);
+            lighter::Tensor rhs(std::vector<float>{1.0f, 2.0f, 3.0f}, {3},
+                                device);
+            lhs.requires_grad_(true);
+            rhs.requires_grad_(true);
+            lighter::max(lhs, rhs).backward(upstream);
+            ASSERT_TRUE(lhs.grad().has_value());
+            ASSERT_TRUE(rhs.grad().has_value());
+            expect_values(*lhs.grad(), {2.0f, 2.0f, 0.0f});
+            expect_values(*rhs.grad(), {0.0f, 2.0f, 6.0f});
+        }
+
+        // min: rhs wins idx 0, tie idx 1 (0.5/0.5), lhs wins idx 2
+        {
+            lighter::Tensor lhs(std::vector<float>{5.0f, 2.0f, -1.0f}, {3},
+                                device);
+            lighter::Tensor rhs(std::vector<float>{1.0f, 2.0f, 3.0f}, {3},
+                                device);
+            lhs.requires_grad_(true);
+            rhs.requires_grad_(true);
+            lighter::min(lhs, rhs).backward(upstream);
+            ASSERT_TRUE(lhs.grad().has_value());
+            ASSERT_TRUE(rhs.grad().has_value());
+            expect_values(*lhs.grad(), {0.0f, 2.0f, 6.0f});
+            expect_values(*rhs.grad(), {2.0f, 2.0f, 0.0f});
+        }
+
+        // Broadcasted max backward
+        {
+            lighter::Tensor matrix(
+                std::vector<float>{1.0f, 5.0f, 3.0f, 2.0f}, {2, 2}, device);
+            lighter::Tensor row(std::vector<float>{2.0f, 3.0f}, {2}, device);
+            matrix.requires_grad_(true);
+            row.requires_grad_(true);
+            lighter::max(matrix, row).sum().backward();
+            ASSERT_TRUE(matrix.grad().has_value());
+            ASSERT_TRUE(row.grad().has_value());
+            expect_values(*matrix.grad(), {0.0f, 1.0f, 1.0f, 0.0f});
+            expect_values(*row.grad(), {1.0f, 1.0f});
+        }
+    }
 } // namespace
 
 TEST(BinaryOperationsTest, CPUElementwiseArithmetic)
@@ -518,4 +622,28 @@ TEST(BinaryOperationsTest, CUDAScalarInPlaceAndAutograd)
     if (!cuda_available())
         GTEST_SKIP() << "No CUDA device available or CUDA support is disabled";
     test_scalar_inplace_and_autograd(lighter::Device::CUDA);
+}
+
+TEST(BinaryOperationsTest, CPUMaxMin)
+{
+    test_max_min(lighter::Device::CPU);
+}
+
+TEST(BinaryOperationsTest, CUDAMaxMin)
+{
+    if (!cuda_available())
+        GTEST_SKIP() << "No CUDA device available or CUDA support is disabled";
+    test_max_min(lighter::Device::CUDA);
+}
+
+TEST(BinaryOperationsTest, CPUMaxMinAutograd)
+{
+    test_max_min_autograd(lighter::Device::CPU);
+}
+
+TEST(BinaryOperationsTest, CUDAMaxMinAutograd)
+{
+    if (!cuda_available())
+        GTEST_SKIP() << "No CUDA device available or CUDA support is disabled";
+    test_max_min_autograd(lighter::Device::CUDA);
 }

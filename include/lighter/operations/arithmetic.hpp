@@ -357,4 +357,84 @@ namespace lighter
     {
         return div(lhs, rhs);
     }
+
+    /**
+     * @brief Computes the element-wise maximum of two tensors.
+     * @param lhs Left operand.
+     * @param rhs Right operand.
+     * @return A newly allocated tensor with the broadcasted shape and the
+     *         operands' dtype and device.
+     * @throws std::invalid_argument If the operands have different dtypes or
+     *         devices, or their shapes cannot be broadcast together.
+     *
+     * Uses the same broadcasting rules as
+     * @ref lighter::add(const lighter::Tensor&,const lighter::Tensor&).
+     * Propagates `NaN` for floating-point operands. On backward, gradients are
+     * routed to the larger operand and split evenly (`0.5`/`0.5`) on ties.
+     */
+    Tensor max(const Tensor& lhs, const Tensor& rhs);
+
+    /**
+     * @brief Computes the element-wise maximum of a tensor and a scalar value.
+     * @param lhs Left tensor operand.
+     * @param rhs Scalar value converted to @p lhs's dtype.
+     * @return A newly allocated tensor with @p lhs's shape, dtype, and device.
+     * @throws std::invalid_argument If @p rhs cannot be represented in @p
+     *         lhs's integer dtype.
+     *
+     * Propagates `NaN` for floating-point operands.
+     */
+    Tensor max(const Tensor& lhs, double rhs);
+
+    /**
+     * @brief Computes the element-wise maximum of a scalar value and a tensor.
+     * @param lhs Scalar value converted to @p rhs's dtype.
+     * @param rhs Right tensor operand.
+     * @return A newly allocated tensor with @p rhs's shape, dtype, and device.
+     * @throws std::invalid_argument If @p lhs cannot be represented in @p
+     *         rhs's integer dtype.
+     *
+     * Propagates `NaN` for floating-point operands.
+     */
+    Tensor max(double lhs, const Tensor& rhs);
+
+    /**
+     * @brief Computes the element-wise minimum of two tensors.
+     * @param lhs Left operand.
+     * @param rhs Right operand.
+     * @return A newly allocated tensor with the broadcasted shape and the
+     *         operands' dtype and device.
+     * @throws std::invalid_argument If the operands have different dtypes or
+     *         devices, or their shapes cannot be broadcast together.
+     *
+     * Uses the same broadcasting rules as
+     * @ref lighter::add(const lighter::Tensor&,const lighter::Tensor&).
+     * Propagates `NaN` for floating-point operands. On backward, gradients are
+     * routed to the smaller operand and split evenly (`0.5`/`0.5`) on ties.
+     */
+    Tensor min(const Tensor& lhs, const Tensor& rhs);
+
+    /**
+     * @brief Computes the element-wise minimum of a tensor and a scalar value.
+     * @param lhs Left tensor operand.
+     * @param rhs Scalar value converted to @p lhs's dtype.
+     * @return A newly allocated tensor with @p lhs's shape, dtype, and device.
+     * @throws std::invalid_argument If @p rhs cannot be represented in @p
+     *         lhs's integer dtype.
+     *
+     * Propagates `NaN` for floating-point operands.
+     */
+    Tensor min(const Tensor& lhs, double rhs);
+
+    /**
+     * @brief Computes the element-wise minimum of a scalar value and a tensor.
+     * @param lhs Scalar value converted to @p rhs's dtype.
+     * @param rhs Right tensor operand.
+     * @return A newly allocated tensor with @p rhs's shape, dtype, and device.
+     * @throws std::invalid_argument If @p lhs cannot be represented in @p
+     *         rhs's integer dtype.
+     *
+     * Propagates `NaN` for floating-point operands.
+     */
+    Tensor min(double lhs, const Tensor& rhs);
 } // namespace lighter

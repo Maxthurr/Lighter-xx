@@ -7,6 +7,8 @@
 
 #include "autograd/autograd_node.hpp"
 #include "autograd/autograd_tensor_access.hpp"
+#include "operations/detail/binary_elementwise.hpp"
+#include "operations/functors/binary_functors.hpp"
 
 #include <lighter/core/tensor.hpp>
 #include <lighter/operations/arithmetic.hpp>
@@ -316,5 +318,125 @@ namespace lighter::autograd::detail
         std::vector<std::size_t> rhs_shape_;
         std::optional<Tensor> lhs_;
         std::optional<Tensor> rhs_;
+    };
+
+    /** @brief Backward node for element-wise maximum (`max(lhs, rhs)`);
+     *         splits gradients `0.5`/`0.5` on ties. */
+    class MaxBackward : public AutogradNode
+    {
+    public:
+        MaxBackward(const Tensor& lhs, const Tensor& rhs)
+            : AutogradNode()
+            , lhs_requires_grad_(lhs.requires_grad())
+            , rhs_requires_grad_(rhs.requires_grad())
+            , lhs_shape_(lhs.shape())
+            , rhs_shape_(rhs.shape())
+            , lhs_(lhs)
+            , rhs_(rhs)
+        {
+            save_tensor_version(AutogradTensorAccess::capture_version(lhs));
+            save_tensor_version(AutogradTensorAccess::capture_version(rhs));
+        }
+
+        Gradients backward(const Gradients& grad_output) override
+        {
+            validate_grad_output(grad_output);
+
+            const auto& grad = grad_output[0];
+            Gradients result;
+            if (lhs_requires_grad_)
+            {
+                if (!grad)
+                    result.push_back(std::nullopt);
+                else
+                {
+                    const Tensor mask = lighter::detail::binary_elementwise(
+                        lhs_, rhs_, ops::detail::MaxGradMask{});
+                    result.push_back(
+                        sum_to_input_shape((*grad) * mask, lhs_shape_));
+                }
+            }
+            if (rhs_requires_grad_)
+            {
+                if (!grad)
+                    result.push_back(std::nullopt);
+                else
+                {
+                    const Tensor mask = lighter::detail::binary_elementwise(
+                        rhs_, lhs_, ops::detail::MaxGradMask{});
+                    result.push_back(
+                        sum_to_input_shape((*grad) * mask, rhs_shape_));
+                }
+            }
+            return result;
+        }
+
+    private:
+        bool lhs_requires_grad_;
+        bool rhs_requires_grad_;
+        std::vector<std::size_t> lhs_shape_;
+        std::vector<std::size_t> rhs_shape_;
+        Tensor lhs_;
+        Tensor rhs_;
+    };
+
+    /** @brief Backward node for element-wise minimum (`min(lhs, rhs)`);
+     *         splits gradients `0.5`/`0.5` on ties. */
+    class MinBackward : public AutogradNode
+    {
+    public:
+        MinBackward(const Tensor& lhs, const Tensor& rhs)
+            : AutogradNode()
+            , lhs_requires_grad_(lhs.requires_grad())
+            , rhs_requires_grad_(rhs.requires_grad())
+            , lhs_shape_(lhs.shape())
+            , rhs_shape_(rhs.shape())
+            , lhs_(lhs)
+            , rhs_(rhs)
+        {
+            save_tensor_version(AutogradTensorAccess::capture_version(lhs));
+            save_tensor_version(AutogradTensorAccess::capture_version(rhs));
+        }
+
+        Gradients backward(const Gradients& grad_output) override
+        {
+            validate_grad_output(grad_output);
+
+            const auto& grad = grad_output[0];
+            Gradients result;
+            if (lhs_requires_grad_)
+            {
+                if (!grad)
+                    result.push_back(std::nullopt);
+                else
+                {
+                    const Tensor mask = lighter::detail::binary_elementwise(
+                        lhs_, rhs_, ops::detail::MinGradMask{});
+                    result.push_back(
+                        sum_to_input_shape((*grad) * mask, lhs_shape_));
+                }
+            }
+            if (rhs_requires_grad_)
+            {
+                if (!grad)
+                    result.push_back(std::nullopt);
+                else
+                {
+                    const Tensor mask = lighter::detail::binary_elementwise(
+                        rhs_, lhs_, ops::detail::MinGradMask{});
+                    result.push_back(
+                        sum_to_input_shape((*grad) * mask, rhs_shape_));
+                }
+            }
+            return result;
+        }
+
+    private:
+        bool lhs_requires_grad_;
+        bool rhs_requires_grad_;
+        std::vector<std::size_t> lhs_shape_;
+        std::vector<std::size_t> rhs_shape_;
+        Tensor lhs_;
+        Tensor rhs_;
     };
 } // namespace lighter::autograd::detail

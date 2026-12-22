@@ -188,6 +188,46 @@ namespace lighter
         return div(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
     }
 
+    Tensor max(const Tensor& lhs, const Tensor& rhs)
+    {
+        Tensor result =
+            detail::binary_elementwise(lhs, rhs, ops::detail::Max{});
+        attach_binary_grad_fn(result, lhs, rhs, [&] {
+            return std::make_shared<autograd::detail::MaxBackward>(lhs, rhs);
+        });
+        return result;
+    }
+
+    Tensor max(const Tensor& lhs, double rhs)
+    {
+        return max(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
+    }
+
+    Tensor max(double lhs, const Tensor& rhs)
+    {
+        return max(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
+    }
+
+    Tensor min(const Tensor& lhs, const Tensor& rhs)
+    {
+        Tensor result =
+            detail::binary_elementwise(lhs, rhs, ops::detail::Min{});
+        attach_binary_grad_fn(result, lhs, rhs, [&] {
+            return std::make_shared<autograd::detail::MinBackward>(lhs, rhs);
+        });
+        return result;
+    }
+
+    Tensor min(const Tensor& lhs, double rhs)
+    {
+        return min(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
+    }
+
+    Tensor min(double lhs, const Tensor& rhs)
+    {
+        return min(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
+    }
+
     namespace ops::detail
     {
         void add_into_view(Tensor& dst, const Tensor& src)

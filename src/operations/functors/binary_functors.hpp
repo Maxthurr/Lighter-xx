@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cmath>
 #include <lighter/macros.hpp>
 #include <type_traits>
 
@@ -29,4 +30,88 @@ namespace lighter::ops::detail
         }
     };
     LIGHTER_MAKE_BINARY_FUNCTOR(Div, /);
+
+    /** @brief Functor for element-wise maximum; propagates `NaN`. */
+    struct Max
+    {
+        template <typename T>
+        LIGHTER_HOST_DEVICE T operator()(const T lhs, const T rhs) const
+        {
+            if constexpr (std::is_floating_point_v<T>)
+            {
+                if (std::isnan(lhs))
+                    return lhs;
+                if (std::isnan(rhs))
+                    return rhs;
+            }
+            return lhs >= rhs ? lhs : rhs;
+        }
+    };
+
+    /** @brief Functor for element-wise minimum; propagates `NaN`. */
+    struct Min
+    {
+        template <typename T>
+        LIGHTER_HOST_DEVICE T operator()(const T lhs, const T rhs) const
+        {
+            if constexpr (std::is_floating_point_v<T>)
+            {
+                if (std::isnan(lhs))
+                    return lhs;
+                if (std::isnan(rhs))
+                    return rhs;
+            }
+            return lhs <= rhs ? lhs : rhs;
+        }
+    };
+
+    /** @brief Gradient weight for the first operand of `max(lhs, rhs)`
+     *         (`1` if `lhs > rhs`, `0` if `lhs < rhs`, `0.5` on ties). */
+    struct MaxGradMask
+    {
+        template <typename T>
+        LIGHTER_HOST_DEVICE T operator()(const T lhs, const T rhs) const
+        {
+            if constexpr (std::is_floating_point_v<T>)
+            {
+                if (std::isnan(lhs))
+                    return std::isnan(rhs) ? static_cast<T>(0.5) :
+                                             static_cast<T>(1);
+                if (std::isnan(rhs))
+                    return static_cast<T>(0);
+                if (lhs == rhs)
+                    return static_cast<T>(0.5);
+                return lhs > rhs ? static_cast<T>(1) : static_cast<T>(0);
+            }
+            else
+            {
+                return lhs >= rhs ? static_cast<T>(1) : static_cast<T>(0);
+            }
+        }
+    };
+
+    /** @brief Gradient weight for the first operand of `min(lhs, rhs)`
+     *         (`1` if `lhs < rhs`, `0` if `lhs > rhs`, `0.5` on ties). */
+    struct MinGradMask
+    {
+        template <typename T>
+        LIGHTER_HOST_DEVICE T operator()(const T lhs, const T rhs) const
+        {
+            if constexpr (std::is_floating_point_v<T>)
+            {
+                if (std::isnan(lhs))
+                    return std::isnan(rhs) ? static_cast<T>(0.5) :
+                                             static_cast<T>(1);
+                if (std::isnan(rhs))
+                    return static_cast<T>(0);
+                if (lhs == rhs)
+                    return static_cast<T>(0.5);
+                return lhs < rhs ? static_cast<T>(1) : static_cast<T>(0);
+            }
+            else
+            {
+                return lhs <= rhs ? static_cast<T>(1) : static_cast<T>(0);
+            }
+        }
+    };
 } // namespace lighter::ops::detail
