@@ -3,12 +3,10 @@
 #include "autograd/autograd_node.hpp"
 #include "autograd/autograd_tensor_access.hpp"
 
-#include <format>
 #include <lighter/core/tensor.hpp>
 #include <lighter/operations/arithmetic.hpp>
 #include <lighter/operations/reductions.hpp>
 #include <optional>
-#include <stdexcept>
 
 namespace lighter::autograd::detail
 {
@@ -16,15 +14,6 @@ namespace lighter::autograd::detail
                                      const std::vector<std::size_t>& shape)
     {
         return shape.empty() ? grad : sum_to(grad, shape);
-    }
-
-    inline void validate_binary_grad_output(const AutogradNode& node,
-                                            const Gradients& grad_output)
-    {
-        if (grad_output.size() != node.output_count())
-            throw std::logic_error(
-                std::format("Expected {} gradients but got {}",
-                            node.output_count(), grad_output.size()));
     }
 
     class AddBackward : public AutogradNode
@@ -42,7 +31,7 @@ namespace lighter::autograd::detail
 
         Gradients backward(const Gradients& grad_output) override
         {
-            validate_binary_grad_output(*this, grad_output);
+            validate_grad_output(grad_output);
 
             const auto& grad = grad_output[0];
             Gradients result;
@@ -82,7 +71,7 @@ namespace lighter::autograd::detail
 
         Gradients backward(const Gradients& grad_output) override
         {
-            validate_binary_grad_output(*this, grad_output);
+            validate_grad_output(grad_output);
 
             const auto& grad = grad_output[0];
             Gradients result;
@@ -131,7 +120,7 @@ namespace lighter::autograd::detail
 
         Gradients backward(const Gradients& grad_output) override
         {
-            validate_binary_grad_output(*this, grad_output);
+            validate_grad_output(grad_output);
 
             const auto& grad = grad_output[0];
             Gradients result;
@@ -182,7 +171,7 @@ namespace lighter::autograd::detail
 
         Gradients backward(const Gradients& grad_output) override
         {
-            validate_binary_grad_output(*this, grad_output);
+            validate_grad_output(grad_output);
 
             const auto& grad = grad_output[0];
             Gradients result;

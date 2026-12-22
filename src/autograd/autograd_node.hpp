@@ -4,6 +4,7 @@
 #include "autograd/version_counter.hpp"
 
 #include <cstddef>
+#include <format>
 #include <lighter/core/tensor.hpp>
 #include <memory>
 #include <optional>
@@ -68,6 +69,15 @@ namespace lighter::autograd::detail
         }
 
         void add_edge(struct Edge edge) { edges_.push_back(edge); }
+
+    protected:
+        inline void validate_grad_output(const Gradients& grad_output)
+        {
+            if (grad_output.size() != output_count())
+                throw std::logic_error(
+                    std::format("Expected {} gradients but got {}",
+                                output_count(), grad_output.size()));
+        }
 
     private:
         std::size_t output_count_;
