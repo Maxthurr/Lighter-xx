@@ -387,6 +387,34 @@ namespace lighter
         Tensor mean(const std::vector<std::ptrdiff_t>& dims,
                     bool keepdim = false) const;
 
+        /** @brief Returns element-wise absolute value. */
+        Tensor abs() const;
+        /** @brief Returns element-wise sign (`-1`, `0`, `1`). */
+        Tensor sign() const;
+
+        /** @brief Returns element-wise floor. */
+        Tensor floor() const;
+        /** @brief Returns element-wise ceiling. */
+        Tensor ceil() const;
+        /** @brief Returns element-wise rounding to nearest integer. */
+        Tensor round() const;
+        /** @brief Returns element-wise truncation toward zero. */
+        Tensor trunc() const;
+
+        /** @brief Returns element-wise natural logarithm. */
+        Tensor log() const;
+        /** @brief Returns element-wise exponential (`e^x`). */
+        Tensor exp() const;
+        /** @brief Returns element-wise square root. */
+        Tensor sqrt() const;
+
+        /** @brief Returns element-wise sine. */
+        Tensor sin() const;
+        /** @brief Returns element-wise cosine. */
+        Tensor cos() const;
+        /** @brief Returns element-wise hyperbolic tangent. */
+        Tensor tanh() const;
+
         /**
          * @brief Computes gradients using an implicit gradient of one.
          *

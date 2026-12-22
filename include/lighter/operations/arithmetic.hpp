@@ -185,6 +185,34 @@ namespace lighter
         return neg(input);
     }
 
+    /** @brief Element-wise absolute value. */
+    Tensor abs(const Tensor& input);
+    /** @brief Element-wise sign (`-1`, `0`, `1`). */
+    Tensor sign(const Tensor& input);
+
+    /** @brief Element-wise floor. */
+    Tensor floor(const Tensor& input);
+    /** @brief Element-wise ceiling. */
+    Tensor ceil(const Tensor& input);
+    /** @brief Element-wise rounding to nearest integer. */
+    Tensor round(const Tensor& input);
+    /** @brief Element-wise truncation toward zero. */
+    Tensor trunc(const Tensor& input);
+
+    /** @brief Element-wise natural logarithm. */
+    Tensor log(const Tensor& input);
+    /** @brief Element-wise exponential (`e^x`). */
+    Tensor exp(const Tensor& input);
+    /** @brief Element-wise square root. */
+    Tensor sqrt(const Tensor& input);
+
+    /** @brief Element-wise sine. */
+    Tensor sin(const Tensor& input);
+    /** @brief Element-wise cosine. */
+    Tensor cos(const Tensor& input);
+    /** @brief Element-wise hyperbolic tangent. */
+    Tensor tanh(const Tensor& input);
+
     /**
      * @brief Multiplies corresponding elements of two tensors.
      * @param lhs Left operand.
