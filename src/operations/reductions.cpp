@@ -151,11 +151,12 @@ namespace lighter
                 else if (output.device() == Device::CUDA)
                 {
 #if defined(LIGHTER_ENABLE_CUDA)
-                    cuda::sum<T>(static_cast<const T*>(input.data()),
-                                 static_cast<T*>(output.data()), in_offset_calc,
-                                 out_offset_calc, reduce_offset_calc,
-                                 input.size(), output.size(),
-                                 plan.reduce_numel);
+                    cuda::reduce<T>(static_cast<const T*>(input.data()),
+                                    static_cast<T*>(output.data()),
+                                    in_offset_calc, out_offset_calc,
+                                    reduce_offset_calc, input.size(),
+                                    output.size(), plan.reduce_numel,
+                                    ops::detail::ReduceSum{});
 #else
                     throw std::logic_error("CUDA is not enabled");
 #endif
