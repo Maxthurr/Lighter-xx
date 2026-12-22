@@ -1,3 +1,8 @@
+/**
+ * @file autograd_engine.cpp
+ * @brief Graph discovery and Kahn-ordered reverse-mode execution engine.
+ */
+
 #include "autograd_engine.hpp"
 
 #include "autograd/autograd_edge.hpp"
@@ -17,19 +22,50 @@ namespace lighter::autograd::detail
 {
     namespace
     {
+        /**
+         * @brief Per-node bookkeeping tracked for a single `backward()` call.
+         *
+         * Stored inside @ref GraphTask::nodes and keyed by the raw
+         * `AutogradNode*` pointer.
+         */
         struct NodeState
         {
+            /** @brief Owning handle keeping the node alive during backward. */
             std::shared_ptr<AutogradNode> grad_fn;
+
+            /**
+             * @brief Number of unresolved downstream edges targeting this node.
+             *
+             * When counter hits 0, the node is ready to be processed
+             */
             std::size_t dependencies = 0;
+
+            /**
+             * @brief Accumulated gradients indexed by output slot.
+             *
+             * Sized to `grad_fn->output_count()` during discovery.
+             */
             Gradients grads = {};
         };
 
+        /**
+         * @brief Transient execution state for one reverse-mode traversal.
+         *
+         * Holding all graph state in a local `GraphTask` guarantees that nodes
+         * themselves remain stateless with respect to traversal progress.
+         */
         struct GraphTask
         {
+            /** @brief Map of reachable nodes to their execution state. */
             std::unordered_map<AutogradNode*, NodeState> nodes;
+
+            /** @brief FIFO queue of nodes with zero remaining dependencies. */
             std::queue<AutogradNode*> ready_queue;
         };
 
+        /**
+         * @brief Three-color DFS visitation marker used for cycle detection.
+         */
         enum class VisitState
         {
             UNVISITED,
@@ -37,6 +73,25 @@ namespace lighter::autograd::detail
             VISITED
         };
 
+        /**
+         * @brief Recursively discovers reachable nodes, validates edges, and
+         *        counts reverse-mode dependencies.
+         *
+         * ```text
+         * // Diamond graph: y = (x + x)
+         * //   AddBackward --(edge 0)--> AccumulateGrad(x)
+         * //   AddBackward --(edge 1)--> AccumulateGrad(x)
+         * // Result: AccumulateGrad(x).dependencies == 2
+         * ```
+         *
+         * @param graph Destination task accumulating nodes and counts.
+         * @param visit_states Three-color DFS state map keyed by raw node
+         *                     pointer.
+         * @param node Current node to explore; ignored if null.
+         * @throws std::logic_error If a cycle is detected in the graph, or if
+         * an outgoing edge has a null destination or out-of-range
+         * `input_number`.
+         */
         void
         graph_dfs(GraphTask& graph,
                   std::unordered_map<AutogradNode*, VisitState>& visit_states,
@@ -74,6 +129,15 @@ namespace lighter::autograd::detail
             visit_states.at(node.get()) = VisitState::VISITED;
         }
 
+        /**
+         * @brief Builds a @ref GraphTask containing all nodes reachable from
+         *        @p root.
+         *
+         * @param root Starting node of the backward pass.
+         * @return Populated @ref GraphTask with `ready_queue` still empty; the
+         *         caller is responsible for seeding @p root's initial gradient
+         *         and enqueueing it.
+         */
         GraphTask discover(const std::shared_ptr<AutogradNode>& root)
         {
             GraphTask graph;
@@ -82,6 +146,30 @@ namespace lighter::autograd::detail
             return graph;
         }
 
+        /**
+         * @brief Traverse the graph in topological order, processing nodes once
+         * their dependencies have all been processed.
+         *
+         * For each popped node:
+         * 1. Validates saved tensor versions before computing gradients.
+         * 2. Calls `node->backward(node_state.grads)` and checks that the
+         *    returned gradient count matches `node->edges().size()`.
+         * 3. For every outgoing edge, accumulates non-null gradients into the
+         *    destination's target slot and decrements its `dependencies` count,
+         *    enqueueing it once the count reaches zero.
+         *
+         * @note When `input_grads[i]` is `std::nullopt`, gradient accumulation
+         *       is skipped, **but** `destination.dependencies` is still
+         *       decremented so downstream nodes are never starved.
+         *
+         * @param graph Graph to traverse, the graph root must already be in the
+         * ready queue.
+         * @throws std::runtime_error If a node detects an in-place mutation of
+         *                            a saved tensor.
+         * @throws std::logic_error If `input_grads.size() != edges.size()` or a
+         *                          destination's dependency count would
+         *                          underflow.
+         */
         void graph_backward(GraphTask& graph)
         {
             while (!graph.ready_queue.empty())
