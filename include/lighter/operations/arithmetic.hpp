@@ -151,15 +151,38 @@ namespace lighter
     }
 
     /**
-     * @brief Element-wise negation of a tensor.
-     * @param lhs Input tensor.
-     * @return A newly allocated tensor with negated elements.
+     * @brief Unary plus of a tensor (no-op).
+     * @param input Input tensor.
+     * @return @p input unchanged (shares storage and autograd metadata).
      */
-    inline Tensor operator-(const Tensor& lhs)
+    Tensor pos(const Tensor& input);
+
+    /**
+     * @brief Element-wise unary plus of a tensor.
+     * @param input Input tensor.
+     * @return Result of @ref lighter::pos(const lighter::Tensor&).
+     */
+    inline Tensor operator+(const Tensor& input)
     {
-        return sub(Tensor::zeros_like(lhs),
-                   lhs); // TODO This is just a place holder for testing, will
-                         // TODO have to implement unary ops later
+        return pos(input);
+    }
+
+    /**
+     * @brief Element-wise negation of a tensor.
+     * @param input Input tensor.
+     * @return A newly allocated tensor with negated elements and the same
+     *         shape, dtype, and device as @p input.
+     */
+    Tensor neg(const Tensor& input);
+
+    /**
+     * @brief Element-wise negation of a tensor.
+     * @param input Input tensor.
+     * @return Result of @ref lighter::neg(const lighter::Tensor&).
+     */
+    inline Tensor operator-(const Tensor& input)
+    {
+        return neg(input);
     }
 
     /**
