@@ -231,6 +231,129 @@ namespace
             EXPECT_TRUE(untracked.is_leaf());
         }
     }
+
+    void test_mean_all(lighter::Device device)
+    {
+        const lighter::Tensor matrix(
+            std::vector<float>{1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f}, {2, 3},
+            device);
+        const lighter::Tensor avg = lighter::mean(matrix);
+        EXPECT_EQ(avg.shape(), (std::vector<std::size_t>{}));
+        expect_values(avg, {3.5f});
+
+        // Member method
+        expect_values(matrix.mean(), {3.5f});
+
+        // 0-D scalar
+        const lighter::Tensor scalar(std::vector<float>{7.5f}, {}, device);
+        const lighter::Tensor scalar_mean = lighter::mean(scalar);
+        EXPECT_EQ(scalar_mean.shape(), (std::vector<std::size_t>{}));
+        expect_values(scalar_mean, {7.5f});
+
+        // Non-contiguous (transposed)
+        const lighter::Tensor transposed = lighter::T(matrix);
+        expect_values(lighter::mean(transposed), {3.5f});
+
+        // Empty tensor throws
+        const lighter::Tensor empty(std::vector<float>{}, {0, 3}, device);
+        EXPECT_THROW(lighter::mean(empty), std::invalid_argument);
+    }
+
+    void test_mean_dims(lighter::Device device)
+    {
+        const lighter::Tensor tensor(
+            std::vector<float>{1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f}, {2, 3},
+            device);
+
+        // Single dim, keepdim = false
+        const lighter::Tensor mean0 = lighter::mean(tensor, 0);
+        EXPECT_EQ(mean0.shape(), (std::vector<std::size_t>{3}));
+        expect_values(mean0, {2.5f, 3.5f, 4.5f});
+
+        // Negative dim, keepdim = true
+        const lighter::Tensor mean1 = tensor.mean(-1, true);
+        EXPECT_EQ(mean1.shape(), (std::vector<std::size_t>{2, 1}));
+        expect_values(mean1, {2.0f, 5.0f});
+
+        // Multiple dims
+        const lighter::Tensor tensor3d(
+            std::vector<float>{1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f, 7.0f, 8.0f},
+            {2, 2, 2}, device);
+        const lighter::Tensor multi =
+            lighter::mean(tensor3d, std::vector<std::ptrdiff_t>{0, 2}, false);
+        EXPECT_EQ(multi.shape(), (std::vector<std::size_t>{2}));
+        expect_values(multi, {3.5f, 5.5f});
+
+        const lighter::Tensor multi_keep =
+            tensor3d.mean(std::vector<std::ptrdiff_t>{0, 2}, true);
+        EXPECT_EQ(multi_keep.shape(), (std::vector<std::size_t>{1, 2, 1}));
+        expect_values(multi_keep, {3.5f, 5.5f});
+
+        // Non-contiguous input
+        const lighter::Tensor transposed = lighter::T(tensor); // {3, 2}
+        const lighter::Tensor t_mean = lighter::mean(transposed, 1);
+        EXPECT_EQ(t_mean.shape(), (std::vector<std::size_t>{3}));
+        expect_values(t_mean, {2.5f, 3.5f, 4.5f});
+
+        // Empty reduced dimension throws
+        const lighter::Tensor empty_in(std::vector<float>{}, {0, 3}, device);
+        EXPECT_THROW(lighter::mean(empty_in, 0), std::invalid_argument);
+
+        // Invalid dims throw
+        EXPECT_THROW(lighter::mean(tensor, 2), std::invalid_argument);
+        EXPECT_THROW(lighter::mean(tensor, -3), std::invalid_argument);
+        EXPECT_THROW(
+            lighter::mean(tensor, std::vector<std::ptrdiff_t>{0, -2}),
+            std::invalid_argument);
+    }
+
+    void test_mean_autograd(lighter::Device device)
+    {
+        // Full reduction: y = mean(x * 2) -> dy/dx = 2 / 6 = 1/3
+        lighter::Tensor x(
+            std::vector<float>{1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f}, {2, 3},
+            device);
+        x.requires_grad_(true);
+        lighter::Tensor scaled = x * 2.0;
+        lighter::Tensor avg = lighter::mean(scaled);
+        EXPECT_TRUE(avg.requires_grad());
+        EXPECT_FALSE(avg.is_leaf());
+        avg.backward();
+        ASSERT_TRUE(x.grad().has_value());
+        EXPECT_EQ(x.grad()->shape(), (std::vector<std::size_t>{2, 3}));
+        expect_values(*x.grad(), std::vector<float>(6, 2.0f / 6.0f));
+
+        // Dim reduction (keepdim = false) with non-unit incoming grad
+        lighter::Tensor a(
+            std::vector<float>{1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f}, {2, 3},
+            device);
+        a.requires_grad_(true);
+        lighter::Tensor row_mean = lighter::mean(a, 0); // shape {3}
+        row_mean.backward(
+            lighter::Tensor(std::vector<float>{10.0f, 20.0f, 30.0f}, {3},
+                            device));
+        ASSERT_TRUE(a.grad().has_value());
+        expect_values(*a.grad(), {5.0f, 10.0f, 15.0f, 5.0f, 10.0f, 15.0f});
+
+        // Dim reduction (keepdim = true)
+        lighter::Tensor b(
+            std::vector<float>{1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f}, {2, 3},
+            device);
+        b.requires_grad_(true);
+        lighter::Tensor col_mean = lighter::mean(b, 1, true); // shape {2, 1}
+        col_mean.backward(
+            lighter::Tensor(std::vector<float>{3.0f, 6.0f}, {2, 1}, device));
+        ASSERT_TRUE(b.grad().has_value());
+        expect_values(*b.grad(), {1.0f, 1.0f, 1.0f, 2.0f, 2.0f, 2.0f});
+
+        // NoGrad disables gradient tracking
+        {
+            lighter::NoGrad no_grad;
+            lighter::Tensor untracked = lighter::mean(x);
+            EXPECT_FALSE(untracked.requires_grad());
+            EXPECT_TRUE(untracked.is_leaf());
+        }
+    }
 } // namespace
 
 TEST(ReductionsTest, CPUSumAll)
@@ -279,4 +402,40 @@ TEST(ReductionsTest, CUDASumAutograd)
     if (!cuda_available())
         GTEST_SKIP() << "No CUDA device available or CUDA support is disabled";
     test_sum_autograd(lighter::Device::CUDA);
+}
+
+TEST(ReductionsTest, CPUMeanAll)
+{
+    test_mean_all(lighter::Device::CPU);
+}
+
+TEST(ReductionsTest, CPUMeanDims)
+{
+    test_mean_dims(lighter::Device::CPU);
+}
+
+TEST(ReductionsTest, CPUMeanAutograd)
+{
+    test_mean_autograd(lighter::Device::CPU);
+}
+
+TEST(ReductionsTest, CUDAMeanAll)
+{
+    if (!cuda_available())
+        GTEST_SKIP() << "No CUDA device available or CUDA support is disabled";
+    test_mean_all(lighter::Device::CUDA);
+}
+
+TEST(ReductionsTest, CUDAMeanDims)
+{
+    if (!cuda_available())
+        GTEST_SKIP() << "No CUDA device available or CUDA support is disabled";
+    test_mean_dims(lighter::Device::CUDA);
+}
+
+TEST(ReductionsTest, CUDAMeanAutograd)
+{
+    if (!cuda_available())
+        GTEST_SKIP() << "No CUDA device available or CUDA support is disabled";
+    test_mean_autograd(lighter::Device::CUDA);
 }

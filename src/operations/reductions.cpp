@@ -12,6 +12,7 @@
 #include <lighter/autograd/no_grad.hpp>
 #include <lighter/core/device.hpp>
 #include <lighter/core/dtype.hpp>
+#include <lighter/operations/arithmetic.hpp>
 #include <lighter/operations/reductions.hpp>
 #include <lighter/operations/views.hpp>
 #include <memory>
@@ -197,6 +198,40 @@ namespace lighter
         return output;
     }
 
+    Tensor mean(const Tensor& input)
+    {
+        // Reduce all dimensions
+        std::vector<std::ptrdiff_t> all_dims(input.ndim());
+        std::iota(all_dims.begin(), all_dims.end(), std::ptrdiff_t{0});
+
+        return mean(input, all_dims, false);
+    }
+
+    Tensor mean(const Tensor& input, std::ptrdiff_t dim, bool keepdim)
+    {
+        return mean(input, std::vector<std::ptrdiff_t>{dim}, keepdim);
+    }
+
+    Tensor mean(const Tensor& input, const std::vector<std::ptrdiff_t>& dims,
+                bool keepdim)
+    {
+        if (dims.empty())
+            return sum(input, dims, keepdim);
+
+        const std::vector<bool> is_reduced =
+            normalize_reduce_dims(input.ndim(), dims);
+        std::size_t reduce_numel = 1;
+        for (std::size_t i = 0; i < input.ndim(); ++i)
+            if (is_reduced[i])
+                reduce_numel *= input.shape()[i];
+
+        if (reduce_numel == 0)
+            throw std::invalid_argument(
+                "Cannot compute mean of empty reduction");
+
+        return sum(input, dims, keepdim) / static_cast<double>(reduce_numel);
+    }
+
     Tensor sum_to(const Tensor& input,
                   const std::vector<std::size_t>& target_shape)
     {
@@ -259,5 +294,21 @@ namespace lighter
                        bool keepdim) const
     {
         return lighter::sum(*this, dims, keepdim);
+    }
+
+    Tensor Tensor::mean() const
+    {
+        return lighter::mean(*this);
+    }
+
+    Tensor Tensor::mean(std::ptrdiff_t dim, bool keepdim) const
+    {
+        return lighter::mean(*this, dim, keepdim);
+    }
+
+    Tensor Tensor::mean(const std::vector<std::ptrdiff_t>& dims,
+                        bool keepdim) const
+    {
+        return lighter::mean(*this, dims, keepdim);
     }
 } // namespace lighter

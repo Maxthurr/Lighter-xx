@@ -359,6 +359,35 @@ namespace lighter
                    bool keepdim = false) const;
 
         /**
+         * @brief Computes the mean of all elements of this tensor into a 0-D
+         *        scalar tensor.
+         * @return Result of @ref lighter::mean(const lighter::Tensor&).
+         * @throws std::invalid_argument If this tensor is empty.
+         */
+        Tensor mean() const;
+        /**
+         * @brief Computes the mean of elements of this tensor along a single
+         *        dimension.
+         * @param dim Dimension to reduce (supports negative indexing).
+         * @param keepdim Whether to retain the reduced dimension with size 1.
+         * @return Result of @ref lighter::mean(const lighter::Tensor&,std::ptrdiff_t,bool).
+         * @throws std::invalid_argument If @p dim is out of range or the
+         *         reduced dimension has size 0.
+         */
+        Tensor mean(std::ptrdiff_t dim, bool keepdim = false) const;
+        /**
+         * @brief Computes the mean of elements of this tensor along multiple
+         *        dimensions.
+         * @param dims Dimensions to reduce (each supports negative indexing).
+         * @param keepdim Whether to retain reduced dimensions with size 1.
+         * @return Result of @ref lighter::mean(const lighter::Tensor&,const std::vector<std::ptrdiff_t>&,bool).
+         * @throws std::invalid_argument If any dimension is out of range,
+         *         duplicated, or the reduction contains 0 elements.
+         */
+        Tensor mean(const std::vector<std::ptrdiff_t>& dims,
+                    bool keepdim = false) const;
+
+        /**
          * @brief Computes gradients using an implicit gradient of one.
          *
          * This is valid only for a single-element tensor that requires
