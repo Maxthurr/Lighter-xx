@@ -5,7 +5,6 @@
 #include "autograd/version_counter.hpp"
 #include "memory/data_transfer.hpp"
 #include "memory/fill_memory.hpp"
-#include "memory/strided_copy.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -220,60 +219,6 @@ namespace lighter
     {
         return full(tensor.shape(), value, dtype.value_or(tensor.dtype()),
                     device.value_or(tensor.device()));
-    }
-
-    Tensor Tensor::copy() const
-    {
-        Tensor t{shape(), dtype(), device()};
-        // TODO Add corresponding autograd node
-        t.prepare_operation_result(*this, false);
-        if (size() == 0)
-            return t;
-
-        if (is_contiguous())
-        {
-            const auto* src = static_cast<const std::byte*>(data()) +
-                              storage_offset() * itemsize();
-            lighter::memory::transfer_data(src, device(), t.data(), device(),
-                                           bytes());
-        }
-        else
-            lighter::memory::strided_copy(data(), t.data(), shape(), strides(),
-                                          storage_offset(), dtype(), device());
-
-        return t;
-    }
-
-    Tensor Tensor::to(Device device) const
-    {
-        if (device == this->device())
-            return *this;
-
-        Tensor t{metadata_.shape, dtype_, device};
-        // TODO Add corresponding autograd node
-        t.prepare_operation_result(*this, false);
-        if (bytes() == 0)
-            return t;
-
-        const Device source_device = this->device();
-        if (is_contiguous())
-        {
-            const auto* src = static_cast<const std::byte*>(data()) +
-                              storage_offset() * itemsize();
-            lighter::memory::transfer_data(src, source_device, t.data(), device,
-                                           bytes());
-        }
-        else
-        {
-            Tensor contiguous{shape(), dtype(), source_device};
-            lighter::memory::strided_copy(data(), contiguous.data(), shape(),
-                                          strides(), storage_offset(), dtype(),
-                                          source_device);
-            lighter::memory::transfer_data(contiguous.data(), source_device,
-                                           t.data(), device, bytes());
-        }
-
-        return t;
     }
 
     void Tensor::backward()

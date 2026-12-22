@@ -282,13 +282,15 @@ namespace lighter
                                 std::optional<DType> dtype = std::nullopt,
                                 std::optional<Device> device = std::nullopt);
 
-        /** @brief Copies the tensor's values into independent storage. */
+        /**
+         * @brief Copies the tensor's values into independent storage.
+         * @return Result of @ref lighter::copy(const lighter::Tensor&).
+         */
         Tensor copy() const;
         /**
          * @brief Copies the tensor to a device.
-         *
-         * If already on @p device returns a tensor sharing the existing
-         * storage.
+         * @param device Target device.
+         * @return Result of @ref lighter::to(const lighter::Tensor&,lighter::Device).
          */
         Tensor to(Device device) const;
 
