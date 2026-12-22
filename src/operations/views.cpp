@@ -617,4 +617,29 @@ namespace lighter
                                                state.offset, size);
         }
     } // namespace detail
+
+    Tensor Tensor::flatten() const
+    {
+        return lighter::flatten(*this);
+    }
+
+    Tensor Tensor::T() const
+    {
+        return lighter::T(*this);
+    }
+
+    Tensor Tensor::squeeze(std::optional<std::ptrdiff_t> dim) const
+    {
+        return lighter::squeeze(*this, dim);
+    }
+
+    Tensor Tensor::unsqueeze(std::ptrdiff_t dim) const
+    {
+        return lighter::unsqueeze(*this, dim);
+    }
+
+    Tensor Tensor::reshape(const std::vector<std::ptrdiff_t>& shape) const
+    {
+        return lighter::reshape(*this, shape);
+    }
 } // namespace lighter

@@ -244,4 +244,20 @@ namespace lighter
 
         return result;
     }
+
+    Tensor Tensor::sum() const
+    {
+        return lighter::sum(*this);
+    }
+
+    Tensor Tensor::sum(std::ptrdiff_t dim, bool keepdim) const
+    {
+        return lighter::sum(*this, dim, keepdim);
+    }
+
+    Tensor Tensor::sum(const std::vector<std::ptrdiff_t>& dims,
+                       bool keepdim) const
+    {
+        return lighter::sum(*this, dims, keepdim);
+    }
 } // namespace lighter

@@ -293,6 +293,70 @@ namespace lighter
         Tensor to(Device device) const;
 
         /**
+         * @brief Flattens this tensor to one dimension.
+         * @return Result of @ref lighter::flatten(const lighter::Tensor&).
+         */
+        Tensor flatten() const;
+        /**
+         * @brief Reverses the order of this tensor's axes without copying
+         *        values.
+         * @return Result of @ref lighter::T(const lighter::Tensor&).
+         */
+        Tensor T() const;
+        /**
+         * @brief Removes axes of size one.
+         * @param dim If provided, removes only this axis when its size is one;
+         *            negative values count from the end.
+         * @return Result of @ref lighter::squeeze(const lighter::Tensor&,std::optional<std::ptrdiff_t>).
+         * @throws std::invalid_argument If @p dim is out of range.
+         */
+        Tensor
+        squeeze(std::optional<std::ptrdiff_t> dim = std::nullopt) const;
+        /**
+         * @brief Inserts an axis of size one.
+         * @param dim Insertion position; negative values count from the end.
+         * @return Result of @ref lighter::unsqueeze(const lighter::Tensor&,std::ptrdiff_t).
+         * @throws std::invalid_argument If @p dim is out of range.
+         */
+        Tensor unsqueeze(std::ptrdiff_t dim) const;
+        /**
+         * @brief Returns a tensor with the same data and element count,
+         *        arranged in @p shape.
+         * @param shape Target shape, with non-negative dimensions and at most
+         *              one `-1`.
+         * @return Result of @ref lighter::reshape(const lighter::Tensor&,const std::vector<std::ptrdiff_t>&).
+         * @throws std::invalid_argument If @p shape is invalid or incompatible
+         *         with this tensor's size.
+         * @throws std::overflow_error If the product of dimensions in @p shape
+         *         overflows `std::size_t`.
+         */
+        Tensor reshape(const std::vector<std::ptrdiff_t>& shape) const;
+
+        /**
+         * @brief Sums all elements of this tensor into a 0-D scalar tensor.
+         * @return Result of @ref lighter::sum(const lighter::Tensor&).
+         */
+        Tensor sum() const;
+        /**
+         * @brief Sums elements of this tensor along a single dimension.
+         * @param dim Dimension to reduce (supports negative indexing).
+         * @param keepdim Whether to retain the reduced dimension with size 1.
+         * @return Result of @ref lighter::sum(const lighter::Tensor&,std::ptrdiff_t,bool).
+         * @throws std::invalid_argument If @p dim is out of range.
+         */
+        Tensor sum(std::ptrdiff_t dim, bool keepdim = false) const;
+        /**
+         * @brief Sums elements of this tensor along multiple dimensions.
+         * @param dims Dimensions to reduce (each supports negative indexing).
+         * @param keepdim Whether to retain reduced dimensions with size 1.
+         * @return Result of @ref lighter::sum(const lighter::Tensor&,const std::vector<std::ptrdiff_t>&,bool).
+         * @throws std::invalid_argument If any dimension is out of range or
+         *         duplicated.
+         */
+        Tensor sum(const std::vector<std::ptrdiff_t>& dims,
+                   bool keepdim = false) const;
+
+        /**
          * @brief Computes gradients using an implicit gradient of one.
          *
          * This is valid only for a single-element tensor that requires
