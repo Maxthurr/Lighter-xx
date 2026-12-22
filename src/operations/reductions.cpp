@@ -141,6 +141,57 @@ namespace lighter
                 result, input, false, std::move(grad_fn));
         }
 
+        std::vector<std::ptrdiff_t>
+        collect_kept_out_strides(const std::vector<std::ptrdiff_t>& out_strides,
+                                 const std::vector<bool>& is_reduced,
+                                 bool keepdim)
+        {
+            std::vector<std::ptrdiff_t> kept_strides;
+            kept_strides.reserve(out_strides.size());
+
+            std::size_t out_axis = 0;
+            for (const bool reduced : is_reduced)
+            {
+                if (reduced)
+                {
+                    if (keepdim)
+                        ++out_axis;
+                }
+                else
+                {
+                    kept_strides.push_back(out_strides[out_axis++]);
+                }
+            }
+            return kept_strides;
+        }
+
+        std::size_t normalize_single_dim(std::size_t ndim,
+                                         std::ptrdiff_t raw_dim)
+        {
+            const auto signed_ndim = static_cast<std::ptrdiff_t>(ndim);
+            const std::ptrdiff_t dim =
+                raw_dim < 0 ? raw_dim + signed_ndim : raw_dim;
+            if (dim < 0 || dim >= signed_ndim)
+                throw std::invalid_argument("Reduction dimension out of range");
+            return static_cast<std::size_t>(dim);
+        }
+
+        template <typename BackwardNode>
+        void attach_extremum_dim_grad_fn(Tensor& values, const Tensor& input,
+                                         const Tensor& indices, std::size_t dim,
+                                         bool keepdim)
+        {
+            if (!autograd::detail::get_grad_enabled() || !input.requires_grad())
+                return;
+
+            auto grad_fn = std::make_shared<BackwardNode>(
+                indices, input.shape(), dim, keepdim);
+            grad_fn->add_edge(
+                autograd::detail::AutogradTensorAccess::make_edge(input));
+            autograd::detail::AutogradTensorAccess::prepare_operation_result(
+                values, input, false, std::move(grad_fn));
+        }
+
         template <typename Op>
         void dispatch_reduce(const Tensor& input, Tensor& output,
                              const std::vector<bool>& is_reduced,
@@ -148,24 +199,13 @@ namespace lighter
         {
             const std::size_t ndim = input.ndim();
             std::vector<std::ptrdiff_t> out_in_strides(ndim, 0);
-            std::vector<std::ptrdiff_t> kept_out_strides;
-            kept_out_strides.reserve(plan.kept_shape.size());
+            const std::vector<std::ptrdiff_t> kept_out_strides =
+                collect_kept_out_strides(output.strides(), is_reduced, keepdim);
 
-            std::size_t out_axis = 0;
+            std::size_t kept_idx = 0;
             for (std::size_t i = 0; i < ndim; ++i)
-            {
-                if (is_reduced[i])
-                {
-                    if (keepdim)
-                        ++out_axis;
-                }
-                else
-                {
-                    const std::ptrdiff_t stride = output.strides()[out_axis++];
-                    out_in_strides[i] = stride;
-                    kept_out_strides.push_back(stride);
-                }
-            }
+                if (!is_reduced[i])
+                    out_in_strides[i] = kept_out_strides[kept_idx++];
 
             detail::OffsetCalculator<2> in_offset_calc(
                 input.shape(), {out_in_strides, input.strides()},
@@ -191,6 +231,46 @@ namespace lighter
                                     in_offset_calc, out_offset_calc,
                                     reduce_offset_calc, input.size(),
                                     output.size(), plan.reduce_numel, op);
+#else
+                    throw std::logic_error("CUDA is not enabled");
+#endif
+                }
+            });
+        }
+
+        template <typename Op>
+        void dispatch_reduce_with_index(const Tensor& input, Tensor& values,
+                                        Tensor& indices,
+                                        const std::vector<bool>& is_reduced,
+                                        const ReductionPlan& plan, bool keepdim,
+                                        Op op)
+        {
+            const std::vector<std::ptrdiff_t> kept_out_strides =
+                collect_kept_out_strides(values.strides(), is_reduced, keepdim);
+
+            detail::OffsetCalculator<2> out_offset_calc(
+                plan.kept_shape, {kept_out_strides, plan.kept_in_strides},
+                {values.storage_offset(), input.storage_offset()});
+            detail::OffsetCalculator<1> reduce_offset_calc(
+                plan.reduce_shape, {plan.reduce_in_strides}, {0});
+
+            dtype::dispatch(values.dtype(), [&]<typename T>() {
+                if (values.device() == Device::CPU)
+                    cpu::reduce_with_index<T>(
+                        static_cast<const T*>(input.data()),
+                        static_cast<T*>(values.data()),
+                        static_cast<std::int64_t*>(indices.data()),
+                        out_offset_calc, reduce_offset_calc, values.size(),
+                        plan.reduce_numel, op);
+                else if (values.device() == Device::CUDA)
+                {
+#if defined(LIGHTER_ENABLE_CUDA)
+                    cuda::reduce_with_index<T>(
+                        static_cast<const T*>(input.data()),
+                        static_cast<T*>(values.data()),
+                        static_cast<std::int64_t*>(indices.data()),
+                        out_offset_calc, reduce_offset_calc, values.size(),
+                        plan.reduce_numel, op);
 #else
                     throw std::logic_error("CUDA is not enabled");
 #endif
@@ -228,17 +308,15 @@ namespace lighter
                 output, input, dims, std::move(plan.unsqueeze_dims));
             return output;
         }
+
         template <typename Op, typename BackwardNode>
         ExtremumResult
         reduce_extremum_with_index(const Tensor& input, std::ptrdiff_t raw_dim,
                                    bool keepdim, Op op)
         {
-            const std::vector<bool> is_reduced =
-                normalize_reduce_dims(input.ndim(), {raw_dim});
-            std::size_t dim = 0;
-            for (std::size_t i = 0; i < input.ndim(); ++i)
-                if (is_reduced[i])
-                    dim = i;
+            const std::size_t dim = normalize_single_dim(input.ndim(), raw_dim);
+            std::vector<bool> is_reduced(input.ndim(), false);
+            is_reduced[dim] = true;
 
             ReductionPlan plan =
                 make_reduction_plan(input, is_reduced, keepdim);
@@ -252,65 +330,11 @@ namespace lighter
                 Tensor::empty(plan.out_shape, DType::INT64, input.device());
 
             if (values.size() > 0)
-            {
-                std::vector<std::ptrdiff_t> kept_out_strides;
-                kept_out_strides.reserve(plan.kept_shape.size());
-                std::size_t out_axis = 0;
-                for (std::size_t i = 0; i < input.ndim(); ++i)
-                {
-                    if (is_reduced[i])
-                    {
-                        if (keepdim)
-                            ++out_axis;
-                    }
-                    else
-                    {
-                        kept_out_strides.push_back(
-                            values.strides()[out_axis++]);
-                    }
-                }
+                dispatch_reduce_with_index(input, values, indices, is_reduced,
+                                           plan, keepdim, op);
 
-                detail::OffsetCalculator<2> out_offset_calc(
-                    plan.kept_shape, {kept_out_strides, plan.kept_in_strides},
-                    {values.storage_offset(), input.storage_offset()});
-                detail::OffsetCalculator<1> reduce_offset_calc(
-                    plan.reduce_shape, {plan.reduce_in_strides}, {0});
-
-                dtype::dispatch(values.dtype(), [&]<typename T>() {
-                    if (values.device() == Device::CPU)
-                        cpu::reduce_with_index<T>(
-                            static_cast<const T*>(input.data()),
-                            static_cast<T*>(values.data()),
-                            static_cast<std::int64_t*>(indices.data()),
-                            out_offset_calc, reduce_offset_calc, values.size(),
-                            plan.reduce_numel, op);
-                    else if (values.device() == Device::CUDA)
-                    {
-#if defined(LIGHTER_ENABLE_CUDA)
-                        cuda::reduce_with_index<T>(
-                            static_cast<const T*>(input.data()),
-                            static_cast<T*>(values.data()),
-                            static_cast<std::int64_t*>(indices.data()),
-                            out_offset_calc, reduce_offset_calc, values.size(),
-                            plan.reduce_numel, op);
-#else
-                        throw std::logic_error("CUDA is not enabled");
-#endif
-                    }
-                });
-            }
-
-            if (autograd::detail::get_grad_enabled() && input.requires_grad())
-            {
-                auto grad_fn = std::make_shared<BackwardNode>(
-                    indices, input.shape(), dim, keepdim);
-                grad_fn->add_edge(
-                    autograd::detail::AutogradTensorAccess::make_edge(input));
-                autograd::detail::AutogradTensorAccess::
-                    prepare_operation_result(values, input, false,
-                                             std::move(grad_fn));
-            }
-
+            attach_extremum_dim_grad_fn<BackwardNode>(values, input, indices,
+                                                      dim, keepdim);
             return {std::move(values), std::move(indices)};
         }
 
@@ -324,24 +348,21 @@ namespace lighter
             if (grad.size() == 0)
                 return out;
 
+            std::vector<bool> is_reduced(input_shape.size(), false);
+            is_reduced[dim] = true;
+
             std::vector<std::size_t> kept_shape;
-            std::vector<std::ptrdiff_t> kept_grad_strides;
             std::vector<std::ptrdiff_t> kept_out_strides;
-            std::size_t grad_axis = 0;
             for (std::size_t i = 0; i < input_shape.size(); ++i)
             {
-                if (i == dim)
-                {
-                    if (keepdim)
-                        ++grad_axis;
-                }
-                else
+                if (i != dim)
                 {
                     kept_shape.push_back(input_shape[i]);
-                    kept_grad_strides.push_back(grad.strides()[grad_axis++]);
                     kept_out_strides.push_back(out.strides()[i]);
                 }
             }
+            const std::vector<std::ptrdiff_t> kept_grad_strides =
+                collect_kept_out_strides(grad.strides(), is_reduced, keepdim);
 
             detail::OffsetCalculator<2> out_offset_calc(
                 kept_shape, {kept_grad_strides, kept_out_strides},
