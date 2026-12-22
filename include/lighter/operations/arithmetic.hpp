@@ -54,7 +54,8 @@ namespace lighter
      * @brief Element-wise tensor addition.
      * @param lhs Left operand.
      * @param rhs Right operand.
-     * @return Result of @ref lighter::add(const lighter::Tensor&,const lighter::Tensor&).
+     * @return Result of @ref lighter::add(const lighter::Tensor&,const
+     * lighter::Tensor&).
      */
     inline Tensor operator+(const Tensor& lhs, const Tensor& rhs)
     {
@@ -121,7 +122,8 @@ namespace lighter
      * @brief Element-wise tensor subtraction.
      * @param lhs Left operand.
      * @param rhs Right operand.
-     * @return Result of @ref lighter::sub(const lighter::Tensor&,const lighter::Tensor&).
+     * @return Result of @ref lighter::sub(const lighter::Tensor&,const
+     * lighter::Tensor&).
      */
     inline Tensor operator-(const Tensor& lhs, const Tensor& rhs)
     {
@@ -251,7 +253,8 @@ namespace lighter
      * @brief Element-wise tensor multiplication.
      * @param lhs Left operand.
      * @param rhs Right operand.
-     * @return Result of @ref lighter::mul(const lighter::Tensor&,const lighter::Tensor&).
+     * @return Result of @ref lighter::mul(const lighter::Tensor&,const
+     * lighter::Tensor&).
      */
     inline Tensor operator*(const Tensor& lhs, const Tensor& rhs)
     {
@@ -325,7 +328,8 @@ namespace lighter
      * @brief Element-wise tensor division.
      * @param lhs Numerator tensor.
      * @param rhs Denominator tensor.
-     * @return Result of @ref lighter::div(const lighter::Tensor&,const lighter::Tensor&).
+     * @return Result of @ref lighter::div(const lighter::Tensor&,const
+     * lighter::Tensor&).
      */
     inline Tensor operator/(const Tensor& lhs, const Tensor& rhs)
     {
