@@ -228,6 +228,21 @@ namespace lighter
         return min(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
     }
 
+    namespace autograd::detail
+    {
+        Tensor max_grad_mask(const Tensor& lhs, const Tensor& rhs)
+        {
+            return lighter::detail::binary_elementwise(
+                lhs, rhs, ops::detail::MaxGradMask{});
+        }
+
+        Tensor min_grad_mask(const Tensor& lhs, const Tensor& rhs)
+        {
+            return lighter::detail::binary_elementwise(
+                lhs, rhs, ops::detail::MinGradMask{});
+        }
+    } // namespace autograd::detail
+
     namespace ops::detail
     {
         void add_into_view(Tensor& dst, const Tensor& src)

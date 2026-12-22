@@ -7,8 +7,6 @@
 
 #include "autograd/autograd_node.hpp"
 #include "autograd/autograd_tensor_access.hpp"
-#include "operations/detail/binary_elementwise.hpp"
-#include "operations/functors/binary_functors.hpp"
 
 #include <lighter/core/tensor.hpp>
 #include <lighter/operations/arithmetic.hpp>
@@ -320,6 +318,9 @@ namespace lighter::autograd::detail
         std::optional<Tensor> rhs_;
     };
 
+    Tensor max_grad_mask(const Tensor& lhs, const Tensor& rhs);
+    Tensor min_grad_mask(const Tensor& lhs, const Tensor& rhs);
+
     /** @brief Backward node for element-wise maximum (`max(lhs, rhs)`);
      *         splits gradients `0.5`/`0.5` on ties. */
     class MaxBackward : public AutogradNode
@@ -350,8 +351,7 @@ namespace lighter::autograd::detail
                     result.push_back(std::nullopt);
                 else
                 {
-                    const Tensor mask = lighter::detail::binary_elementwise(
-                        lhs_, rhs_, ops::detail::MaxGradMask{});
+                    const Tensor mask = max_grad_mask(lhs_, rhs_);
                     result.push_back(
                         sum_to_input_shape((*grad) * mask, lhs_shape_));
                 }
@@ -362,8 +362,7 @@ namespace lighter::autograd::detail
                     result.push_back(std::nullopt);
                 else
                 {
-                    const Tensor mask = lighter::detail::binary_elementwise(
-                        rhs_, lhs_, ops::detail::MaxGradMask{});
+                    const Tensor mask = max_grad_mask(rhs_, lhs_);
                     result.push_back(
                         sum_to_input_shape((*grad) * mask, rhs_shape_));
                 }
@@ -410,8 +409,7 @@ namespace lighter::autograd::detail
                     result.push_back(std::nullopt);
                 else
                 {
-                    const Tensor mask = lighter::detail::binary_elementwise(
-                        lhs_, rhs_, ops::detail::MinGradMask{});
+                    const Tensor mask = min_grad_mask(lhs_, rhs_);
                     result.push_back(
                         sum_to_input_shape((*grad) * mask, lhs_shape_));
                 }
@@ -422,8 +420,7 @@ namespace lighter::autograd::detail
                     result.push_back(std::nullopt);
                 else
                 {
-                    const Tensor mask = lighter::detail::binary_elementwise(
-                        rhs_, lhs_, ops::detail::MinGradMask{});
+                    const Tensor mask = min_grad_mask(rhs_, lhs_);
                     result.push_back(
                         sum_to_input_shape((*grad) * mask, rhs_shape_));
                 }

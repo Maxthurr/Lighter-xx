@@ -7,6 +7,7 @@
 #endif
 
 #include "core/offset_calculator/offset_calculator.hpp"
+#include "operations/functors/reduction_functors.hpp"
 
 #include <cstddef>
 #include <lighter/autograd/no_grad.hpp>
@@ -141,10 +142,12 @@ namespace lighter
 
             dtype::dispatch(output.dtype(), [&]<typename T>() {
                 if (output.device() == Device::CPU)
-                    cpu::sum<T>(static_cast<const T*>(input.data()),
-                                static_cast<T*>(output.data()), in_offset_calc,
-                                out_offset_calc, reduce_offset_calc,
-                                input.size(), output.size(), plan.reduce_numel);
+                    cpu::reduce<T>(static_cast<const T*>(input.data()),
+                                   static_cast<T*>(output.data()),
+                                   in_offset_calc, out_offset_calc,
+                                   reduce_offset_calc, input.size(),
+                                   output.size(), plan.reduce_numel,
+                                   ops::detail::ReduceSum{});
                 else if (output.device() == Device::CUDA)
                 {
 #if defined(LIGHTER_ENABLE_CUDA)
