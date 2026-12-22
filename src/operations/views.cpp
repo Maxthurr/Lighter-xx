@@ -1,4 +1,7 @@
+#include "autograd/nodes/views.hpp"
+
 #include "autograd/autograd_tensor_access.hpp"
+#include "autograd/grad_mode.hpp"
 #include "memory/strided_copy.hpp"
 
 #include <algorithm>
@@ -7,6 +10,7 @@
 #include <format>
 #include <lighter/operations/views.hpp>
 #include <limits>
+#include <memory>
 #include <optional>
 #include <span>
 #include <stdexcept>
@@ -44,6 +48,20 @@ namespace lighter
 
     namespace
     {
+        template <typename MakeNode>
+        void attach_unary_grad_fn(Tensor& result, const Tensor& input,
+                                  MakeNode make_node)
+        {
+            if (!autograd::detail::get_grad_enabled() || !input.requires_grad())
+                return;
+
+            auto grad_fn = make_node();
+            grad_fn->add_edge(
+                autograd::detail::AutogradTensorAccess::make_edge(input));
+            autograd::detail::AutogradTensorAccess::prepare_operation_result(
+                result, input, false, std::move(grad_fn));
+        }
+
         std::ptrdiff_t checked_multiply(std::ptrdiff_t lhs, std::ptrdiff_t rhs,
                                         std::string_view calculation)
         {
@@ -437,33 +455,41 @@ namespace lighter
 
     Tensor flatten(const Tensor& input)
     {
-        const bool makes_copy = get_last_flattenable_dim(input) != 0;
-        if (makes_copy)
-        {
-            Tensor t{{input.size()}, input.dtype(), input.device()};
-            // TODO Add corresponding autograd node
-            autograd::detail::AutogradTensorAccess::prepare_operation_result(
-                t, input, false);
-            memory::strided_copy(input.data(), t.data(), input.shape(),
-                                 input.strides(), input.storage_offset(),
-                                 input.dtype(), input.device());
-            return t;
-        }
-
-        // Compute flattened view stride
-        std::ptrdiff_t flattened_stride = 1;
-        for (std::size_t i = input.shape().size(); i > 0; --i)
-        {
-            const std::size_t dim = i - 1;
-            if (input.shape()[dim] != 1)
+        Tensor result = [&] {
+            const bool makes_copy = get_last_flattenable_dim(input) != 0;
+            if (makes_copy)
             {
-                flattened_stride = input.strides()[dim];
-                break;
-            }
-        }
+                Tensor t{{input.size()}, input.dtype(), input.device()};
 
-        return detail::TensorViewAccess::make_view(input, {input.size()},
-                                                   {flattened_stride});
+                autograd::detail::AutogradTensorAccess::
+                    prepare_operation_result(t, input, false);
+                memory::strided_copy(input.data(), t.data(), input.shape(),
+                                     input.strides(), input.storage_offset(),
+                                     input.dtype(), input.device());
+                return t;
+            }
+
+            // Compute flattened view stride
+            std::ptrdiff_t flattened_stride = 1;
+            for (std::size_t i = input.shape().size(); i > 0; --i)
+            {
+                const std::size_t dim = i - 1;
+                if (input.shape()[dim] != 1)
+                {
+                    flattened_stride = input.strides()[dim];
+                    break;
+                }
+            }
+
+            return detail::TensorViewAccess::make_view(input, {input.size()},
+                                                       {flattened_stride});
+        }();
+
+        attach_unary_grad_fn(result, input, [&input] {
+            return std::make_shared<autograd::detail::FlattenBackward>(
+                input.shape());
+        });
+        return result;
     }
 
     Tensor T(const Tensor& input)
@@ -473,51 +499,62 @@ namespace lighter
         std::reverse(new_shape.begin(), new_shape.end());
         std::reverse(new_strides.begin(), new_strides.end());
 
-        // TODO Attach Gradient node
-        return detail::TensorViewAccess::make_view(input, std::move(new_shape),
-                                                   std::move(new_strides));
+        Tensor result = detail::TensorViewAccess::make_view(
+            input, std::move(new_shape), std::move(new_strides));
+
+        attach_unary_grad_fn(result, input, [] {
+            return std::make_shared<autograd::detail::TransposeBackward>();
+        });
+        return result;
     }
 
     Tensor squeeze(const Tensor& input, std::optional<std::ptrdiff_t> dim)
     {
-        if (dim.has_value())
-        {
-            std::ptrdiff_t d = dim.value();
-            const auto ndims = static_cast<std::ptrdiff_t>(input.ndim());
-            if (d < 0)
-                d += ndims;
-
-            if (d < 0 || d >= ndims)
-                throw std::invalid_argument("Index out of bounds");
-
-            std::vector<std::size_t> new_shape = input.shape();
-            std::vector<std::ptrdiff_t> new_strides = input.strides();
-            if (new_shape[d] == 1)
+        Tensor result = [&] {
+            if (dim.has_value())
             {
-                new_shape.erase(new_shape.begin() + d);
-                new_strides.erase(new_strides.begin() + d);
+                std::ptrdiff_t d = dim.value();
+                const auto ndims = static_cast<std::ptrdiff_t>(input.ndim());
+                if (d < 0)
+                    d += ndims;
+
+                if (d < 0 || d >= ndims)
+                    throw std::invalid_argument("Index out of bounds");
+
+                std::vector<std::size_t> new_shape = input.shape();
+                std::vector<std::ptrdiff_t> new_strides = input.strides();
+                if (new_shape[d] == 1)
+                {
+                    new_shape.erase(new_shape.begin() + d);
+                    new_strides.erase(new_strides.begin() + d);
+                }
+
+                return detail::TensorViewAccess::make_view(
+                    input, std::move(new_shape), std::move(new_strides));
             }
 
-            // TODO Attach Gradient node
+            std::vector<std::size_t> new_shape;
+            std::vector<std::ptrdiff_t> new_strides;
+
+            for (std::size_t i = 0; i < input.ndim(); ++i)
+            {
+                const auto d = input.shape()[i];
+                if (d != 1)
+                {
+                    new_shape.push_back(d);
+                    new_strides.push_back(input.strides()[i]);
+                }
+            }
+
             return detail::TensorViewAccess::make_view(
                 input, std::move(new_shape), std::move(new_strides));
-        }
+        }();
 
-        std::vector<std::size_t> new_shape;
-        std::vector<std::ptrdiff_t> new_strides;
-
-        for (std::size_t i = 0; i < input.ndim(); ++i)
-        {
-            const auto d = input.shape()[i];
-            if (d != 1)
-            {
-                new_shape.push_back(d);
-                new_strides.push_back(input.strides()[i]);
-            }
-        }
-
-        return detail::TensorViewAccess::make_view(input, std::move(new_shape),
-                                                   std::move(new_strides));
+        attach_unary_grad_fn(result, input, [&input] {
+            return std::make_shared<autograd::detail::SqueezeBackward>(
+                input.shape());
+        });
+        return result;
     }
 
     Tensor unsqueeze(const Tensor& input, std::ptrdiff_t dim)
@@ -541,9 +578,13 @@ namespace lighter
         new_shape.emplace(new_shape.begin() + dim, 1);
         new_strides.emplace(new_strides.begin() + dim, stride);
 
-        // TODO Attach Gradient node
-        return detail::TensorViewAccess::make_view(input, std::move(new_shape),
-                                                   std::move(new_strides));
+        Tensor result = detail::TensorViewAccess::make_view(
+            input, std::move(new_shape), std::move(new_strides));
+
+        attach_unary_grad_fn(result, input, [dim] {
+            return std::make_shared<autograd::detail::UnsqueezeBackward>(dim);
+        });
+        return result;
     }
 
     Tensor reshape(const Tensor& input,
@@ -552,18 +593,23 @@ namespace lighter
         std::vector<std::size_t> target_shape =
             resolve_reshape_target(input.size(), shape);
 
-        if (auto view_strides =
-                compute_reshape_view_strides(input, target_shape))
-            return detail::TensorViewAccess::make_view(
-                input, std::move(target_shape), std::move(*view_strides));
+        Tensor result = [&] {
+            if (auto view_strides =
+                    compute_reshape_view_strides(input, target_shape))
+                return detail::TensorViewAccess::make_view(
+                    input, std::move(target_shape), std::move(*view_strides));
 
-        Tensor result{std::move(target_shape), input.dtype(), input.device()};
-        // TODO Add corresponding autograd node
-        autograd::detail::AutogradTensorAccess::prepare_operation_result(
-            result, input, false);
-        memory::strided_copy(input.data(), result.data(), input.shape(),
-                             input.strides(), input.storage_offset(),
-                             input.dtype(), input.device());
+            Tensor copy{std::move(target_shape), input.dtype(), input.device()};
+            memory::strided_copy(input.data(), copy.data(), input.shape(),
+                                 input.strides(), input.storage_offset(),
+                                 input.dtype(), input.device());
+            return copy;
+        }();
+
+        attach_unary_grad_fn(result, input, [&] {
+            return std::make_shared<autograd::detail::ReshapeBackward>(
+                input.shape());
+        });
         return result;
     }
 
@@ -611,6 +657,8 @@ namespace lighter
 
                 size *= dimension;
             }
+
+            // TODO Attach Gradient node
 
             return TensorViewAccess::make_view(input, std::move(output_shape),
                                                std::move(output_strides),
