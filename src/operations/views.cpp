@@ -658,11 +658,16 @@ namespace lighter
                 size *= dimension;
             }
 
-            // TODO Attach Gradient node
+            Tensor result = TensorViewAccess::make_view(
+                input, std::move(output_shape), std::move(output_strides),
+                state.offset, size);
 
-            return TensorViewAccess::make_view(input, std::move(output_shape),
-                                               std::move(output_strides),
-                                               state.offset, size);
+            attach_unary_grad_fn(result, input, [&] {
+                return std::make_shared<autograd::detail::IndexBackward>(
+                    input.shape(),
+                    std::vector<TensorIndex>(indices.begin(), indices.end()));
+            });
+            return result;
         }
     } // namespace detail
 

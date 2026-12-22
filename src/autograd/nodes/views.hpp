@@ -1,6 +1,7 @@
 #pragma once
 
 #include "autograd/autograd_node.hpp"
+#include "operations/detail/add_into_view.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -95,5 +96,40 @@ namespace lighter::autograd::detail
 
     private:
         std::ptrdiff_t unsqueezed_dim_;
+    };
+
+    class IndexBackward : public AutogradNode
+    {
+    public:
+        IndexBackward(std::vector<std::size_t> input_shape,
+                      std::vector<lighter::detail::TensorIndex> indices)
+            : AutogradNode()
+            , input_shape_(std::move(input_shape))
+            , indices_(std::move(indices))
+        {}
+
+        Gradients backward(const Gradients& grad_output) override
+        {
+            validate_grad_output(grad_output);
+
+            const auto& grad = grad_output[0];
+            if (!grad)
+                return {std::nullopt};
+
+            Tensor grad_input =
+                Tensor::zeros(input_shape_, grad->dtype(), grad->device());
+            if (grad->size() > 0)
+            {
+                Tensor dst =
+                    lighter::detail::index_tensor(grad_input, indices_);
+                ops::detail::add_into_view(dst, *grad);
+            }
+
+            return {std::move(grad_input)};
+        }
+
+    private:
+        std::vector<std::size_t> input_shape_;
+        std::vector<lighter::detail::TensorIndex> indices_;
     };
 } // namespace lighter::autograd::detail
