@@ -36,16 +36,15 @@ namespace lighter::ops::detail
         {
             if constexpr (std::is_floating_point_v<T>)
                 return std::abs(x);
-            else if constexpr (std::is_same_v<T, bool> ||
-                               std::is_unsigned_v<T>)
+            else if constexpr (std::is_same_v<T, bool> || std::is_unsigned_v<T>)
                 return x;
             else
                 return x < static_cast<T>(0) ? static_cast<T>(-x) : x;
         }
     };
 
-    /** @brief Functor for sign (`-1`, `0`, `1`); preserves `+0`, `-0`, and `NaN`
-     *         for floating-point inputs, and returns `x` for `bool`. */
+    /** @brief Functor for sign (`-1`, `0`, `1`); preserves `+0`, `-0`, and
+     * `NaN` for floating-point inputs, and returns `x` for `bool`. */
     struct Sign
     {
         template <typename T> LIGHTER_HOST_DEVICE T operator()(const T x) const
