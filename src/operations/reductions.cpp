@@ -109,6 +109,9 @@ namespace lighter
             return plan;
         }
 
+        // Allocates an output tensor filled with Op::identity<T>() (e.g. -inf
+        // for max, +inf for min). Uses fill_memory directly to avoid losing
+        // int64 precision or overflowing through Tensor::full's double arg.
         template <typename Op>
         Tensor make_identity_output(const std::vector<std::size_t>& shape,
                                     DType dtype, Device device, Op)
@@ -125,6 +128,8 @@ namespace lighter
             return output;
         }
 
+        // Attaches an AmaxBackward / AminBackward node to result when
+        // autograd tracking is enabled for input.
         template <typename Node>
         void attach_extremum_grad_fn(Tensor& result, const Tensor& input,
                                      std::vector<std::ptrdiff_t> dims,
@@ -141,6 +146,8 @@ namespace lighter
                 result, input, false, std::move(grad_fn));
         }
 
+        // Extracts output strides corresponding to non-reduced axes,
+        // skipping size-1 axes retained by keepdim.
         std::vector<std::ptrdiff_t>
         collect_kept_out_strides(const std::vector<std::ptrdiff_t>& out_strides,
                                  const std::vector<bool>& is_reduced,
@@ -165,6 +172,7 @@ namespace lighter
             return kept_strides;
         }
 
+        // Converts a possibly negative single dimension index into [0, ndim).
         std::size_t normalize_single_dim(std::size_t ndim,
                                          std::ptrdiff_t raw_dim)
         {
@@ -176,6 +184,8 @@ namespace lighter
             return static_cast<std::size_t>(dim);
         }
 
+        // Attaches a MaxDimBackward / MinDimBackward node storing the winning
+        // indices tensor when autograd tracking is enabled for input.
         template <typename BackwardNode>
         void attach_extremum_dim_grad_fn(Tensor& values, const Tensor& input,
                                          const Tensor& indices, std::size_t dim,
@@ -192,6 +202,7 @@ namespace lighter
                 values, input, false, std::move(grad_fn));
         }
 
+        // Computes offset calculators and launches CPU/CUDA generic reduce.
         template <typename Op>
         void dispatch_reduce(const Tensor& input, Tensor& output,
                              const std::vector<bool>& is_reduced,
@@ -238,6 +249,9 @@ namespace lighter
             });
         }
 
+        // Computes offset calculators and launches CPU/CUDA single-dim
+        // extremum reduction that writes both values and first-occurrence
+        // INT64 indices.
         template <typename Op>
         void dispatch_reduce_with_index(const Tensor& input, Tensor& values,
                                         Tensor& indices,
@@ -278,6 +292,8 @@ namespace lighter
             });
         }
 
+        // Shared forward path for amax and amin (values only, tie-splitting
+        // backward).
         template <typename Op, typename BackwardNode>
         Tensor reduce_extremum(const Tensor& input,
                                const std::vector<std::ptrdiff_t>& dims,
@@ -309,6 +325,8 @@ namespace lighter
             return output;
         }
 
+        // Shared forward path for single-dim max and min (returns values and
+        // first-occurrence indices, scatter backward).
         template <typename Op, typename BackwardNode>
         ExtremumResult
         reduce_extremum_with_index(const Tensor& input, std::ptrdiff_t raw_dim,
@@ -338,6 +356,8 @@ namespace lighter
             return {std::move(values), std::move(indices)};
         }
 
+        // Scatters grad into a zero tensor of input_shape at the saved winning
+        // indices along dim (backward for single-dim max / min).
         Tensor extremum_dim_grad_impl(
             const Tensor& indices, const Tensor& grad,
             const std::vector<std::size_t>& input_shape, std::size_t dim,
