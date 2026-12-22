@@ -1,6 +1,7 @@
 #include "autograd/autograd_tensor_access.hpp"
 #include "autograd/grad_mode.hpp"
 #include "autograd/nodes/binary.hpp"
+#include "operations/detail/add_into_view.hpp"
 #include "operations/detail/binary_elementwise.hpp"
 #include "operations/functors/binary_functors.hpp"
 
@@ -186,4 +187,15 @@ namespace lighter
     {
         return div(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
     }
+
+    namespace ops::detail
+    {
+        void add_into_view(Tensor& dst, const Tensor& src)
+        {
+            auto broadcast = lighter::detail::make_broadcast_meta(
+                dst.shape(), dst.strides(), src.shape(), src.strides());
+            lighter::detail::binary_elementwise_into(dst, src, dst, broadcast,
+                                                     Add{});
+        }
+    } // namespace ops::detail
 } // namespace lighter
