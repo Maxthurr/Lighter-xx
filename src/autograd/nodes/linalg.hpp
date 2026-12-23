@@ -1,0 +1,57 @@
+/**
+ * @file linalg.hpp
+ * @brief Autograd backward nodes for linear algebra operations.
+ */
+
+#pragma once
+
+#include "autograd/autograd_node.hpp"
+#include "autograd/saved_variable.hpp"
+
+#include <lighter/core/tensor.hpp>
+
+namespace lighter::autograd::detail
+{
+    /**
+     * @brief Backward node for matrix multiplication (`lhs @ rhs`).
+     *
+     * For 2-D inputs \f$A \in \mathbb{R}^{M \times K}\f$,
+     * \f$B \in \mathbb{R}^{K \times N}\f$, and upstream gradient
+     * \f$G = \frac{\partial L}{\partial C}\f$:
+     *
+     * \f[
+     *   \frac{\partial L}{\partial A} = G B^\top, \qquad
+     *   \frac{\partial L}{\partial B} = A^\top G
+     * \f]
+     *
+     * When batch broadcasting is added, each active gradient should also be
+     * reduced back to its operand's original shape with `sum_to`.
+     */
+    class MatmulBackward : public AutogradNode
+    {
+    public:
+        /**
+         * @brief Constructs a matrix-multiplication backward node.
+         * @param lhs Left forward operand.
+         * @param rhs Right forward operand.
+         */
+        MatmulBackward(const Tensor& lhs, const Tensor& rhs)
+            : AutogradNode()
+            , lhs_(lhs)
+            , rhs_(rhs)
+        {}
+
+        /**
+         * @brief Computes `{grad_lhs, grad_rhs}` for active input slots.
+         * @param grad_output Single-element vector holding the output gradient.
+         * @return Two-element vector `{grad_lhs, grad_rhs}` with `std::nullopt`
+         *         for untracked slots.
+         * @throws std::logic_error If `grad_output.size() != output_count()`.
+         */
+        Gradients backward(const Gradients& grad_output) override;
+
+    private:
+        SavedVariable lhs_;
+        SavedVariable rhs_;
+    };
+} // namespace lighter::autograd::detail
