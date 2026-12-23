@@ -116,11 +116,15 @@ namespace lighter
 
     Tensor add(const Tensor& lhs, double rhs)
     {
+        if (rhs == 0.0)
+            return lhs;
         return add(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
     }
 
     Tensor add(double lhs, const Tensor& rhs)
     {
+        if (lhs == 0.0)
+            return rhs;
         return add(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
     }
 
@@ -137,11 +141,15 @@ namespace lighter
 
     Tensor sub(const Tensor& lhs, double rhs)
     {
+        if (rhs == 0.0)
+            return lhs;
         return sub(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
     }
 
     Tensor sub(double lhs, const Tensor& rhs)
     {
+        if (lhs == 0.0)
+            return neg(rhs);
         return sub(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
     }
 
@@ -157,11 +165,19 @@ namespace lighter
 
     Tensor mul(const Tensor& lhs, double rhs)
     {
+        if (rhs == 1.0)
+            return lhs;
+        if (rhs == -1.0)
+            return neg(lhs);
         return mul(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
     }
 
     Tensor mul(double lhs, const Tensor& rhs)
     {
+        if (lhs == 1.0)
+            return rhs;
+        if (lhs == -1.0)
+            return neg(rhs);
         return mul(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
     }
 
@@ -176,6 +192,10 @@ namespace lighter
     }
     Tensor div(const Tensor& lhs, double rhs)
     {
+        if (rhs == 1.0)
+            return lhs;
+        if (rhs == -1.0)
+            return neg(lhs);
         return div(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
     }
 
@@ -196,6 +216,18 @@ namespace lighter
     }
     Tensor pow(const Tensor& lhs, double rhs)
     {
+        if (rhs == 0.0)
+            return Tensor::ones_like(lhs);
+        if (rhs == 1.0)
+            return lhs;
+        if (rhs == -1.0)
+            return div(1.0, lhs);
+        if (rhs == 2.0)
+            return mul(lhs, lhs);
+        if (rhs == 0.5)
+            return sqrt(lhs);
+        if (rhs == -0.5)
+            return div(1.0, sqrt(lhs));
         return pow(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
     }
 
