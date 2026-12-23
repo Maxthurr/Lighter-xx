@@ -6,7 +6,9 @@
 #include "operations/detail/binary_elementwise.hpp"
 #include "operations/detail/unary_elementwise.hpp"
 
+#include <cstddef>
 #include <lighter/operations/activations.hpp>
+#include <lighter/operations/reductions.hpp>
 #include <memory>
 #include <utility>
 
@@ -68,6 +70,19 @@ namespace lighter
             return std::make_shared<autograd::detail::SigmoidBackward>(result);
         });
         return result;
+    }
+
+    Tensor softmax(const Tensor& input, std::ptrdiff_t dim)
+    {
+        // Shift by the max so exps's coefficients in `[0, 1)` to avoid
+        // overflows
+        Tensor shifted = input - input.amax(dim, true);
+        Tensor exps = shifted.exp();
+        Tensor sum_exps = exps.sum(dim, true);
+
+        // TODO Could be better adding a SoftmaxBackward node instead of relying
+        // TODO on existing nodes
+        return exps / sum_exps;
     }
 
     namespace autograd::detail

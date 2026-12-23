@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <lighter/core/tensor.hpp>
 
 namespace lighter
@@ -78,4 +79,24 @@ namespace lighter
      * input's dtype.
      */
     Tensor sigmoid(const Tensor& input);
+
+    /**
+     * @brief Applies softmax along a dimension so elements lie in \f$[0, 1]\f$
+     *        and sum to \f$1\f$.
+     * @param input Input tensor.
+     * @param dim Dimension along which softmax is computed (supports negative
+     *            indexing; defaults to `-1`).
+     * @return A newly allocated tensor with the same shape, dtype, and device
+     *         as @p input.
+     * @throws std::invalid_argument If @p dim is out of range.
+     *
+     * \f[
+     *   \mathrm{softmax}(x)_i = \frac{e^{x_i - m}}{\sum_j e^{x_j - m}}, \quad
+     *   m = \max_j x_j
+     * \f]
+     *
+     * Shifts each slice by its maximum along @p dim before exponentiating to
+     * avoid overflow in `exp`.
+     */
+    Tensor softmax(const Tensor& input, std::ptrdiff_t dim = -1);
 } // namespace lighter
