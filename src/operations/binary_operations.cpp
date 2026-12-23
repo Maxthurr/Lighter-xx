@@ -108,8 +108,8 @@ namespace lighter
         Tensor result =
             detail::binary_elementwise(lhs, rhs, ops::detail::Add{});
         attach_binary_grad_fn(result, lhs, rhs, [&] {
-            return std::make_shared<autograd::detail::AddBackward>(
-                lhs.shape(), rhs.shape());
+            return std::make_shared<autograd::detail::AddBackward>(lhs.shape(),
+                                                                   rhs.shape());
         });
         return result;
     }
@@ -117,14 +117,14 @@ namespace lighter
     Tensor add(const Tensor& lhs, double rhs)
     {
         if (rhs == 0.0)
-            return lhs;
+            return lhs.copy();
         return add(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
     }
 
     Tensor add(double lhs, const Tensor& rhs)
     {
         if (lhs == 0.0)
-            return rhs;
+            return rhs.copy();
         return add(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
     }
 
@@ -133,8 +133,8 @@ namespace lighter
         Tensor result =
             detail::binary_elementwise(lhs, rhs, ops::detail::Sub{});
         attach_binary_grad_fn(result, lhs, rhs, [&] {
-            return std::make_shared<autograd::detail::SubBackward>(
-                lhs.shape(), rhs.shape());
+            return std::make_shared<autograd::detail::SubBackward>(lhs.shape(),
+                                                                   rhs.shape());
         });
         return result;
     }
@@ -142,7 +142,7 @@ namespace lighter
     Tensor sub(const Tensor& lhs, double rhs)
     {
         if (rhs == 0.0)
-            return lhs;
+            return lhs.copy();
         return sub(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
     }
 
@@ -166,7 +166,7 @@ namespace lighter
     Tensor mul(const Tensor& lhs, double rhs)
     {
         if (rhs == 1.0)
-            return lhs;
+            return lhs.copy();
         if (rhs == -1.0)
             return neg(lhs);
         return mul(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
@@ -175,7 +175,7 @@ namespace lighter
     Tensor mul(double lhs, const Tensor& rhs)
     {
         if (lhs == 1.0)
-            return rhs;
+            return rhs.copy();
         if (lhs == -1.0)
             return neg(rhs);
         return mul(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
@@ -193,7 +193,7 @@ namespace lighter
     Tensor div(const Tensor& lhs, double rhs)
     {
         if (rhs == 1.0)
-            return lhs;
+            return lhs.copy();
         if (rhs == -1.0)
             return neg(lhs);
         return div(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
@@ -219,7 +219,7 @@ namespace lighter
         if (rhs == 0.0)
             return Tensor::ones_like(lhs);
         if (rhs == 1.0)
-            return lhs;
+            return lhs.copy();
         if (rhs == -1.0)
             return div(1.0, lhs);
         if (rhs == 2.0)
