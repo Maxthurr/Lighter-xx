@@ -99,4 +99,24 @@ namespace lighter
      * avoid overflow in `exp`.
      */
     Tensor softmax(const Tensor& input, std::ptrdiff_t dim = -1);
+
+    /**
+     * @brief Applies the natural logarithm of softmax along a dimension in a
+     *        numerically stable way.
+     * @param input Input tensor.
+     * @param dim Dimension along which log-softmax is computed (supports
+     *            negative indexing; defaults to `-1`).
+     * @return A newly allocated tensor with the same shape, dtype, and device
+     *         as @p input.
+     * @throws std::invalid_argument If @p dim is out of range.
+     *
+     * \f[
+     *   \mathrm{log\_softmax}(x)_i = (x_i - m) - \log\!\left(\sum_j e^{x_j - m}\right), \quad
+     *   m = \max_j x_j
+     * \f]
+     *
+     * Avoids underflow to `0` before taking `log` and shifts each slice by its
+     * maximum along @p dim to prevent overflow in `exp`.
+     */
+    Tensor log_softmax(const Tensor& input, std::ptrdiff_t dim = -1);
 } // namespace lighter

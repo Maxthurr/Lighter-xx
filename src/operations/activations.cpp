@@ -85,6 +85,13 @@ namespace lighter
         return exps / sum_exps;
     }
 
+    Tensor log_softmax(const Tensor& input, std::ptrdiff_t dim)
+    {
+        // Same as softmax reasoning
+        Tensor shifted = input - input.amax(dim, true);
+        return shifted - shifted.exp().sum(dim, true).log();
+    }
+
     namespace autograd::detail
     {
         Tensor relu_backward(const Tensor& grad, const Tensor& result)
