@@ -53,6 +53,9 @@ namespace lighter::autograd::detail
 
         static Edge make_edge(const Tensor& tensor)
         {
+            if (!tensor.requires_grad())
+                return {nullptr, 0};
+
             if (tensor.is_leaf())
                 return {get_or_create_grad_accumulator(tensor), 0};
 

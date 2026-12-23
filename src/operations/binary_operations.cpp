@@ -24,12 +24,10 @@ namespace lighter
                 return;
 
             auto grad_fn = make_node();
-            if (lhs.requires_grad())
-                grad_fn->add_edge(
-                    autograd::detail::AutogradTensorAccess::make_edge(lhs));
-            if (rhs.requires_grad())
-                grad_fn->add_edge(
-                    autograd::detail::AutogradTensorAccess::make_edge(rhs));
+            grad_fn->add_edge(
+                autograd::detail::AutogradTensorAccess::make_edge(lhs));
+            grad_fn->add_edge(
+                autograd::detail::AutogradTensorAccess::make_edge(rhs));
 
             const Tensor& tracked_input = lhs.requires_grad() ? lhs : rhs;
             autograd::detail::AutogradTensorAccess::prepare_operation_result(
@@ -111,8 +109,7 @@ namespace lighter
             detail::binary_elementwise(lhs, rhs, ops::detail::Add{});
         attach_binary_grad_fn(result, lhs, rhs, [&] {
             return std::make_shared<autograd::detail::AddBackward>(
-                lhs.requires_grad(), rhs.requires_grad(), lhs.shape(),
-                rhs.shape());
+                lhs.shape(), rhs.shape());
         });
         return result;
     }
@@ -133,8 +130,7 @@ namespace lighter
             detail::binary_elementwise(lhs, rhs, ops::detail::Sub{});
         attach_binary_grad_fn(result, lhs, rhs, [&] {
             return std::make_shared<autograd::detail::SubBackward>(
-                lhs.requires_grad(), rhs.requires_grad(), lhs.shape(),
-                rhs.shape());
+                lhs.shape(), rhs.shape());
         });
         return result;
     }

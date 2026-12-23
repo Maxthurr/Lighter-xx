@@ -23,8 +23,8 @@ namespace lighter::autograd::detail
      *
      * ```cpp
      * // Forward: y = op(a, b)
-     * // Edge 0 targets the producer of `a` (e.g., its AccumulateGrad if leaf).
-     * // Edge 1 targets the producer of `b`.
+     * // Edge 0 targets the producer of `a` (or nullptr if `a` does not require grad).
+     * // Edge 1 targets the producer of `b` (or nullptr if `b` does not require grad).
      * node->add_edge(Edge{producer_a, 0});
      * node->add_edge(Edge{producer_b, 0});
      * ```
@@ -38,15 +38,17 @@ namespace lighter::autograd::detail
      */
     struct Edge
     {
-        /** @brief Destination node that receives the propagated gradient. */
+        /** @brief Destination node that receives the propagated gradient, or
+         *         `nullptr` for an untracked input slot. */
         std::shared_ptr<AutogradNode> grad_fn;
 
         /**
          * @brief Zero-based slot index in @ref grad_fn's `grad_output` buffer.
          *
-         * Must satisfy `input_number < grad_fn->output_count()`; the autograd
-         * engine validates this invariant during graph discovery.
+         * When @ref grad_fn is non-null, must satisfy
+         * `input_number < grad_fn->output_count()`; the autograd engine
+         * validates this invariant during graph discovery.
          */
-        std::size_t input_number;
+        std::size_t input_number = 0;
     };
 } // namespace lighter::autograd::detail

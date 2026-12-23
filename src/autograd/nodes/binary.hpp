@@ -39,40 +39,31 @@ namespace lighter::autograd::detail
     /**
      * @brief Backward node for elementwise addition (`lhs + rhs`).
      *
-     * Propagates `grad_output[0]` unchanged (modulo broadcast reduction via
-     * @ref sum_to_input_shape()) to each operand that required gradients.
-     *
-     * @note Only operands with `requires_grad == true` produce an entry in the
-     *       returned @ref Gradients vector, matching the exact order of edges
-     *       attached by the forward operation (`lhs` first if tracked, then
-     *       `rhs` if tracked).
+     * Always returns `{grad_lhs, grad_rhs}`, reducing each active gradient back
+     * to its operand shape via @ref sum_to_input_shape() and returning
+     * `std::nullopt` for untracked slots.
      */
     class AddBackward : public AutogradNode
     {
     public:
         /**
          * @brief Constructs an addition backward node.
-         * @param lhs_requires_grad Whether the left operand tracks gradients.
-         * @param rhs_requires_grad Whether the right operand tracks gradients.
          * @param lhs_shape Optional shape to reduce the LHS gradient to (empty
          *                  skips reduction).
          * @param rhs_shape Optional shape to reduce the RHS gradient to (empty
          *                  skips reduction).
          */
-        AddBackward(bool lhs_requires_grad, bool rhs_requires_grad,
-                    std::vector<std::size_t> lhs_shape = {},
-                    std::vector<std::size_t> rhs_shape = {})
+        explicit AddBackward(std::vector<std::size_t> lhs_shape = {},
+                             std::vector<std::size_t> rhs_shape = {})
             : AutogradNode()
-            , lhs_requires_grad_(lhs_requires_grad)
-            , rhs_requires_grad_(rhs_requires_grad)
             , lhs_shape_(std::move(lhs_shape))
             , rhs_shape_(std::move(rhs_shape))
         {}
 
         /**
-         * @brief Returns reduced copies of `grad_output[0]` for tracked inputs.
+         * @brief Returns reduced copies of `grad_output[0]` for active slots.
          * @param grad_output Single-element vector holding the output gradient.
-         * @return 0, 1, or 2 gradients matching the tracked operands in order.
+         * @return Two-element vector `{grad_lhs, grad_rhs}`.
          * @throws std::logic_error If `grad_output.size() != output_count()`.
          */
         Gradients backward(const Gradients& grad_output) override
@@ -80,24 +71,22 @@ namespace lighter::autograd::detail
             validate_grad_output(grad_output);
 
             const auto& grad = grad_output[0];
-            Gradients result;
-            if (lhs_requires_grad_)
-                result.push_back(grad ?
-                                     std::optional<Tensor>(sum_to_input_shape(
-                                         *grad, lhs_shape_)) :
-                                     std::nullopt);
-            if (rhs_requires_grad_)
-                result.push_back(grad ?
-                                     std::optional<Tensor>(sum_to_input_shape(
-                                         *grad, rhs_shape_)) :
-                                     std::nullopt);
+            if (!grad)
+                return {std::nullopt, std::nullopt};
 
-            return result;
+            return {
+                should_compute_input_grad(0) ?
+                    std::optional<Tensor>(
+                        sum_to_input_shape(*grad, lhs_shape_)) :
+                    std::nullopt,
+                should_compute_input_grad(1) ?
+                    std::optional<Tensor>(
+                        sum_to_input_shape(*grad, rhs_shape_)) :
+                    std::nullopt,
+            };
         }
 
     private:
-        bool lhs_requires_grad_;
-        bool rhs_requires_grad_;
         std::vector<std::size_t> lhs_shape_;
         std::vector<std::size_t> rhs_shape_;
     };
@@ -105,36 +94,31 @@ namespace lighter::autograd::detail
     /**
      * @brief Backward node for elementwise subtraction (`lhs - rhs`).
      *
-     * Propagates `+grad` to `lhs` and `-grad` to `rhs`, reducing each back to
-     * its original shape via @ref sum_to_input_shape(). Only tracked operands
-     * receive entries in the returned vector.
+     * Always returns `{grad_lhs, grad_rhs}`, propagating `+grad` to `lhs` and
+     * `-grad` to `rhs` (reduced via @ref sum_to_input_shape()) and returning
+     * `std::nullopt` for untracked slots.
      */
     class SubBackward : public AutogradNode
     {
     public:
         /**
          * @brief Constructs a subtraction backward node.
-         * @param lhs_requires_grad Whether the left operand tracks gradients.
-         * @param rhs_requires_grad Whether the right operand tracks gradients.
          * @param lhs_shape Optional shape to reduce the LHS gradient to (empty
          *                  skips reduction).
          * @param rhs_shape Optional shape to reduce the RHS gradient to (empty
          *                  skips reduction).
          */
-        SubBackward(bool lhs_requires_grad, bool rhs_requires_grad,
-                    std::vector<std::size_t> lhs_shape = {},
-                    std::vector<std::size_t> rhs_shape = {})
+        explicit SubBackward(std::vector<std::size_t> lhs_shape = {},
+                             std::vector<std::size_t> rhs_shape = {})
             : AutogradNode()
-            , lhs_requires_grad_(lhs_requires_grad)
-            , rhs_requires_grad_(rhs_requires_grad)
             , lhs_shape_(std::move(lhs_shape))
             , rhs_shape_(std::move(rhs_shape))
         {}
 
         /**
-         * @brief Returns `+grad` for `lhs` and `-grad` for `rhs` when tracked.
+         * @brief Returns `+grad` for `lhs` and `-grad` for `rhs` when active.
          * @param grad_output Single-element vector holding the output gradient.
-         * @return 0, 1, or 2 gradients matching the tracked operands in order.
+         * @return Two-element vector `{grad_lhs, grad_rhs}`.
          * @throws std::logic_error If `grad_output.size() != output_count()`.
          */
         Gradients backward(const Gradients& grad_output) override
@@ -142,24 +126,22 @@ namespace lighter::autograd::detail
             validate_grad_output(grad_output);
 
             const auto& grad = grad_output[0];
-            Gradients result;
-            if (lhs_requires_grad_)
-                result.push_back(grad ?
-                                     std::optional<Tensor>(sum_to_input_shape(
-                                         *grad, lhs_shape_)) :
-                                     std::nullopt);
-            if (rhs_requires_grad_)
-                result.push_back(grad ?
-                                     std::optional<Tensor>(sum_to_input_shape(
-                                         -(*grad), rhs_shape_)) :
-                                     std::nullopt);
+            if (!grad)
+                return {std::nullopt, std::nullopt};
 
-            return result;
+            return {
+                should_compute_input_grad(0) ?
+                    std::optional<Tensor>(
+                        sum_to_input_shape(*grad, lhs_shape_)) :
+                    std::nullopt,
+                should_compute_input_grad(1) ?
+                    std::optional<Tensor>(
+                        sum_to_input_shape(-(*grad), rhs_shape_)) :
+                    std::nullopt,
+            };
         }
 
     private:
-        bool lhs_requires_grad_;
-        bool rhs_requires_grad_;
         std::vector<std::size_t> lhs_shape_;
         std::vector<std::size_t> rhs_shape_;
     };
@@ -170,6 +152,9 @@ namespace lighter::autograd::detail
      * Computes:
      * - `dL/dlhs = sum_to(rhs * grad, lhs_shape)` when `lhs` requires grad
      * - `dL/drhs = sum_to(lhs * grad, rhs_shape)` when `rhs` requires grad
+     *
+     * Always returns `{grad_lhs, grad_rhs}`, using `std::nullopt` for untracked
+     * slots.
      *
      * @note To avoid retaining unnecessary tensors, the constructor saves only
      *       the **opposite** operand for each tracked input (`lhs_` is saved
@@ -189,17 +174,15 @@ namespace lighter::autograd::detail
          */
         MulBackward(const Tensor& lhs, const Tensor& rhs)
             : AutogradNode()
-            , lhs_requires_grad_(lhs.requires_grad())
-            , rhs_requires_grad_(rhs.requires_grad())
             , lhs_shape_(lhs.shape())
             , rhs_shape_(rhs.shape())
         {
-            if (rhs_requires_grad_)
+            if (rhs.requires_grad())
             {
                 lhs_.emplace(lhs);
                 save_tensor_version(AutogradTensorAccess::capture_version(lhs));
             }
-            if (lhs_requires_grad_)
+            if (lhs.requires_grad())
             {
                 rhs_.emplace(rhs);
                 save_tensor_version(AutogradTensorAccess::capture_version(rhs));
@@ -207,9 +190,9 @@ namespace lighter::autograd::detail
         }
 
         /**
-         * @brief Computes product-rule gradients for each tracked operand.
+         * @brief Computes product-rule gradients for each active slot.
          * @param grad_output Single-element vector holding the output gradient.
-         * @return 0, 1, or 2 gradients matching the tracked operands in order.
+         * @return Two-element vector `{grad_lhs, grad_rhs}`.
          * @throws std::logic_error If `grad_output.size() != output_count()`.
          */
         Gradients backward(const Gradients& grad_output) override
@@ -217,24 +200,22 @@ namespace lighter::autograd::detail
             validate_grad_output(grad_output);
 
             const auto& grad = grad_output[0];
-            Gradients result;
-            if (lhs_requires_grad_)
-                result.push_back(grad ?
-                                     std::optional<Tensor>(sum_to_input_shape(
-                                         (*rhs_) * (*grad), lhs_shape_)) :
-                                     std::nullopt);
-            if (rhs_requires_grad_)
-                result.push_back(grad ?
-                                     std::optional<Tensor>(sum_to_input_shape(
-                                         (*lhs_) * (*grad), rhs_shape_)) :
-                                     std::nullopt);
+            if (!grad)
+                return {std::nullopt, std::nullopt};
 
-            return result;
+            return {
+                should_compute_input_grad(0) ?
+                    std::optional<Tensor>(sum_to_input_shape(
+                        (*rhs_) * (*grad), lhs_shape_)) :
+                    std::nullopt,
+                should_compute_input_grad(1) ?
+                    std::optional<Tensor>(sum_to_input_shape(
+                        (*lhs_) * (*grad), rhs_shape_)) :
+                    std::nullopt,
+            };
         }
 
     private:
-        bool lhs_requires_grad_;
-        bool rhs_requires_grad_;
         std::vector<std::size_t> lhs_shape_;
         std::vector<std::size_t> rhs_shape_;
         std::optional<Tensor> lhs_;
@@ -265,17 +246,15 @@ namespace lighter::autograd::detail
          */
         DivBackward(const Tensor& lhs, const Tensor& rhs)
             : AutogradNode()
-            , lhs_requires_grad_(lhs.requires_grad())
-            , rhs_requires_grad_(rhs.requires_grad())
             , lhs_shape_(lhs.shape())
             , rhs_shape_(rhs.shape())
         {
-            if (rhs_requires_grad_)
+            if (rhs.requires_grad())
             {
                 lhs_.emplace(lhs);
                 save_tensor_version(AutogradTensorAccess::capture_version(lhs));
             }
-            if (lhs_requires_grad_ || rhs_requires_grad_)
+            if (lhs.requires_grad() || rhs.requires_grad())
             {
                 rhs_.emplace(rhs);
                 save_tensor_version(AutogradTensorAccess::capture_version(rhs));
@@ -283,9 +262,9 @@ namespace lighter::autograd::detail
         }
 
         /**
-         * @brief Computes quotient-rule gradients for each tracked operand.
+         * @brief Computes quotient-rule gradients for each active slot.
          * @param grad_output Single-element vector holding the output gradient.
-         * @return 0, 1, or 2 gradients matching the tracked operands in order.
+         * @return Two-element vector `{grad_lhs, grad_rhs}`.
          * @throws std::logic_error If `grad_output.size() != output_count()`.
          */
         Gradients backward(const Gradients& grad_output) override
@@ -293,25 +272,23 @@ namespace lighter::autograd::detail
             validate_grad_output(grad_output);
 
             const auto& grad = grad_output[0];
-            Gradients result;
-            if (lhs_requires_grad_)
-                result.push_back(grad ?
-                                     std::optional<Tensor>(sum_to_input_shape(
-                                         (*grad) / (*rhs_), lhs_shape_)) :
-                                     std::nullopt);
-            if (rhs_requires_grad_)
-                result.push_back(
-                    grad ? std::optional<Tensor>(sum_to_input_shape(
-                               -((*grad) * (*lhs_)) / ((*rhs_) * (*rhs_)),
-                               rhs_shape_)) :
-                           std::nullopt);
+            if (!grad)
+                return {std::nullopt, std::nullopt};
 
-            return result;
+            return {
+                should_compute_input_grad(0) ?
+                    std::optional<Tensor>(sum_to_input_shape(
+                        (*grad) / (*rhs_), lhs_shape_)) :
+                    std::nullopt,
+                should_compute_input_grad(1) ?
+                    std::optional<Tensor>(sum_to_input_shape(
+                        -((*grad) * (*lhs_)) / ((*rhs_) * (*rhs_)),
+                        rhs_shape_)) :
+                    std::nullopt,
+            };
         }
 
     private:
-        bool lhs_requires_grad_;
-        bool rhs_requires_grad_;
         std::vector<std::size_t> lhs_shape_;
         std::vector<std::size_t> rhs_shape_;
         std::optional<Tensor> lhs_;
@@ -341,8 +318,6 @@ namespace lighter::autograd::detail
          */
         PowBackward(const Tensor& lhs, const Tensor& rhs)
             : AutogradNode()
-            , lhs_requires_grad_(lhs.requires_grad())
-            , rhs_requires_grad_(rhs.requires_grad())
             , lhs_shape_(lhs.shape())
             , rhs_shape_(rhs.shape())
             , lhs_(lhs)
@@ -353,9 +328,9 @@ namespace lighter::autograd::detail
         }
 
         /**
-         * @brief Computes power-rule gradients for each tracked operand.
+         * @brief Computes power-rule gradients for each active slot.
          * @param grad_output Single-element vector holding the output gradient.
-         * @return 0, 1, or 2 gradients matching the tracked operands in order.
+         * @return Two-element vector `{grad_lhs, grad_rhs}`.
          * @throws std::logic_error If `grad_output.size() != output_count()`.
          */
         Gradients backward(const Gradients& grad_output) override
@@ -363,26 +338,22 @@ namespace lighter::autograd::detail
             validate_grad_output(grad_output);
 
             const auto& grad = grad_output[0];
-            Gradients result;
-            if (lhs_requires_grad_)
-                result.push_back(grad ?
-                                     std::optional<Tensor>(sum_to_input_shape(
-                                         (*grad) * rhs_ * pow(lhs_, rhs_ - 1.0),
-                                         lhs_shape_)) :
-                                     std::nullopt);
-            if (rhs_requires_grad_)
-                result.push_back(grad ?
-                                     std::optional<Tensor>(sum_to_input_shape(
-                                         (*grad) * pow(lhs_, rhs_) * log(lhs_),
-                                         rhs_shape_)) :
-                                     std::nullopt);
+            if (!grad)
+                return {std::nullopt, std::nullopt};
 
-            return result;
+            return {
+                should_compute_input_grad(0) ?
+                    std::optional<Tensor>(sum_to_input_shape(
+                        (*grad) * rhs_ * pow(lhs_, rhs_ - 1.0), lhs_shape_)) :
+                    std::nullopt,
+                should_compute_input_grad(1) ?
+                    std::optional<Tensor>(sum_to_input_shape(
+                        (*grad) * pow(lhs_, rhs_) * log(lhs_), rhs_shape_)) :
+                    std::nullopt,
+            };
         }
 
     private:
-        bool lhs_requires_grad_;
-        bool rhs_requires_grad_;
         std::vector<std::size_t> lhs_shape_;
         std::vector<std::size_t> rhs_shape_;
         Tensor lhs_;
@@ -399,8 +370,6 @@ namespace lighter::autograd::detail
     public:
         MaxBackward(const Tensor& lhs, const Tensor& rhs)
             : AutogradNode()
-            , lhs_requires_grad_(lhs.requires_grad())
-            , rhs_requires_grad_(rhs.requires_grad())
             , lhs_shape_(lhs.shape())
             , rhs_shape_(rhs.shape())
             , lhs_(lhs)
@@ -415,35 +384,22 @@ namespace lighter::autograd::detail
             validate_grad_output(grad_output);
 
             const auto& grad = grad_output[0];
-            Gradients result;
-            if (lhs_requires_grad_)
-            {
-                if (!grad)
-                    result.push_back(std::nullopt);
-                else
-                {
-                    const Tensor mask = max_grad_mask(lhs_, rhs_);
-                    result.push_back(
-                        sum_to_input_shape((*grad) * mask, lhs_shape_));
-                }
-            }
-            if (rhs_requires_grad_)
-            {
-                if (!grad)
-                    result.push_back(std::nullopt);
-                else
-                {
-                    const Tensor mask = max_grad_mask(rhs_, lhs_);
-                    result.push_back(
-                        sum_to_input_shape((*grad) * mask, rhs_shape_));
-                }
-            }
-            return result;
+            if (!grad)
+                return {std::nullopt, std::nullopt};
+
+            return {
+                should_compute_input_grad(0) ?
+                    std::optional<Tensor>(sum_to_input_shape(
+                        (*grad) * max_grad_mask(lhs_, rhs_), lhs_shape_)) :
+                    std::nullopt,
+                should_compute_input_grad(1) ?
+                    std::optional<Tensor>(sum_to_input_shape(
+                        (*grad) * max_grad_mask(rhs_, lhs_), rhs_shape_)) :
+                    std::nullopt,
+            };
         }
 
     private:
-        bool lhs_requires_grad_;
-        bool rhs_requires_grad_;
         std::vector<std::size_t> lhs_shape_;
         std::vector<std::size_t> rhs_shape_;
         Tensor lhs_;
@@ -457,8 +413,6 @@ namespace lighter::autograd::detail
     public:
         MinBackward(const Tensor& lhs, const Tensor& rhs)
             : AutogradNode()
-            , lhs_requires_grad_(lhs.requires_grad())
-            , rhs_requires_grad_(rhs.requires_grad())
             , lhs_shape_(lhs.shape())
             , rhs_shape_(rhs.shape())
             , lhs_(lhs)
@@ -473,35 +427,22 @@ namespace lighter::autograd::detail
             validate_grad_output(grad_output);
 
             const auto& grad = grad_output[0];
-            Gradients result;
-            if (lhs_requires_grad_)
-            {
-                if (!grad)
-                    result.push_back(std::nullopt);
-                else
-                {
-                    const Tensor mask = min_grad_mask(lhs_, rhs_);
-                    result.push_back(
-                        sum_to_input_shape((*grad) * mask, lhs_shape_));
-                }
-            }
-            if (rhs_requires_grad_)
-            {
-                if (!grad)
-                    result.push_back(std::nullopt);
-                else
-                {
-                    const Tensor mask = min_grad_mask(rhs_, lhs_);
-                    result.push_back(
-                        sum_to_input_shape((*grad) * mask, rhs_shape_));
-                }
-            }
-            return result;
+            if (!grad)
+                return {std::nullopt, std::nullopt};
+
+            return {
+                should_compute_input_grad(0) ?
+                    std::optional<Tensor>(sum_to_input_shape(
+                        (*grad) * min_grad_mask(lhs_, rhs_), lhs_shape_)) :
+                    std::nullopt,
+                should_compute_input_grad(1) ?
+                    std::optional<Tensor>(sum_to_input_shape(
+                        (*grad) * min_grad_mask(rhs_, lhs_), rhs_shape_)) :
+                    std::nullopt,
+            };
         }
 
     private:
-        bool lhs_requires_grad_;
-        bool rhs_requires_grad_;
         std::vector<std::size_t> lhs_shape_;
         std::vector<std::size_t> rhs_shape_;
         Tensor lhs_;

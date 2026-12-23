@@ -64,10 +64,12 @@ namespace lighter::autograd::detail
      * - `edges().size()`: number of differentiable inputs tracked by this node
      *   (equals the required size of the vector returned by @ref backward()).
      *
-     * @note Outgoing `edges_` are ordered to match the gradients returned by
-     *       @ref backward(). If a forward operation omits an edge for an input
-     *       with `requires_grad() == false`, @ref backward() must likewise omit
-     *       the corresponding entry in its returned @ref Gradients vector.
+     * @note Outgoing `edges_` are fixed-arity and ordered to match the
+     *       gradients returned by @ref backward(). For inputs with
+     *       `requires_grad() == false`, the forward operation adds an empty
+     *       edge (`Edge{nullptr, 0}`), and @ref backward() still returns a
+     *       corresponding slot (typically `std::nullopt`). Subclasses can check
+     *       @ref should_compute_input_grad() to skip unnecessary math.
      */
     class AutogradNode
     {
@@ -166,12 +168,25 @@ namespace lighter::autograd::detail
          * @brief Appends an outgoing edge targeting an upstream producer node.
          *
          * @param edge Edge pointing to the node (and output slot) that supplied
-         *             the next tracked input.
+         *             the next input, or `{nullptr, 0}` for an untracked input.
          *
-         * @note No null or bounds validation is performed here; edges are
+         * @note No bounds validation is performed here; non-null edges are
          *       validated when the autograd engine discovers the graph.
          */
         void add_edge(struct Edge edge) { edges_.push_back(edge); }
+
+        /**
+         * @brief Reports whether the outgoing edge at @p index targets a
+         *        non-null producer node.
+         *
+         * Subclasses may use this inside @ref backward() to avoid computing
+         * gradients for untracked input slots.
+         */
+        [[nodiscard]] bool
+        should_compute_input_grad(std::size_t index) const noexcept
+        {
+            return index < edges_.size() && edges_[index].grad_fn != nullptr;
+        }
 
     protected:
         /**

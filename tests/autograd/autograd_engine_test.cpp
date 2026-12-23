@@ -96,7 +96,7 @@ TEST(AutogradEngineTest, BinaryNodesAccumulateIntoSharedAndSingleTrackedLeaves)
     lighter::Tensor y = scalar_tensor(2.0f, false);
 
     // z = x + x (shared leaf, tests out-of-place engine accumulation)
-    auto add_node = std::make_shared<AddBackward>(true, true);
+    auto add_node = std::make_shared<AddBackward>();
     auto acc_x = AutogradTensorAccess::get_or_create_grad_accumulator(x);
     add_node->add_edge({acc_x, 0});
     add_node->add_edge({acc_x, 0});
@@ -108,14 +108,16 @@ TEST(AutogradEngineTest, BinaryNodesAccumulateIntoSharedAndSingleTrackedLeaves)
     EXPECT_FLOAT_EQ(initial_grad.item<float>(), 5.0f);
 
     // z = x - y (only lhs requires grad)
-    auto sub_node = std::make_shared<SubBackward>(true, false);
+    auto sub_node = std::make_shared<SubBackward>();
     sub_node->add_edge({acc_x, 0});
+    sub_node->add_edge({nullptr, 0});
     backward(sub_node, scalar_tensor(1.0f));
     EXPECT_FLOAT_EQ(x.grad()->item<float>(), 11.0f);
 
     // z = x * y (only lhs requires grad -> dx = y * grad)
     auto mul_node = std::make_shared<MulBackward>(x, y);
     mul_node->add_edge({acc_x, 0});
+    mul_node->add_edge({nullptr, 0});
     backward(mul_node, scalar_tensor(2.0f));
     EXPECT_FLOAT_EQ(x.grad()->item<float>(), 15.0f);
 
@@ -124,6 +126,7 @@ TEST(AutogradEngineTest, BinaryNodesAccumulateIntoSharedAndSingleTrackedLeaves)
     auto acc_denom =
         AutogradTensorAccess::get_or_create_grad_accumulator(denom);
     auto div_node = std::make_shared<DivBackward>(y, denom);
+    div_node->add_edge({nullptr, 0});
     div_node->add_edge({acc_denom, 0});
     backward(div_node, scalar_tensor(4.0f));
     ASSERT_TRUE(denom.grad().has_value());
@@ -142,6 +145,7 @@ TEST(AutogradEngineTest, DetectsSavedTensorInPlaceModificationDuringBackward)
     auto mul_node = std::make_shared<MulBackward>(x, y);
     mul_node->add_edge(
         {AutogradTensorAccess::get_or_create_grad_accumulator(x), 0});
+    mul_node->add_edge({nullptr, 0});
 
     lighter::TensorTestAccess::bump_version(y);
     EXPECT_THROW(backward(mul_node, scalar_tensor(1.0f)), std::runtime_error);

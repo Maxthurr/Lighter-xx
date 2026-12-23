@@ -89,8 +89,7 @@ namespace lighter::autograd::detail
          *                     pointer.
          * @param node Current node to explore; ignored if null.
          * @throws std::logic_error If a cycle is detected in the graph, or if
-         * an outgoing edge has a null destination or out-of-range
-         * `input_number`.
+         * a non-null outgoing edge has an out-of-range `input_number`.
          */
         void
         graph_dfs(GraphTask& graph,
@@ -116,8 +115,7 @@ namespace lighter::autograd::detail
             for (const auto& edge : node->edges())
             {
                 if (!edge.grad_fn)
-                    throw std::logic_error(
-                        "Invalid autograd edge destination node");
+                    continue;
                 if (edge.input_number >= edge.grad_fn->output_count())
                     throw std::logic_error(
                         "Invalid autograd edge input number");
@@ -154,9 +152,10 @@ namespace lighter::autograd::detail
          * 1. Validates saved tensor versions before computing gradients.
          * 2. Calls `node->backward(node_state.grads)` and checks that the
          *    returned gradient count matches `node->edges().size()`.
-         * 3. For every outgoing edge, accumulates non-null gradients into the
-         *    destination's target slot and decrements its `dependencies` count,
-         *    enqueueing it once the count reaches zero.
+         * 3. For every outgoing edge with a non-null destination, accumulates
+         *    non-null gradients into the destination's target slot and
+         *    decrements its `dependencies` count, enqueueing it once the count
+         *    reaches zero. Empty edges (`edge.grad_fn == nullptr`) are skipped.
          *
          * @note When `input_grads[i]` is `std::nullopt`, gradient accumulation
          *       is skipped, **but** `destination.dependencies` is still
@@ -191,6 +190,9 @@ namespace lighter::autograd::detail
                 for (std::size_t i = 0; i < edges.size(); ++i)
                 {
                     const auto& edge = edges[i];
+                    if (!edge.grad_fn)
+                        continue;
+
                     auto& destination = graph.nodes.at(edge.grad_fn.get());
                     auto& destination_grad =
                         destination.grads.at(edge.input_number);
