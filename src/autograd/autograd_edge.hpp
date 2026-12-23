@@ -23,9 +23,10 @@ namespace lighter::autograd::detail
      *
      * ```cpp
      * // Forward: y = op(a, b)
-     * // Edge 0 targets the producer of `a` (or nullptr if `a` does not require grad).
-     * // Edge 1 targets the producer of `b` (or nullptr if `b` does not require grad).
-     * node->add_edge(Edge{producer_a, 0});
+     * // Edge 0 targets the producer of `a` (or nullptr if `a` does not require
+     * grad).
+     * // Edge 1 targets the producer of `b` (or nullptr if `b` does not require
+     * grad). node->add_edge(Edge{producer_a, 0});
      * node->add_edge(Edge{producer_b, 0});
      * ```
      *

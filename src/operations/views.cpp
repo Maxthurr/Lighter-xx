@@ -169,7 +169,8 @@ namespace lighter
         }
 
         /**
-         * @brief Converts a possibly-negative integer index into `[0, dimension)`.
+         * @brief Converts a possibly-negative integer index into `[0,
+         * dimension)`.
          *
          * Negative indices wrap once from the end of the axis
          * (`index += dimension`).
@@ -213,7 +214,8 @@ namespace lighter
          */
         struct NormalizedSlice
         {
-            /** @brief First selected index along the axis (valid if length > 0). */
+            /** @brief First selected index along the axis (valid if length >
+             * 0). */
             std::ptrdiff_t start;
 
             /** @brief Number of elements selected by the slice. */
@@ -331,7 +333,8 @@ namespace lighter
         /**
          * @brief Ensures at least one input axis remains to consume.
          * @param state Current indexing cursor.
-         * @throws std::out_of_range If `state.axis >= state.input_shape.size()`.
+         * @throws std::out_of_range If `state.axis >=
+         * state.input_shape.size()`.
          */
         void require_index_axis(const IndexingState& state)
         {

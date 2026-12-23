@@ -1,3 +1,5 @@
+#include <algorithm>
+#include <cstddef>
 #include <gtest/gtest.h>
 #include <lighter/autograd/no_grad.hpp>
 #include <lighter/core/tensor.hpp>
@@ -5,15 +7,13 @@
 #include <lighter/operations/reductions.hpp>
 #include <lighter/operations/transfer.hpp>
 #include <lighter/operations/views.hpp>
-
-#include <algorithm>
-#include <cstddef>
 #include <optional>
 #include <stdexcept>
 #include <vector>
 
 #ifdef LIGHTER_ENABLE_CUDA
 #include "memory/data_transfer.hpp"
+
 #include <lighter/backend/cuda/availability.hpp>
 #endif
 
@@ -82,8 +82,7 @@ namespace
         lighter::Tensor loss = (y * w).sum();
         loss.backward();
 
-        expect_grad(x, {2, 3}, device,
-                    {1.0f, 3.0f, 5.0f, 2.0f, 4.0f, 6.0f});
+        expect_grad(x, {2, 3}, device, {1.0f, 3.0f, 5.0f, 2.0f, 4.0f, 6.0f});
         expect_grad(w, {6}, device, {1.0f, 4.0f, 2.0f, 5.0f, 3.0f, 6.0f});
     }
 
@@ -97,15 +96,13 @@ namespace
         lighter::Tensor a = x[lighter::Slice{}, lighter::Slice{0, 4, 2}];
         // b = {{4, 2}, {8, 6}} (negative step)
         lighter::Tensor b =
-            x[lighter::Slice{},
-              lighter::Slice{std::nullopt, std::nullopt, -2}];
+            x[lighter::Slice{}, lighter::Slice{std::nullopt, std::nullopt, -2}];
         // c = {{6, 7}} (integer index + NewAxis + slice)
         lighter::Tensor c = x[1, lighter::NewAxis{}, lighter::Slice{1, 3}];
         // empty slice contributes zero gradient
         lighter::Tensor empty = x[lighter::Slice{}, lighter::Slice{2, 2}];
 
-        lighter::Tensor loss =
-            ((a * 2.0 + b * 3.0) * c).sum() + empty.sum();
+        lighter::Tensor loss = ((a * 2.0 + b * 3.0) * c).sum() + empty.sum();
         loss.backward();
 
         expect_grad(x, {2, 4}, device,
@@ -152,15 +149,14 @@ namespace
         lighter::Tensor loss = (b1 + b2 + b3).sum();
         loss.backward();
 
-        expect_grad(x, {2, 3}, device,
-                    {5.5f, 5.5f, 5.5f, 5.5f, 5.5f, 5.5f});
+        expect_grad(x, {2, 3}, device, {5.5f, 5.5f, 5.5f, 5.5f, 5.5f, 5.5f});
     }
 
     void test_pipeline_errors(lighter::Device device)
     {
         // Backward on tensor that does not require gradients
-        lighter::Tensor untracked(
-            std::vector<float>{1.0f, 2.0f, 3.0f, 4.0f}, {2, 2}, device, false);
+        lighter::Tensor untracked(std::vector<float>{1.0f, 2.0f, 3.0f, 4.0f},
+                                  {2, 2}, device, false);
         lighter::Tensor untracked_loss = untracked.sum();
         EXPECT_THROW(untracked_loss.backward(), std::runtime_error);
         EXPECT_THROW(untracked.backward(lighter::Tensor::ones_like(untracked)),
@@ -175,8 +171,8 @@ namespace
         EXPECT_THROW(empty.backward(), std::invalid_argument);
 
         // Explicit backward with mismatched shape or dtype
-        EXPECT_THROW(x.backward(lighter::Tensor::ones({4}, lighter::DType::FLOAT32,
-                                                      device)),
+        EXPECT_THROW(x.backward(lighter::Tensor::ones(
+                         {4}, lighter::DType::FLOAT32, device)),
                      std::invalid_argument);
         EXPECT_THROW(x.backward(lighter::Tensor::ones(
                          {2, 2}, lighter::DType::FLOAT64, device)),
@@ -294,8 +290,7 @@ TEST(AutogradPipelineTest, CrossDeviceBackwardError)
 
     lighter::Tensor x_cpu(std::vector<float>{1.0f, 2.0f, 3.0f, 4.0f}, {2, 2},
                           lighter::Device::CPU, true);
-    lighter::Tensor grad_cuda =
-        lighter::Tensor::ones({2, 2}, lighter::DType::FLOAT32,
-                              lighter::Device::CUDA);
+    lighter::Tensor grad_cuda = lighter::Tensor::ones(
+        {2, 2}, lighter::DType::FLOAT32, lighter::Device::CUDA);
     EXPECT_THROW(x_cpu.backward(grad_cuda), std::invalid_argument);
 }

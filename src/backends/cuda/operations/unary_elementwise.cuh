@@ -43,10 +43,10 @@ namespace lighter::cuda
     } // namespace detail
 
     template <typename T, typename Op>
-    void unary_elementwise(
-        const T* input, T* output,
-        lighter::detail::OffsetCalculator<2> offset_calculator,
-        std::size_t numel, Op op)
+    void
+    unary_elementwise(const T* input, T* output,
+                      lighter::detail::OffsetCalculator<2> offset_calculator,
+                      std::size_t numel, Op op)
     {
         detail::launch_unary_kernel(input, output, offset_calculator, numel,
                                     op);

@@ -940,10 +940,10 @@ TEST(TensorTest, ReshapeNonContiguousViewAndCopyFallback)
         lighter::TensorTestAccess::make_view(backing, {2, 3}, {4, 1}, 1);
 
     // Compatible with non-contiguous strides: returns view
-    const lighter::Tensor view_compatible =
-        lighter::reshape(gapped, {2, 1, 3});
+    const lighter::Tensor view_compatible = lighter::reshape(gapped, {2, 1, 3});
     EXPECT_EQ(view_compatible.shape(), (std::vector<std::size_t>{2, 1, 3}));
-    EXPECT_EQ(view_compatible.strides(), (std::vector<std::ptrdiff_t>{4, 3, 1}));
+    EXPECT_EQ(view_compatible.strides(),
+              (std::vector<std::ptrdiff_t>{4, 3, 1}));
     EXPECT_EQ(view_compatible.data(), gapped.data());
 
     // Incompatible with non-contiguous strides: copies elements logically

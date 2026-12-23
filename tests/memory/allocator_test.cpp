@@ -1,9 +1,8 @@
-#include <lighter/core/device.hpp>
-#include <lighter/memory/allocator.hpp>
-
 #include "backends/cpu/allocator.hpp"
 
 #include <gtest/gtest.h>
+#include <lighter/core/device.hpp>
+#include <lighter/memory/allocator.hpp>
 
 TEST(CPUAllocatorTest, AllocateZeroReturnsNull)
 {
@@ -32,26 +31,23 @@ TEST(CPUAllocatorTest, SingletonInstanceIsStable)
 
 TEST(AllocatorDispatchTest, CPUDispatchReturnsCPUAllocator)
 {
-    auto& allocator = lighter::memory::Allocator::instance(lighter::Device::CPU);
+    auto& allocator =
+        lighter::memory::Allocator::instance(lighter::Device::CPU);
     EXPECT_NE(&allocator, nullptr);
-    EXPECT_EQ(
-        &allocator,
-        &lighter::memory::cpu::CPUAllocator::instance());
+    EXPECT_EQ(&allocator, &lighter::memory::cpu::CPUAllocator::instance());
 }
 
 #ifndef LIGHTER_ENABLE_CUDA
 TEST(AllocatorDispatchTest, CUDADispatchReportsDisabledSupport)
 {
-    EXPECT_THROW(
-        lighter::memory::Allocator::instance(lighter::Device::CUDA),
-        std::runtime_error);
+    EXPECT_THROW(lighter::memory::Allocator::instance(lighter::Device::CUDA),
+                 std::runtime_error);
 }
 #endif
 
 TEST(AllocatorDispatchTest, InvalidDeviceThrows)
 {
     EXPECT_THROW(
-        lighter::memory::Allocator::instance(
-            static_cast<lighter::Device>(-1)),
+        lighter::memory::Allocator::instance(static_cast<lighter::Device>(-1)),
         std::invalid_argument);
 }

@@ -206,12 +206,12 @@ namespace lighter::autograd::detail
 
             return {
                 should_compute_input_grad(0) ?
-                    std::optional<Tensor>(sum_to_input_shape(
-                        (*rhs_) * (*grad), lhs_shape_)) :
+                    std::optional<Tensor>(
+                        sum_to_input_shape((*rhs_) * (*grad), lhs_shape_)) :
                     std::nullopt,
                 should_compute_input_grad(1) ?
-                    std::optional<Tensor>(sum_to_input_shape(
-                        (*lhs_) * (*grad), rhs_shape_)) :
+                    std::optional<Tensor>(
+                        sum_to_input_shape((*lhs_) * (*grad), rhs_shape_)) :
                     std::nullopt,
             };
         }
@@ -278,8 +278,8 @@ namespace lighter::autograd::detail
 
             return {
                 should_compute_input_grad(0) ?
-                    std::optional<Tensor>(sum_to_input_shape(
-                        (*grad) / (*rhs_), lhs_shape_)) :
+                    std::optional<Tensor>(
+                        sum_to_input_shape((*grad) / (*rhs_), lhs_shape_)) :
                     std::nullopt,
                 should_compute_input_grad(1) ?
                     std::optional<Tensor>(sum_to_input_shape(
@@ -356,12 +356,11 @@ namespace lighter::autograd::detail
 
             const Tensor lhs = lhs_->unpack();
             return {
-                need_lhs ?
-                    std::optional<Tensor>(sum_to_input_shape(
-                        (*grad) * rhs_->unpack() *
-                            pow(lhs, rhs_->unpack() - 1.0),
-                        lhs_shape_)) :
-                    std::nullopt,
+                need_lhs ? std::optional<Tensor>(sum_to_input_shape(
+                               (*grad) * rhs_->unpack() *
+                                   pow(lhs, rhs_->unpack() - 1.0),
+                               lhs_shape_)) :
+                           std::nullopt,
                 need_rhs ?
                     std::optional<Tensor>(sum_to_input_shape(
                         (*grad) * result_->unpack() * log(lhs), rhs_shape_)) :

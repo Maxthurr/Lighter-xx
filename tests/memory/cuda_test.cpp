@@ -1,7 +1,7 @@
 #include "backends/cuda/allocator.cuh"
 
-#include <lighter/core/device.hpp>
 #include <gtest/gtest.h>
+#include <lighter/core/device.hpp>
 
 #ifdef LIGHTER_ENABLE_CUDA
 #include <cuda_runtime.h>
@@ -13,7 +13,7 @@ namespace
         int count = 0;
         return cudaGetDeviceCount(&count) == cudaSuccess && count > 0;
     }
-}
+} // namespace
 
 TEST(CUDAAllocatorTest, ZeroSizeReturnsNull)
 {

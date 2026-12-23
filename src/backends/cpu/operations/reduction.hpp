@@ -115,33 +115,32 @@ namespace lighter::cpu
         const tbb::blocked_range<std::size_t> range(
             0, out_numel, constants::binary_elementwise_grain_size);
 
-        tbb::parallel_for(
-            range, [&](const tbb::blocked_range<std::size_t>& subrange) {
-                for (std::size_t out_idx = subrange.begin();
-                     out_idx != subrange.end(); ++out_idx)
+        tbb::parallel_for(range, [&](const tbb::blocked_range<std::size_t>&
+                                         subrange) {
+            for (std::size_t out_idx = subrange.begin();
+                 out_idx != subrange.end(); ++out_idx)
+            {
+                const auto [out_offset, in_base_offset] =
+                    out_offset_calc(out_idx);
+
+                T best_val = input[in_base_offset + reduce_offset_calc(0)[0]];
+                std::int64_t best_idx = 0;
+
+                for (std::size_t r_idx = 1; r_idx < reduce_numel; ++r_idx)
                 {
-                    const auto [out_offset, in_base_offset] =
-                        out_offset_calc(out_idx);
-
-                    T best_val =
-                        input[in_base_offset + reduce_offset_calc(0)[0]];
-                    std::int64_t best_idx = 0;
-
-                    for (std::size_t r_idx = 1; r_idx < reduce_numel; ++r_idx)
+                    const T candidate =
+                        input[in_base_offset + reduce_offset_calc(r_idx)[0]];
+                    if (op.is_better(candidate, best_val))
                     {
-                        const T candidate =
-                            input[in_base_offset + reduce_offset_calc(r_idx)[0]];
-                        if (op.is_better(candidate, best_val))
-                        {
-                            best_val = candidate;
-                            best_idx = static_cast<std::int64_t>(r_idx);
-                        }
+                        best_val = candidate;
+                        best_idx = static_cast<std::int64_t>(r_idx);
                     }
-
-                    values[out_offset] = best_val;
-                    indices[out_offset] = best_idx;
                 }
-            });
+
+                values[out_offset] = best_val;
+                indices[out_offset] = best_idx;
+            }
+        });
     }
 
     /** @brief Scatters `grad` into `output` at `indices` along a single

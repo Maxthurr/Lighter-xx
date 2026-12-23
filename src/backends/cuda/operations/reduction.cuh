@@ -151,10 +151,10 @@ namespace lighter::cuda
         }
 
         template <typename T, typename Op>
-        __global__ void
-        reduce_scalar_kernel(const T* input, T* output,
-                             lighter::detail::OffsetCalculator<2> in_offset_calc,
-                             std::size_t in_numel, Op op)
+        __global__ void reduce_scalar_kernel(
+            const T* input, T* output,
+            lighter::detail::OffsetCalculator<2> in_offset_calc,
+            std::size_t in_numel, Op op)
         {
             std::size_t in_idx = blockIdx.x * blockDim.x + threadIdx.x;
             const std::size_t stride = blockDim.x * gridDim.x;
@@ -247,9 +247,8 @@ namespace lighter::cuda
             {
                 T other_val{};
                 if constexpr (std::is_same_v<T, bool>)
-                    other_val =
-                        __shfl_down_sync(0xFFFFFFFFu, val ? 1u : 0u, offset) !=
-                        0;
+                    other_val = __shfl_down_sync(0xFFFFFFFFu, val ? 1u : 0u,
+                                                 offset) != 0;
                 else if constexpr (sizeof(T) < 4)
                     other_val = static_cast<T>(__shfl_down_sync(
                         0xFFFFFFFFu, static_cast<int>(val), offset));
@@ -433,11 +432,11 @@ namespace lighter::cuda
     /** @brief Single-dimension CUDA extremum reduction writing both values and
      *         first-occurrence `int64` indices. */
     template <typename T, typename Op>
-    void reduce_with_index(
-        const T* input, T* values, std::int64_t* indices,
-        lighter::detail::OffsetCalculator<2> out_offset_calc,
-        lighter::detail::OffsetCalculator<1> reduce_offset_calc,
-        std::size_t out_numel, std::size_t reduce_numel, Op op)
+    void
+    reduce_with_index(const T* input, T* values, std::int64_t* indices,
+                      lighter::detail::OffsetCalculator<2> out_offset_calc,
+                      lighter::detail::OffsetCalculator<1> reduce_offset_calc,
+                      std::size_t out_numel, std::size_t reduce_numel, Op op)
     {
         constexpr unsigned int threads = constants::operation_threads_per_block;
 

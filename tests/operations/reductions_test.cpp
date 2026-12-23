@@ -1,17 +1,17 @@
+#include <algorithm>
+#include <cstddef>
 #include <gtest/gtest.h>
 #include <lighter/autograd/no_grad.hpp>
 #include <lighter/core/tensor.hpp>
 #include <lighter/operations/arithmetic.hpp>
 #include <lighter/operations/reductions.hpp>
 #include <lighter/operations/views.hpp>
-
-#include <algorithm>
-#include <cstddef>
 #include <stdexcept>
 #include <vector>
 
 #ifdef LIGHTER_ENABLE_CUDA
 #include "memory/data_transfer.hpp"
+
 #include <lighter/backend/cuda/availability.hpp>
 #endif
 
@@ -32,9 +32,9 @@ namespace
 #ifdef LIGHTER_ENABLE_CUDA
         else
         {
-            lighter::memory::transfer_data(
-                result.data(), result.device(), actual.data(),
-                lighter::Device::CPU, expected.size() * sizeof(float));
+            lighter::memory::transfer_data(result.data(), result.device(),
+                                           actual.data(), lighter::Device::CPU,
+                                           expected.size() * sizeof(float));
         }
 #endif
         for (std::size_t i = 0; i < expected.size(); ++i)
@@ -127,9 +127,8 @@ namespace
         // Errors
         EXPECT_THROW(lighter::sum(tensor, 2), std::invalid_argument);
         EXPECT_THROW(lighter::sum(tensor, -3), std::invalid_argument);
-        EXPECT_THROW(
-            lighter::sum(tensor, std::vector<std::ptrdiff_t>{0, -2}),
-            std::invalid_argument);
+        EXPECT_THROW(lighter::sum(tensor, std::vector<std::ptrdiff_t>{0, -2}),
+                     std::invalid_argument);
     }
 
     void test_sum_to(lighter::Device device)
@@ -166,8 +165,7 @@ namespace
         expect_values(squeezed, {10.0f, 20.0f, 30.0f});
 
         // Invalid target shapes
-        EXPECT_THROW(lighter::sum_to(matrix, {1, 2, 3}),
-                     std::invalid_argument);
+        EXPECT_THROW(lighter::sum_to(matrix, {1, 2, 3}), std::invalid_argument);
         EXPECT_THROW(lighter::sum_to(matrix, {2, 2}), std::invalid_argument);
         EXPECT_THROW(lighter::sum_to(matrix, {2}), std::invalid_argument);
     }
@@ -195,9 +193,8 @@ namespace
             device);
         a.requires_grad_(true);
         lighter::Tensor row_sum = lighter::sum(a, 0); // shape {3}
-        row_sum.backward(
-            lighter::Tensor(std::vector<float>{10.0f, 20.0f, 30.0f}, {3},
-                            device));
+        row_sum.backward(lighter::Tensor(
+            std::vector<float>{10.0f, 20.0f, 30.0f}, {3}, device));
         ASSERT_TRUE(a.grad().has_value());
         expect_values(*a.grad(), {10.0f, 20.0f, 30.0f, 10.0f, 20.0f, 30.0f});
 
@@ -302,9 +299,8 @@ namespace
         // Invalid dims throw
         EXPECT_THROW(lighter::mean(tensor, 2), std::invalid_argument);
         EXPECT_THROW(lighter::mean(tensor, -3), std::invalid_argument);
-        EXPECT_THROW(
-            lighter::mean(tensor, std::vector<std::ptrdiff_t>{0, -2}),
-            std::invalid_argument);
+        EXPECT_THROW(lighter::mean(tensor, std::vector<std::ptrdiff_t>{0, -2}),
+                     std::invalid_argument);
     }
 
     void test_mean_autograd(lighter::Device device)
@@ -329,9 +325,8 @@ namespace
             device);
         a.requires_grad_(true);
         lighter::Tensor row_mean = lighter::mean(a, 0); // shape {3}
-        row_mean.backward(
-            lighter::Tensor(std::vector<float>{10.0f, 20.0f, 30.0f}, {3},
-                            device));
+        row_mean.backward(lighter::Tensor(
+            std::vector<float>{10.0f, 20.0f, 30.0f}, {3}, device));
         ASSERT_TRUE(a.grad().has_value());
         expect_values(*a.grad(), {5.0f, 10.0f, 15.0f, 5.0f, 10.0f, 15.0f});
 

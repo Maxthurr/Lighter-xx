@@ -133,8 +133,8 @@ namespace lighter::autograd::detail
         {
             validate_grad_output(grad_output);
             const auto& grad = grad_output[0];
-            return {grad ? std::optional<Tensor>(
-                               (*grad) / (2.0 * result_.unpack())) :
+            return {grad ? std::optional<Tensor>((*grad) /
+                                                 (2.0 * result_.unpack())) :
                            std::nullopt};
         }
 

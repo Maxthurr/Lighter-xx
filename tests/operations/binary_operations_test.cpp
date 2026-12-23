@@ -1,19 +1,19 @@
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
 #include <gtest/gtest.h>
 #include <lighter/autograd/no_grad.hpp>
 #include <lighter/core/tensor.hpp>
 #include <lighter/operations/arithmetic.hpp>
 #include <lighter/operations/views.hpp>
-
-#include <algorithm>
-#include <cmath>
-#include <cstddef>
 #include <limits>
 #include <stdexcept>
 #include <vector>
 
 #ifdef LIGHTER_ENABLE_CUDA
-#include <lighter/backend/cuda/availability.hpp>
 #include "memory/data_transfer.hpp"
+
+#include <lighter/backend/cuda/availability.hpp>
 #endif
 
 namespace
@@ -31,9 +31,9 @@ namespace
 #ifdef LIGHTER_ENABLE_CUDA
         else
         {
-            lighter::memory::transfer_data(
-                result.data(), result.device(), actual.data(),
-                lighter::Device::CPU, expected.size() * sizeof(float));
+            lighter::memory::transfer_data(result.data(), result.device(),
+                                           actual.data(), lighter::Device::CPU,
+                                           expected.size() * sizeof(float));
         }
 #endif
         for (std::size_t i = 0; i < expected.size(); ++i)
@@ -54,9 +54,9 @@ namespace
 #ifdef LIGHTER_ENABLE_CUDA
         else
         {
-            lighter::memory::transfer_data(
-                result.data(), result.device(), actual.data(),
-                lighter::Device::CPU, expected.size() * sizeof(float));
+            lighter::memory::transfer_data(result.data(), result.device(),
+                                           actual.data(), lighter::Device::CPU,
+                                           expected.size() * sizeof(float));
         }
 #endif
         for (std::size_t i = 0; i < expected.size(); ++i)
@@ -87,18 +87,18 @@ namespace
     void test_broadcast(lighter::Device device)
     {
         const lighter::Tensor matrix(
-            std::vector<float>{1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f},
-            {2, 3}, device);
-        const lighter::Tensor row(std::vector<float>{10.0f, 20.0f, 30.0f},
-                                  {3}, device);
+            std::vector<float>{1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f}, {2, 3},
+            device);
+        const lighter::Tensor row(std::vector<float>{10.0f, 20.0f, 30.0f}, {3},
+                                  device);
         const lighter::Tensor result = lighter::add(matrix, row);
         EXPECT_EQ(result.shape(), (std::vector<std::size_t>{2, 3}));
         expect_values(result, {11.0f, 22.0f, 33.0f, 14.0f, 25.0f, 36.0f});
 
-        const lighter::Tensor column(std::vector<float>{100.0f, 200.0f},
-                                     {2, 1}, device);
-        expect_values(lighter::sub(matrix, column), {-99.0f, -98.0f, -97.0f,
-                                                     -196.0f, -195.0f, -194.0f});
+        const lighter::Tensor column(std::vector<float>{100.0f, 200.0f}, {2, 1},
+                                     device);
+        expect_values(lighter::sub(matrix, column),
+                      {-99.0f, -98.0f, -97.0f, -196.0f, -195.0f, -194.0f});
 
         const lighter::Tensor scalar(std::vector<float>{2.0f}, {1}, device);
         expect_values(lighter::mul(matrix, scalar),
@@ -120,10 +120,10 @@ namespace
                                      {1, 3}, device);
         expect_values(lighter::add(singleton, values), {9.0f, 10.0f, 11.0f});
 
-        const lighter::Tensor incompatible(std::vector<float>{1.0f, 2.0f},
-                                           {2}, device);
-        const lighter::Tensor other(std::vector<float>{1.0f, 2.0f, 3.0f},
-                                    {3}, device);
+        const lighter::Tensor incompatible(std::vector<float>{1.0f, 2.0f}, {2},
+                                           device);
+        const lighter::Tensor other(std::vector<float>{1.0f, 2.0f, 3.0f}, {3},
+                                    device);
         EXPECT_THROW(lighter::add(incompatible, other), std::invalid_argument);
     }
 
@@ -285,7 +285,7 @@ namespace
 
     void test_broadcast_autograd(lighter::Device device)
     {
-        const std::vector<float> matrix_values{2.0f, 4.0f, 6.0f,
+        const std::vector<float> matrix_values{2.0f, 4.0f,  6.0f,
                                                8.0f, 10.0f, 12.0f};
         const std::vector<float> column_values{2.0f, 4.0f};
         const std::vector<float> ones(6, 1.0f);
@@ -324,8 +324,7 @@ namespace
             auto rhs = column();
             auto output = lhs * rhs;
             backward_with_ones(output);
-            expect_values(*lhs.grad(), {2.0f, 2.0f, 2.0f,
-                                        4.0f, 4.0f, 4.0f});
+            expect_values(*lhs.grad(), {2.0f, 2.0f, 2.0f, 4.0f, 4.0f, 4.0f});
             expect_values(*rhs.grad(), {12.0f, 30.0f});
         }
         {
@@ -333,8 +332,7 @@ namespace
             auto rhs = column();
             auto output = lhs / rhs;
             backward_with_ones(output);
-            expect_values(*lhs.grad(), {0.5f, 0.5f, 0.5f,
-                                        0.25f, 0.25f, 0.25f});
+            expect_values(*lhs.grad(), {0.5f, 0.5f, 0.5f, 0.25f, 0.25f, 0.25f});
             expect_values(*rhs.grad(), {-3.0f, -1.875f});
         }
     }
@@ -372,8 +370,8 @@ namespace
 
     void test_scalar_inplace_and_autograd(lighter::Device device)
     {
-        lighter::Tensor tensor(std::vector<float>{2.0f, 4.0f, 6.0f, 8.0f}, {2, 2},
-                               device);
+        lighter::Tensor tensor(std::vector<float>{2.0f, 4.0f, 6.0f, 8.0f},
+                               {2, 2}, device);
         EXPECT_EQ(&(tensor += 3.0), &tensor);
         expect_values(tensor, {5.0f, 7.0f, 9.0f, 11.0f});
         EXPECT_EQ(tensor.version(), 1);
@@ -471,9 +469,9 @@ namespace
 #ifdef LIGHTER_ENABLE_CUDA
             else
             {
-                lighter::memory::transfer_data(t.data(), t.device(),
-                                               vals.data(), lighter::Device::CPU,
-                                               2 * sizeof(float));
+                lighter::memory::transfer_data(
+                    t.data(), t.device(), vals.data(), lighter::Device::CPU,
+                    2 * sizeof(float));
             }
 #endif
             EXPECT_TRUE(std::isnan(vals[0]));
@@ -520,8 +518,8 @@ namespace
 
         // Broadcasted max backward
         {
-            lighter::Tensor matrix(
-                std::vector<float>{1.0f, 5.0f, 3.0f, 2.0f}, {2, 2}, device);
+            lighter::Tensor matrix(std::vector<float>{1.0f, 5.0f, 3.0f, 2.0f},
+                                   {2, 2}, device);
             lighter::Tensor row(std::vector<float>{2.0f, 3.0f}, {2}, device);
             matrix.requires_grad_(true);
             row.requires_grad_(true);
@@ -546,25 +544,23 @@ namespace
         // Scalar overloads (free function and member)
         const lighter::Tensor small(std::vector<float>{1.0f, 2.0f, 3.0f, 4.0f},
                                     {4}, device);
-        expect_values_near(lighter::pow(small, 2.0),
-                           {1.0f, 4.0f, 9.0f, 16.0f});
+        expect_values_near(lighter::pow(small, 2.0), {1.0f, 4.0f, 9.0f, 16.0f});
         expect_values_near(small.pow(2.0), {1.0f, 4.0f, 9.0f, 16.0f});
-        expect_values_near(lighter::pow(2.0, small),
-                           {2.0f, 4.0f, 8.0f, 16.0f});
+        expect_values_near(lighter::pow(2.0, small), {2.0f, 4.0f, 8.0f, 16.0f});
 
         // Broadcasting
-        const lighter::Tensor matrix(
-            std::vector<float>{2.0f, 3.0f, 4.0f, 5.0f}, {2, 2}, device);
+        const lighter::Tensor matrix(std::vector<float>{2.0f, 3.0f, 4.0f, 5.0f},
+                                     {2, 2}, device);
         const lighter::Tensor row(std::vector<float>{2.0f, 3.0f}, {2}, device);
         const lighter::Tensor bcast = lighter::pow(matrix, row);
         EXPECT_EQ(bcast.shape(), (std::vector<std::size_t>{2, 2}));
         expect_values_near(bcast, {4.0f, 27.0f, 16.0f, 125.0f});
 
         // Edge cases
-        const lighter::Tensor edge_base(
-            std::vector<float>{0.0f, -2.0f, 5.0f}, {3}, device);
-        const lighter::Tensor edge_exp(
-            std::vector<float>{0.0f, 3.0f, 0.0f}, {3}, device);
+        const lighter::Tensor edge_base(std::vector<float>{0.0f, -2.0f, 5.0f},
+                                        {3}, device);
+        const lighter::Tensor edge_exp(std::vector<float>{0.0f, 3.0f, 0.0f},
+                                       {3}, device);
         expect_values_near(lighter::pow(edge_base, edge_exp),
                            {1.0f, -8.0f, 1.0f});
 
@@ -590,8 +586,8 @@ namespace
                                 device);
             lighter::Tensor rhs(std::vector<float>{3.0f, 2.0f, 0.5f}, {3},
                                 device);
-            const lighter::Tensor upstream(
-                std::vector<float>{1.0f, 2.0f, 4.0f}, {3}, device);
+            const lighter::Tensor upstream(std::vector<float>{1.0f, 2.0f, 4.0f},
+                                           {3}, device);
             lhs.requires_grad_(true);
             rhs.requires_grad_(true);
 
@@ -600,8 +596,7 @@ namespace
             ASSERT_TRUE(rhs.grad().has_value());
             expect_values_near(*lhs.grad(), {12.0f, 12.0f, 1.0f});
             expect_values_near(*rhs.grad(),
-                               {8.0f * std::log(2.0f),
-                                18.0f * std::log(3.0f),
+                               {8.0f * std::log(2.0f), 18.0f * std::log(3.0f),
                                 8.0f * std::log(4.0f)});
         }
 
@@ -632,15 +627,14 @@ namespace
             lighter::pow(2.0, rhs).sum().backward();
             ASSERT_TRUE(rhs.grad().has_value());
             expect_values_near(*rhs.grad(),
-                               {2.0f * std::log(2.0f),
-                                4.0f * std::log(2.0f),
+                               {2.0f * std::log(2.0f), 4.0f * std::log(2.0f),
                                 8.0f * std::log(2.0f)});
         }
 
         // Broadcasted pow backward
         {
-            lighter::Tensor matrix(
-                std::vector<float>{2.0f, 3.0f, 4.0f, 5.0f}, {2, 2}, device);
+            lighter::Tensor matrix(std::vector<float>{2.0f, 3.0f, 4.0f, 5.0f},
+                                   {2, 2}, device);
             lighter::Tensor row(std::vector<float>{2.0f, 3.0f}, {2}, device);
             matrix.requires_grad_(true);
             row.requires_grad_(true);

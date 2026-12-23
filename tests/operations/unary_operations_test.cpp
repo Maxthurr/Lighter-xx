@@ -1,17 +1,17 @@
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
 #include <gtest/gtest.h>
 #include <lighter/autograd/no_grad.hpp>
 #include <lighter/core/tensor.hpp>
 #include <lighter/operations/arithmetic.hpp>
 #include <lighter/operations/views.hpp>
-
-#include <algorithm>
-#include <cmath>
-#include <cstddef>
 #include <limits>
 #include <vector>
 
 #ifdef LIGHTER_ENABLE_CUDA
 #include "memory/data_transfer.hpp"
+
 #include <lighter/backend/cuda/availability.hpp>
 #endif
 
@@ -34,9 +34,9 @@ namespace
 #ifdef LIGHTER_ENABLE_CUDA
         else
         {
-            lighter::memory::transfer_data(
-                contig.data(), contig.device(), actual.data(),
-                lighter::Device::CPU, expected.size() * sizeof(float));
+            lighter::memory::transfer_data(contig.data(), contig.device(),
+                                           actual.data(), lighter::Device::CPU,
+                                           expected.size() * sizeof(float));
         }
 #endif
         for (std::size_t i = 0; i < expected.size(); ++i)
@@ -61,9 +61,9 @@ namespace
 #ifdef LIGHTER_ENABLE_CUDA
         else
         {
-            lighter::memory::transfer_data(
-                contig.data(), contig.device(), actual.data(),
-                lighter::Device::CPU, expected.size() * sizeof(float));
+            lighter::memory::transfer_data(contig.data(), contig.device(),
+                                           actual.data(), lighter::Device::CPU,
+                                           expected.size() * sizeof(float));
         }
 #endif
         for (std::size_t i = 0; i < expected.size(); ++i)
@@ -85,9 +85,9 @@ namespace
 #ifdef LIGHTER_ENABLE_CUDA
         else
         {
-            lighter::memory::transfer_data(
-                contig.data(), contig.device(), actual.data(),
-                lighter::Device::CPU, contig.size() * sizeof(float));
+            lighter::memory::transfer_data(contig.data(), contig.device(),
+                                           actual.data(), lighter::Device::CPU,
+                                           contig.size() * sizeof(float));
         }
 #endif
         return actual;
@@ -164,9 +164,8 @@ namespace
         lighter::Tensor c(std::vector<float>{1.0f, -2.0f, 3.0f}, {3}, device);
         c.requires_grad_(true);
         lighter::Tensor d = -(-c);
-        d.backward(
-            lighter::Tensor(std::vector<float>{2.0f, -3.0f, 7.0f}, {3},
-                            device));
+        d.backward(lighter::Tensor(std::vector<float>{2.0f, -3.0f, 7.0f}, {3},
+                                   device));
         ASSERT_TRUE(c.grad().has_value());
         expect_values(*c.grad(), {2.0f, -3.0f, 7.0f});
 
@@ -195,8 +194,8 @@ namespace
 
         // Sign preserves NaN and signed zeros
         const float nan = std::numeric_limits<float>::quiet_NaN();
-        const lighter::Tensor special(
-            std::vector<float>{-0.0f, +0.0f, nan}, {3}, device);
+        const lighter::Tensor special(std::vector<float>{-0.0f, +0.0f, nan},
+                                      {3}, device);
         const auto special_sign = read_values(lighter::sign(special));
         ASSERT_EQ(special_sign.size(), 3u);
         EXPECT_TRUE(std::signbit(special_sign[0]));
@@ -207,8 +206,7 @@ namespace
 
         expect_values(lighter::floor(x),
                       {-3.0f, -2.0f, -1.0f, 0.0f, 0.0f, 1.0f, 2.0f});
-        expect_values(x.floor(),
-                      {-3.0f, -2.0f, -1.0f, 0.0f, 0.0f, 1.0f, 2.0f});
+        expect_values(x.floor(), {-3.0f, -2.0f, -1.0f, 0.0f, 0.0f, 1.0f, 2.0f});
 
         expect_values(lighter::ceil(x),
                       {-2.0f, -1.0f, -0.0f, 0.0f, 1.0f, 2.0f, 3.0f});
@@ -216,13 +214,11 @@ namespace
 
         expect_values(lighter::round(x),
                       {-3.0f, -2.0f, -0.0f, 0.0f, 0.0f, 2.0f, 3.0f});
-        expect_values(x.round(),
-                      {-3.0f, -2.0f, -0.0f, 0.0f, 0.0f, 2.0f, 3.0f});
+        expect_values(x.round(), {-3.0f, -2.0f, -0.0f, 0.0f, 0.0f, 2.0f, 3.0f});
 
         expect_values(lighter::trunc(x),
                       {-2.0f, -1.0f, -0.0f, 0.0f, 0.0f, 1.0f, 2.0f});
-        expect_values(x.trunc(),
-                      {-2.0f, -1.0f, -0.0f, 0.0f, 0.0f, 1.0f, 2.0f});
+        expect_values(x.trunc(), {-2.0f, -1.0f, -0.0f, 0.0f, 0.0f, 1.0f, 2.0f});
 
         // Non-contiguous (transposed)
         const lighter::Tensor matrix(
@@ -249,9 +245,8 @@ namespace
         expect_values_near(
             lighter::log(pos_vals),
             {std::log(1.0f), std::log(2.0f), std::log(4.0f), std::log(9.0f)});
-        expect_values_near(
-            pos_vals.log(),
-            {std::log(1.0f), std::log(2.0f), std::log(4.0f), std::log(9.0f)});
+        expect_values_near(pos_vals.log(), {std::log(1.0f), std::log(2.0f),
+                                            std::log(4.0f), std::log(9.0f)});
 
         expect_values_near(
             lighter::exp(pos_vals),
@@ -273,23 +268,20 @@ namespace
         expect_values_near(
             lighter::sin(angles),
             {std::sin(-1.0f), std::sin(0.0f), std::sin(0.5f), std::sin(1.5f)});
-        expect_values_near(
-            angles.sin(),
-            {std::sin(-1.0f), std::sin(0.0f), std::sin(0.5f), std::sin(1.5f)});
+        expect_values_near(angles.sin(), {std::sin(-1.0f), std::sin(0.0f),
+                                          std::sin(0.5f), std::sin(1.5f)});
 
         expect_values_near(
             lighter::cos(angles),
             {std::cos(-1.0f), std::cos(0.0f), std::cos(0.5f), std::cos(1.5f)});
-        expect_values_near(
-            angles.cos(),
-            {std::cos(-1.0f), std::cos(0.0f), std::cos(0.5f), std::cos(1.5f)});
+        expect_values_near(angles.cos(), {std::cos(-1.0f), std::cos(0.0f),
+                                          std::cos(0.5f), std::cos(1.5f)});
 
         expect_values_near(lighter::tanh(angles),
                            {std::tanh(-1.0f), std::tanh(0.0f), std::tanh(0.5f),
                             std::tanh(1.5f)});
-        expect_values_near(angles.tanh(),
-                           {std::tanh(-1.0f), std::tanh(0.0f), std::tanh(0.5f),
-                            std::tanh(1.5f)});
+        expect_values_near(angles.tanh(), {std::tanh(-1.0f), std::tanh(0.0f),
+                                           std::tanh(0.5f), std::tanh(1.5f)});
 
         // 0-D scalar
         const lighter::Tensor scalar(std::vector<float>{4.0f}, {}, device);
@@ -313,8 +305,8 @@ namespace
 
     void test_unary_math_autograd(lighter::Device device)
     {
-        const lighter::Tensor upstream(
-            std::vector<float>{2.0f, -3.0f, 0.5f}, {3}, device);
+        const lighter::Tensor upstream(std::vector<float>{2.0f, -3.0f, 0.5f},
+                                       {3}, device);
 
         // abs: d/dx = sign(x)
         {
@@ -338,11 +330,21 @@ namespace
             ASSERT_TRUE(x.grad().has_value());
             expect_values(*x.grad(), {0.0f, 0.0f, 0.0f});
         };
-        check_zero_grad([](const lighter::Tensor& t) { return t.sign(); });
-        check_zero_grad([](const lighter::Tensor& t) { return t.floor(); });
-        check_zero_grad([](const lighter::Tensor& t) { return t.ceil(); });
-        check_zero_grad([](const lighter::Tensor& t) { return t.round(); });
-        check_zero_grad([](const lighter::Tensor& t) { return t.trunc(); });
+        check_zero_grad([](const lighter::Tensor& t) {
+            return t.sign();
+        });
+        check_zero_grad([](const lighter::Tensor& t) {
+            return t.floor();
+        });
+        check_zero_grad([](const lighter::Tensor& t) {
+            return t.ceil();
+        });
+        check_zero_grad([](const lighter::Tensor& t) {
+            return t.round();
+        });
+        check_zero_grad([](const lighter::Tensor& t) {
+            return t.trunc();
+        });
 
         // log: d/dx = 1 / x
         {
@@ -396,10 +398,9 @@ namespace
             x.requires_grad_(true);
             x.cos().backward(upstream);
             ASSERT_TRUE(x.grad().has_value());
-            expect_values_near(
-                *x.grad(),
-                {-2.0f * std::sin(-0.5f), 3.0f * std::sin(0.0f),
-                 -0.5f * std::sin(1.0f)});
+            expect_values_near(*x.grad(),
+                               {-2.0f * std::sin(-0.5f), 3.0f * std::sin(0.0f),
+                                -0.5f * std::sin(1.0f)});
         }
 
         // tanh: d/dx = 1 - tanh(x)^2
@@ -413,9 +414,8 @@ namespace
                 const float t = std::tanh(v);
                 return 1.0f - t * t;
             };
-            expect_values_near(
-                *x.grad(),
-                {2.0f * dt(-0.5f), -3.0f * dt(0.0f), 0.5f * dt(1.0f)});
+            expect_values_near(*x.grad(), {2.0f * dt(-0.5f), -3.0f * dt(0.0f),
+                                           0.5f * dt(1.0f)});
         }
 
         // Chained: exp(log(x)) has gradient 1

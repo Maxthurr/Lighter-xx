@@ -79,7 +79,8 @@ namespace lighter::autograd::detail
 
             Tensor expanded = *grad;
             for (const std::size_t dim : unsqueeze_dims_)
-                expanded = unsqueeze(expanded, static_cast<std::ptrdiff_t>(dim));
+                expanded =
+                    unsqueeze(expanded, static_cast<std::ptrdiff_t>(dim));
 
             return {Tensor::zeros(input_shape_, expanded.dtype(),
                                   expanded.device()) +
@@ -104,7 +105,8 @@ namespace lighter::autograd::detail
      * @param unsqueeze_dims Dropped axes to re-insert as size-1 dims before
      *                       broadcasting @p grad.
      * @param is_max `true` for `amax`/`max`, `false` for `amin`/`min`.
-     * @return Gradient tensor with the same shape, dtype, and device as @p input.
+     * @return Gradient tensor with the same shape, dtype, and device as @p
+     * input.
      */
     Tensor extremum_grad(const Tensor& input, const Tensor& grad,
                          const std::vector<std::ptrdiff_t>& dims,
@@ -125,11 +127,11 @@ namespace lighter::autograd::detail
          * @brief Constructs an extremum backward node.
          * @param input Forward input tensor whose version is captured.
          * @param dims Reduced dimensions from the forward pass.
-         * @param unsqueeze_dims Dropped axes (ascending) to re-insert as size-1.
+         * @param unsqueeze_dims Dropped axes (ascending) to re-insert as
+         * size-1.
          * @param is_max `true` for maximum, `false` for minimum.
          */
-        ExtremumBackward(const Tensor& input,
-                         std::vector<std::ptrdiff_t> dims,
+        ExtremumBackward(const Tensor& input, std::vector<std::ptrdiff_t> dims,
                          std::vector<std::size_t> unsqueeze_dims, bool is_max)
             : AutogradNode()
             , input_(input)
@@ -154,8 +156,8 @@ namespace lighter::autograd::detail
             if (!grad.has_value())
                 return {std::nullopt};
 
-            return {extremum_grad(input_, *grad, dims_, unsqueeze_dims_,
-                                  is_max_)};
+            return {
+                extremum_grad(input_, *grad, dims_, unsqueeze_dims_, is_max_)};
         }
 
     private:
@@ -196,11 +198,13 @@ namespace lighter::autograd::detail
      * Declared here and defined in `src/operations/reductions.cpp` so this
      * header does not pull CUDA headers into host-only translation units.
      *
-     * @param indices First-occurrence `DType::INT64` indices from the forward pass.
+     * @param indices First-occurrence `DType::INT64` indices from the forward
+     * pass.
      * @param grad Upstream gradient tensor.
      * @param input_shape Shape of the forward input tensor.
      * @param dim Normalized reduced dimension index.
-     * @param keepdim Whether `dim` was retained as size 1 in @p grad/@p indices.
+     * @param keepdim Whether `dim` was retained as size 1 in @p grad/@p
+     * indices.
      * @return Gradient tensor with shape @p input_shape.
      */
     Tensor extremum_dim_grad(const Tensor& indices, const Tensor& grad,
@@ -208,7 +212,8 @@ namespace lighter::autograd::detail
                              std::size_t dim, bool keepdim);
 
     /**
-     * @brief Backward node for single-dim `max(input, dim)` / `min(input, dim)`.
+     * @brief Backward node for single-dim `max(input, dim)` / `min(input,
+     * dim)`.
      *
      * Scatters the upstream gradient into a zero tensor at the saved winning
      * `indices` along `dim`.

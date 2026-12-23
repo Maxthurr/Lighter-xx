@@ -328,9 +328,9 @@ namespace lighter
         // Shared forward path for single-dim max and min (returns values and
         // first-occurrence indices, scatter backward).
         template <typename Op, typename BackwardNode>
-        ExtremumResult
-        reduce_extremum_with_index(const Tensor& input, std::ptrdiff_t raw_dim,
-                                   bool keepdim, Op op)
+        ExtremumResult reduce_extremum_with_index(const Tensor& input,
+                                                  std::ptrdiff_t raw_dim,
+                                                  bool keepdim, Op op)
         {
             const std::size_t dim = normalize_single_dim(input.ndim(), raw_dim);
             std::vector<bool> is_reduced(input.ndim(), false);
@@ -358,10 +358,10 @@ namespace lighter
 
         // Scatters grad into a zero tensor of input_shape at the saved winning
         // indices along dim (backward for single-dim max / min).
-        Tensor extremum_dim_grad_impl(
-            const Tensor& indices, const Tensor& grad,
-            const std::vector<std::size_t>& input_shape, std::size_t dim,
-            bool keepdim)
+        Tensor
+        extremum_dim_grad_impl(const Tensor& indices, const Tensor& grad,
+                               const std::vector<std::size_t>& input_shape,
+                               std::size_t dim, bool keepdim)
         {
             Tensor out =
                 Tensor::zeros(input_shape, grad.dtype(), grad.device());
@@ -552,7 +552,8 @@ namespace lighter
 
             Tensor expanded = grad;
             for (const std::size_t dim : unsqueeze_dims)
-                expanded = unsqueeze(expanded, static_cast<std::ptrdiff_t>(dim));
+                expanded =
+                    unsqueeze(expanded, static_cast<std::ptrdiff_t>(dim));
 
             return mask * (expanded / tie_count);
         }

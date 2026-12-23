@@ -1,14 +1,12 @@
 #include "memory/data_transfer.hpp"
 #include "memory/strided_copy.hpp"
 
+#include <cstddef>
+#include <exception>
+#include <gtest/gtest.h>
 #include <lighter/core/device.hpp>
 #include <lighter/core/dtype.hpp>
 #include <lighter/memory/storage.hpp>
-
-#include <gtest/gtest.h>
-
-#include <cstddef>
-#include <exception>
 #include <vector>
 
 #ifdef LIGHTER_ENABLE_CUDA
@@ -47,8 +45,8 @@ namespace
 
             lighter::memory::transfer_data(
                 test_case.source.data(), lighter::Device::CPU,
-                device_source.data(), device, test_case.source.size() *
-                                                   sizeof(float));
+                device_source.data(), device,
+                test_case.source.size() * sizeof(float));
 
             try
             {

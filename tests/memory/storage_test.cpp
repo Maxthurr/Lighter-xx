@@ -1,7 +1,6 @@
+#include <gtest/gtest.h>
 #include <lighter/core/device.hpp>
 #include <lighter/memory/storage.hpp>
-
-#include <gtest/gtest.h>
 
 TEST(StorageTest, ConstructsAllocatedCPUStorage)
 {
