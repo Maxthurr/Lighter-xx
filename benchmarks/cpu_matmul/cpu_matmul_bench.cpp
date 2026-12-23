@@ -147,6 +147,7 @@ namespace
 
         std::vector<float> c_basic(n * n, 0.0f);
         std::vector<float> c_tiled(n * n, 0.0f);
+        std::vector<float> c_reg(n * n, 0.0f);
 
         const Timing basic = measure(
             [&] {
@@ -162,22 +163,35 @@ namespace
             },
             cfg.warmup, cfg.iters);
 
+        const Timing reg = measure(
+            [&] {
+                lighter::cpu::matmul_2d_regblocked(a.data(), b.data(),
+                                                   c_reg.data(), n, n, n);
+            },
+            cfg.warmup, cfg.iters);
+
         float max_diff = 0.0f;
         for (std::size_t i = 0; i < n * n; ++i)
+        {
             max_diff = std::max(max_diff, std::abs(c_basic[i] - c_tiled[i]));
+            max_diff = std::max(max_diff, std::abs(c_basic[i] - c_reg[i]));
+        }
 
         const double flops = 2.0 * static_cast<double>(n) *
                              static_cast<double>(n) * static_cast<double>(n);
         const double basic_gflops = flops / (basic.avg_ms * 1e6);
         const double tiled_gflops = flops / (tiled.avg_ms * 1e6);
-        const double speedup = basic.avg_ms / tiled.avg_ms;
+        const double reg_gflops = flops / (reg.avg_ms * 1e6);
+        const double speedup = basic.avg_ms / reg.avg_ms;
 
         std::cout << std::setw(5) << n << "x" << std::setw(5) << std::left << n
                   << std::right << std::fixed << std::setprecision(2)
-                  << " | " << std::setw(8) << basic.avg_ms << " ms ("
-                  << std::setw(6) << basic_gflops << " GF/s)"
-                  << " | " << std::setw(8) << tiled.avg_ms << " ms ("
-                  << std::setw(6) << tiled_gflops << " GF/s)"
+                  << " | " << std::setw(7) << basic.avg_ms << " ms ("
+                  << std::setw(6) << basic_gflops << ")"
+                  << " | " << std::setw(7) << tiled.avg_ms << " ms ("
+                  << std::setw(6) << tiled_gflops << ")"
+                  << " | " << std::setw(7) << reg.avg_ms << " ms ("
+                  << std::setw(6) << reg_gflops << ")"
                   << " | " << std::setw(5) << speedup << "x"
                   << " | " << std::scientific << std::setprecision(1) << max_diff
                   << "\n";
@@ -217,10 +231,10 @@ int main(int argc, char** argv)
               << ", iters=" << cfg.iters << ", warmup=" << cfg.warmup
               << ", seed=" << cfg.seed << "\n\n";
 
-    std::cout << "Size        | matmul_2d (i-k-j)        | matmul_2d_tiled (64)     "
-                 "| Speedup | Max diff\n";
-    std::cout << "------------+--------------------------+--------------------------"
-                 "+---------+---------\n";
+    std::cout << "Size        | i-k-j (GF/s)        | tiled 64 (GF/s)     "
+                 "| regblock 4x16 (GF/s)| Reg/IKJ| Max diff\n";
+    std::cout << "------------+---------------------+---------------------"
+                 "+---------------------+--------+---------\n";
 
     for (const std::size_t n : make_sizes(cfg))
         bench_size(n, cfg);
