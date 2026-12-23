@@ -10,23 +10,33 @@
 namespace lighter
 {
     /**
-     * @brief Element-wise Rectified Linear Unit (`max(0, x)`).
+     * @brief Element-wise Rectified Linear Unit.
      * @param input Input tensor.
      * @return A newly allocated tensor with the same shape, dtype, and device
      *         as @p input.
      *
+     * \f[
+     *   \mathrm{ReLU}(x) = \max(0, x)
+     * \f]
+     *
      * Propagates `NaN` for floating-point operands. On backward, gradients are
-     * passed through where `x > 0` and set to `0` otherwise.
+     * passed through where \f$x > 0\f$ and set to \f$0\f$ otherwise.
      */
     Tensor relu(const Tensor& input);
 
     /**
-     * @brief Element-wise Leaky Rectified Linear Unit (`x` if `x > 0`, else
-     *        `alpha * x`).
+     * @brief Element-wise Leaky Rectified Linear Unit.
      * @param input Input tensor.
      * @param alpha Slope applied to negative inputs (defaults to `0.01`).
      * @return A newly allocated tensor with the same shape, dtype, and device
      *         as @p input.
+     *
+     * \f[
+     *   \mathrm{LeakyReLU}(x) = \begin{cases}
+     *     x & \text{if } x > 0 \\
+     *     \alpha x & \text{if } x \le 0
+     *   \end{cases}
+     * \f]
      *
      * Propagates `NaN` for floating-point operands. Returns elements unchanged
      * for `bool` and unsigned integer dtypes.
@@ -34,12 +44,18 @@ namespace lighter
     Tensor leaky_relu(const Tensor& input, double alpha = 0.01);
 
     /**
-     * @brief Element-wise Exponential Linear Unit (`x` if `x > 0`, else
-     *        `alpha * (exp(x) - 1)`).
+     * @brief Element-wise Exponential Linear Unit.
      * @param input Input tensor.
      * @param alpha Scale applied to negative inputs (defaults to `1.0`).
      * @return A newly allocated tensor with the same shape, dtype, and device
      *         as @p input.
+     *
+     * \f[
+     *   \mathrm{ELU}(x) = \begin{cases}
+     *     x & \text{if } x > 0 \\
+     *     \alpha (e^x - 1) & \text{if } x \le 0
+     *   \end{cases}
+     * \f]
      *
      * Uses `std::expm1` for accuracy near zero and propagates `NaN` for
      * floating-point operands. Returns elements unchanged for `bool` and
@@ -48,13 +64,18 @@ namespace lighter
     Tensor elu(const Tensor& input, double alpha = 1.0);
 
     /**
-     * @brief Element-wise logistic sigmoid (`1 / (1 + exp(-x))`).
+     * @brief Element-wise logistic sigmoid.
      * @param input Input tensor.
      * @return A newly allocated tensor with the same shape, dtype, and device
      *         as @p input.
      *
-     * Numerically stable across large positive and negative inputs. Non-floating
-     * dtypes are evaluated via `double` and cast back to @p input's dtype.
+     * \f[
+     *   \sigma(x) = \frac{1}{1 + e^{-x}}
+     * \f]
+     *
+     * Numerically stable across large positive and negative inputs.
+     * Non-floating dtypes are evaluated via `double` and cast back to @p
+     * input's dtype.
      */
     Tensor sigmoid(const Tensor& input);
 } // namespace lighter
