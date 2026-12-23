@@ -12,6 +12,10 @@ project(Lighter
 
 option(LIGHTER_ENABLE_CUDA "Enable the CUDA backend" ON)
 option(LIGHTER_BUILD_TESTS "Build unit tests" ON)
+option(LIGHTER_ENABLE_NATIVE_ARCH
+    "Compile CPU code with -march=native to use the widest available SIMD instructions"
+    ON
+)
 
 set(LIGHTER_CUDA_ARCHITECTURES native CACHE STRING
     "CUDA architectures to compile for (e.g. native, 86, or 86;89)"
@@ -58,6 +62,16 @@ target_compile_options(lighter_project_warnings
         "$<$<COMPILE_LANG_AND_ID:CUDA,NVIDIA>:-Xcompiler=-Wall,-Wextra,-Werror>"
         "$<$<COMPILE_LANG_AND_ID:CUDA,NVIDIA>:--Werror=all-warnings>"
 )
+
+if (LIGHTER_ENABLE_NATIVE_ARCH)
+    add_library(lighter_native_arch INTERFACE)
+    target_compile_options(lighter_native_arch
+        INTERFACE
+            "$<$<COMPILE_LANG_AND_ID:CXX,GNU,Clang,AppleClang>:-march=native>"
+            "$<$<COMPILE_LANG_AND_ID:CUDA,NVIDIA>:-Xcompiler=-march=native>"
+    )
+    target_link_libraries(lighter_base INTERFACE lighter_native_arch)
+endif()
 
 add_library(lighter_memory OBJECT
     src/memory/storage.cpp
