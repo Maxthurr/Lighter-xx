@@ -8,6 +8,7 @@
 #include "autograd/autograd_node.hpp"
 #include "autograd/saved_variable.hpp"
 
+#include <cstddef>
 #include <lighter/core/tensor.hpp>
 #include <lighter/operations/arithmetic.hpp>
 #include <optional>
@@ -124,5 +125,52 @@ namespace lighter::autograd::detail
 
     private:
         SavedVariable result_;
+    };
+
+    class SoftmaxBackward : public AutogradNode
+    {
+    public:
+        SoftmaxBackward(const Tensor& result, std::ptrdiff_t dim)
+            : AutogradNode()
+            , result_(result)
+            , dim_(dim)
+        {}
+
+        Gradients backward(const Gradients& grad_output) override
+        {
+            validate_grad_output(grad_output);
+            const auto& grad = grad_output[0];
+            if (!grad)
+                return {std::nullopt};
+            const Tensor s = result_.unpack();
+            return {s * (*grad - (*grad * s).sum(dim_, true))};
+        }
+
+    private:
+        SavedVariable result_;
+        std::ptrdiff_t dim_;
+    };
+
+    class LogSoftmaxBackward : public AutogradNode
+    {
+    public:
+        LogSoftmaxBackward(const Tensor& result, std::ptrdiff_t dim)
+            : AutogradNode()
+            , result_(result)
+            , dim_(dim)
+        {}
+
+        Gradients backward(const Gradients& grad_output) override
+        {
+            validate_grad_output(grad_output);
+            const auto& grad = grad_output[0];
+            if (!grad)
+                return {std::nullopt};
+            return {*grad - result_.unpack().exp() * grad->sum(dim_, true)};
+        }
+
+    private:
+        SavedVariable result_;
+        std::ptrdiff_t dim_;
     };
 } // namespace lighter::autograd::detail

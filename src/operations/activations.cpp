@@ -7,6 +7,7 @@
 #include "operations/detail/unary_elementwise.hpp"
 
 #include <cstddef>
+#include <lighter/autograd/no_grad.hpp>
 #include <lighter/operations/activations.hpp>
 #include <lighter/operations/reductions.hpp>
 #include <memory>
@@ -74,22 +75,40 @@ namespace lighter
 
     Tensor softmax(const Tensor& input, std::ptrdiff_t dim)
     {
-        // Shift by the max so exps's coefficients in `[0, 1)` to avoid
-        // overflows
-        Tensor shifted = input - input.amax(dim, true);
-        Tensor exps = shifted.exp();
-        Tensor sum_exps = exps.sum(dim, true);
+        Tensor result = [&] {
+            NoGrad guard;
 
-        // TODO Could be better adding a SoftmaxBackward node instead of relying
-        // TODO on existing nodes
-        return exps / sum_exps;
+            // Shift by the max so exps's coefficients in `[0, 1)` to avoid
+            // overflows
+            Tensor shifted = input - input.amax(dim, true);
+            Tensor exps = shifted.exp();
+            return exps / exps.sum(dim, true);
+        }();
+
+        attach_unary_grad_fn(result, input, [&result, dim] {
+            return std::make_shared<autograd::detail::SoftmaxBackward>(result,
+                                                                       dim);
+        });
+
+        return result;
     }
 
     Tensor log_softmax(const Tensor& input, std::ptrdiff_t dim)
     {
-        // Same as softmax reasoning
-        Tensor shifted = input - input.amax(dim, true);
-        return shifted - shifted.exp().sum(dim, true).log();
+        Tensor result = [&] {
+            NoGrad guard;
+
+            // Same as softmax reasoning
+            Tensor shifted = input - input.amax(dim, true);
+            return shifted - shifted.exp().sum(dim, true).log();
+        }();
+
+        attach_unary_grad_fn(result, input, [&result, dim] {
+            return std::make_shared<autograd::detail::LogSoftmaxBackward>(
+                result, dim);
+        });
+
+        return result;
     }
 
     namespace autograd::detail
