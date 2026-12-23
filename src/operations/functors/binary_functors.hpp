@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cmath>
+#include <cstddef>
 #include <lighter/macros.hpp>
 #include <type_traits>
 
@@ -30,6 +31,19 @@ namespace lighter::ops::detail
         }
     };
     LIGHTER_MAKE_BINARY_FUNCTOR(Div, /);
+
+    struct Pow
+    {
+        template <typename T>
+        LIGHTER_HOST_DEVICE T operator()(const T lhs, const T rhs) const
+        {
+            if constexpr (std::is_floating_point_v<T>)
+                return std::pow(lhs, rhs);
+            else
+                return static_cast<T>(std::pow(static_cast<double>(lhs),
+                                               static_cast<double>(rhs)));
+        }
+    };
 
     /** @brief Functor for element-wise maximum; propagates `NaN`. */
     struct Max

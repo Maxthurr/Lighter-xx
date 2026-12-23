@@ -188,6 +188,35 @@ namespace lighter
         return div(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
     }
 
+    Tensor pow(const Tensor& lhs, const Tensor& rhs)
+    {
+        Tensor result =
+            detail::binary_elementwise(lhs, rhs, ops::detail::Pow{});
+        attach_binary_grad_fn(result, lhs, rhs, [&] {
+            return std::make_shared<autograd::detail::PowBackward>(lhs, rhs);
+        });
+        return result;
+    }
+    Tensor pow(const Tensor& lhs, double rhs)
+    {
+        return pow(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
+    }
+
+    Tensor pow(double lhs, const Tensor& rhs)
+    {
+        return pow(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
+    }
+
+    Tensor Tensor::pow(const Tensor& exponent) const
+    {
+        return lighter::pow(*this, exponent);
+    }
+
+    Tensor Tensor::pow(double exponent) const
+    {
+        return lighter::pow(*this, exponent);
+    }
+
     Tensor max(const Tensor& lhs, const Tensor& rhs)
     {
         Tensor result =

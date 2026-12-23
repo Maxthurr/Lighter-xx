@@ -318,6 +318,77 @@ namespace lighter::autograd::detail
         std::optional<Tensor> rhs_;
     };
 
+    /**
+     * @brief Backward node for element-wise power (`pow(lhs, rhs)`).
+     *
+     * Computes:
+     * - `grad_lhs = grad_output * rhs * lhs^(rhs - 1)` when `lhs` requires grad
+     * - `grad_rhs = grad_output * lhs^rhs * log(lhs)` when `rhs` requires grad
+     *
+     * @note Recomputes `pow(lhs_, rhs_)` during backward instead of storing
+     *       the forward output to avoid a strong reference cycle with the
+     *       output tensor's `grad_fn`. Both operands and their version
+     *       counters are captured.
+     */
+    class PowBackward : public AutogradNode
+    {
+    public:
+        /**
+         * @brief Constructs a power backward node, saving both operands and
+         *        capturing their version counters.
+         * @param lhs Base operand from the forward power operation.
+         * @param rhs Exponent operand from the forward power operation.
+         */
+        PowBackward(const Tensor& lhs, const Tensor& rhs)
+            : AutogradNode()
+            , lhs_requires_grad_(lhs.requires_grad())
+            , rhs_requires_grad_(rhs.requires_grad())
+            , lhs_shape_(lhs.shape())
+            , rhs_shape_(rhs.shape())
+            , lhs_(lhs)
+            , rhs_(rhs)
+        {
+            save_tensor_version(AutogradTensorAccess::capture_version(lhs));
+            save_tensor_version(AutogradTensorAccess::capture_version(rhs));
+        }
+
+        /**
+         * @brief Computes power-rule gradients for each tracked operand.
+         * @param grad_output Single-element vector holding the output gradient.
+         * @return 0, 1, or 2 gradients matching the tracked operands in order.
+         * @throws std::logic_error If `grad_output.size() != output_count()`.
+         */
+        Gradients backward(const Gradients& grad_output) override
+        {
+            validate_grad_output(grad_output);
+
+            const auto& grad = grad_output[0];
+            Gradients result;
+            if (lhs_requires_grad_)
+                result.push_back(grad ?
+                                     std::optional<Tensor>(sum_to_input_shape(
+                                         (*grad) * rhs_ * pow(lhs_, rhs_ - 1.0),
+                                         lhs_shape_)) :
+                                     std::nullopt);
+            if (rhs_requires_grad_)
+                result.push_back(grad ?
+                                     std::optional<Tensor>(sum_to_input_shape(
+                                         (*grad) * pow(lhs_, rhs_) * log(lhs_),
+                                         rhs_shape_)) :
+                                     std::nullopt);
+
+            return result;
+        }
+
+    private:
+        bool lhs_requires_grad_;
+        bool rhs_requires_grad_;
+        std::vector<std::size_t> lhs_shape_;
+        std::vector<std::size_t> rhs_shape_;
+        Tensor lhs_;
+        Tensor rhs_;
+    };
+
     Tensor max_grad_mask(const Tensor& lhs, const Tensor& rhs);
     Tensor min_grad_mask(const Tensor& lhs, const Tensor& rhs);
 

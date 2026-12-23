@@ -434,6 +434,24 @@ namespace lighter
         Tensor exp() const;
         /** @brief Returns element-wise square root. */
         Tensor sqrt() const;
+        /**
+         * @brief Raises each element of this tensor to the corresponding element
+         *        of @p exponent.
+         * @param exponent Exponent tensor, broadcastable with this tensor.
+         * @return Result of @ref lighter::pow(const lighter::Tensor&,const
+         *         lighter::Tensor&).
+         * @throws std::invalid_argument If the operands have different dtypes
+         *         or devices, or their shapes cannot be broadcast together.
+         */
+        Tensor pow(const Tensor& exponent) const;
+        /**
+         * @brief Raises each element of this tensor to a scalar exponent.
+         * @param exponent Scalar exponent converted to this tensor's dtype.
+         * @return Result of @ref lighter::pow(const lighter::Tensor&,double).
+         * @throws std::invalid_argument If @p exponent cannot be represented in
+         *         this tensor's integer dtype.
+         */
+        Tensor pow(double exponent) const;
 
         /** @brief Returns element-wise sine. */
         Tensor sin() const;

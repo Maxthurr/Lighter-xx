@@ -40,6 +40,29 @@ namespace
             EXPECT_FLOAT_EQ(actual[i], expected[i]) << "index " << i;
     }
 
+    void expect_values_near(const lighter::Tensor& result,
+                            const std::vector<float>& expected,
+                            float tol = 1e-5f)
+    {
+        ASSERT_EQ(result.size(), expected.size());
+        std::vector<float> actual(expected.size());
+        if (result.device() == lighter::Device::CPU)
+        {
+            const auto* data = static_cast<const float*>(result.data());
+            std::copy(data, data + expected.size(), actual.begin());
+        }
+#ifdef LIGHTER_ENABLE_CUDA
+        else
+        {
+            lighter::memory::transfer_data(
+                result.data(), result.device(), actual.data(),
+                lighter::Device::CPU, expected.size() * sizeof(float));
+        }
+#endif
+        for (std::size_t i = 0; i < expected.size(); ++i)
+            EXPECT_NEAR(actual[i], expected[i], tol) << "index " << i;
+    }
+
     bool cuda_available()
     {
 #ifdef LIGHTER_ENABLE_CUDA
@@ -509,6 +532,141 @@ namespace
             expect_values(*row.grad(), {1.0f, 1.0f});
         }
     }
+
+    void test_pow(lighter::Device device)
+    {
+        const lighter::Tensor base(std::vector<float>{2.0f, 3.0f, 4.0f, 9.0f},
+                                   {4}, device);
+        const lighter::Tensor exp(std::vector<float>{3.0f, 2.0f, 0.5f, -0.5f},
+                                  {4}, device);
+        const std::vector<float> expected{8.0f, 9.0f, 2.0f, 1.0f / 3.0f};
+        expect_values_near(lighter::pow(base, exp), expected);
+        expect_values_near(base.pow(exp), expected);
+
+        // Scalar overloads (free function and member)
+        const lighter::Tensor small(std::vector<float>{1.0f, 2.0f, 3.0f, 4.0f},
+                                    {4}, device);
+        expect_values_near(lighter::pow(small, 2.0),
+                           {1.0f, 4.0f, 9.0f, 16.0f});
+        expect_values_near(small.pow(2.0), {1.0f, 4.0f, 9.0f, 16.0f});
+        expect_values_near(lighter::pow(2.0, small),
+                           {2.0f, 4.0f, 8.0f, 16.0f});
+
+        // Broadcasting
+        const lighter::Tensor matrix(
+            std::vector<float>{2.0f, 3.0f, 4.0f, 5.0f}, {2, 2}, device);
+        const lighter::Tensor row(std::vector<float>{2.0f, 3.0f}, {2}, device);
+        const lighter::Tensor bcast = lighter::pow(matrix, row);
+        EXPECT_EQ(bcast.shape(), (std::vector<std::size_t>{2, 2}));
+        expect_values_near(bcast, {4.0f, 27.0f, 16.0f, 125.0f});
+
+        // Edge cases
+        const lighter::Tensor edge_base(
+            std::vector<float>{0.0f, -2.0f, 5.0f}, {3}, device);
+        const lighter::Tensor edge_exp(
+            std::vector<float>{0.0f, 3.0f, 0.0f}, {3}, device);
+        expect_values_near(lighter::pow(edge_base, edge_exp),
+                           {1.0f, -8.0f, 1.0f});
+
+        const lighter::Tensor empty_a(std::vector<float>{}, {0, 2}, device);
+        const lighter::Tensor empty_b(std::vector<float>{1.0f, 2.0f}, {1, 2},
+                                      device);
+        const lighter::Tensor empty_out = lighter::pow(empty_a, empty_b);
+        EXPECT_EQ(empty_out.shape(), (std::vector<std::size_t>{0, 2}));
+        EXPECT_EQ(empty_out.size(), 0);
+
+        const lighter::Tensor bad_a(std::vector<float>{1.0f, 2.0f}, {2},
+                                    device);
+        const lighter::Tensor bad_b(std::vector<float>{1.0f, 2.0f, 3.0f}, {3},
+                                    device);
+        EXPECT_THROW(lighter::pow(bad_a, bad_b), std::invalid_argument);
+    }
+
+    void test_pow_autograd(lighter::Device device)
+    {
+        // Both operands require grad with non-trivial upstream gradient
+        {
+            lighter::Tensor lhs(std::vector<float>{2.0f, 3.0f, 4.0f}, {3},
+                                device);
+            lighter::Tensor rhs(std::vector<float>{3.0f, 2.0f, 0.5f}, {3},
+                                device);
+            const lighter::Tensor upstream(
+                std::vector<float>{1.0f, 2.0f, 4.0f}, {3}, device);
+            lhs.requires_grad_(true);
+            rhs.requires_grad_(true);
+
+            lighter::pow(lhs, rhs).backward(upstream);
+            ASSERT_TRUE(lhs.grad().has_value());
+            ASSERT_TRUE(rhs.grad().has_value());
+            expect_values_near(*lhs.grad(), {12.0f, 12.0f, 1.0f});
+            expect_values_near(*rhs.grad(),
+                               {8.0f * std::log(2.0f),
+                                18.0f * std::log(3.0f),
+                                8.0f * std::log(4.0f)});
+        }
+
+        // Only lhs requires grad (tensor and scalar exponent)
+        {
+            lighter::Tensor lhs(std::vector<float>{2.0f, 3.0f, 4.0f}, {3},
+                                device);
+            const lighter::Tensor rhs(std::vector<float>{3.0f, 2.0f, 1.0f}, {3},
+                                      device);
+            lhs.requires_grad_(true);
+            lighter::pow(lhs, rhs).sum().backward();
+            ASSERT_TRUE(lhs.grad().has_value());
+            expect_values_near(*lhs.grad(), {12.0f, 6.0f, 1.0f});
+
+            lighter::Tensor x(std::vector<float>{1.0f, 2.0f, 3.0f}, {3},
+                              device);
+            x.requires_grad_(true);
+            x.pow(2.0).sum().backward();
+            ASSERT_TRUE(x.grad().has_value());
+            expect_values_near(*x.grad(), {2.0f, 4.0f, 6.0f});
+        }
+
+        // Only rhs requires grad (scalar base)
+        {
+            lighter::Tensor rhs(std::vector<float>{1.0f, 2.0f, 3.0f}, {3},
+                                device);
+            rhs.requires_grad_(true);
+            lighter::pow(2.0, rhs).sum().backward();
+            ASSERT_TRUE(rhs.grad().has_value());
+            expect_values_near(*rhs.grad(),
+                               {2.0f * std::log(2.0f),
+                                4.0f * std::log(2.0f),
+                                8.0f * std::log(2.0f)});
+        }
+
+        // Broadcasted pow backward
+        {
+            lighter::Tensor matrix(
+                std::vector<float>{2.0f, 3.0f, 4.0f, 5.0f}, {2, 2}, device);
+            lighter::Tensor row(std::vector<float>{2.0f, 3.0f}, {2}, device);
+            matrix.requires_grad_(true);
+            row.requires_grad_(true);
+
+            lighter::pow(matrix, row).sum().backward();
+            ASSERT_TRUE(matrix.grad().has_value());
+            ASSERT_TRUE(row.grad().has_value());
+            EXPECT_EQ(matrix.grad()->shape(), (std::vector<std::size_t>{2, 2}));
+            EXPECT_EQ(row.grad()->shape(), (std::vector<std::size_t>{2}));
+            expect_values_near(*matrix.grad(), {4.0f, 27.0f, 8.0f, 75.0f});
+            expect_values_near(
+                *row.grad(),
+                {4.0f * std::log(2.0f) + 16.0f * std::log(4.0f),
+                 27.0f * std::log(3.0f) + 125.0f * std::log(5.0f)});
+        }
+
+        // NoGrad disables tracking
+        {
+            lighter::Tensor a(std::vector<float>{2.0f, 3.0f}, {2}, device);
+            a.requires_grad_(true);
+            lighter::NoGrad no_grad;
+            lighter::Tensor untracked = a.pow(3.0);
+            EXPECT_FALSE(untracked.requires_grad());
+            EXPECT_TRUE(untracked.is_leaf());
+        }
+    }
 } // namespace
 
 TEST(BinaryOperationsTest, CPUElementwiseArithmetic)
@@ -646,4 +804,28 @@ TEST(BinaryOperationsTest, CUDAMaxMinAutograd)
     if (!cuda_available())
         GTEST_SKIP() << "No CUDA device available or CUDA support is disabled";
     test_max_min_autograd(lighter::Device::CUDA);
+}
+
+TEST(BinaryOperationsTest, CPUPow)
+{
+    test_pow(lighter::Device::CPU);
+}
+
+TEST(BinaryOperationsTest, CUDAPow)
+{
+    if (!cuda_available())
+        GTEST_SKIP() << "No CUDA device available or CUDA support is disabled";
+    test_pow(lighter::Device::CUDA);
+}
+
+TEST(BinaryOperationsTest, CPUPowAutograd)
+{
+    test_pow_autograd(lighter::Device::CPU);
+}
+
+TEST(BinaryOperationsTest, CUDAPowAutograd)
+{
+    if (!cuda_available())
+        GTEST_SKIP() << "No CUDA device available or CUDA support is disabled";
+    test_pow_autograd(lighter::Device::CUDA);
 }

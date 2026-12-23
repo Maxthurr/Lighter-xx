@@ -359,6 +359,53 @@ namespace lighter
     }
 
     /**
+     * @brief Raises each element of the base tensor to the corresponding
+     *        element of the exponent tensor.
+     * @param lhs Base tensor.
+     * @param rhs Exponent tensor.
+     * @return A newly allocated tensor containing the element-wise power.
+     * @throws std::invalid_argument If the operands have different dtypes or
+     *         devices, or their shapes cannot be broadcast together.
+     *
+     * The operands use the same broadcasting rules as
+     * @ref lighter::add(const lighter::Tensor&,const lighter::Tensor&). The
+     * result keeps their dtype and device.
+     *
+     * Floating-point dtypes evaluate `std::pow(lhs, rhs)`. Non-floating dtypes
+     * are converted to `double`, evaluated with `std::pow`, and cast back to
+     * the operands' dtype.
+     */
+    Tensor pow(const Tensor& lhs, const Tensor& rhs);
+
+    /**
+     * @brief Raises each element of a tensor to a scalar exponent.
+     * @param lhs Base tensor.
+     * @param rhs Scalar exponent converted to @p lhs's dtype.
+     * @return A newly allocated tensor with @p lhs's shape, dtype, and device.
+     * @throws std::invalid_argument If @p rhs cannot be represented in @p
+     *         lhs's integer dtype.
+     *
+     * Floating-point dtypes evaluate `std::pow(lhs, rhs)`. Non-floating dtypes
+     * are converted to `double`, evaluated with `std::pow`, and cast back to
+     * @p lhs's dtype.
+     */
+    Tensor pow(const Tensor& lhs, double rhs);
+
+    /**
+     * @brief Raises a scalar base to each element of an exponent tensor.
+     * @param lhs Scalar base converted to @p rhs's dtype.
+     * @param rhs Exponent tensor.
+     * @return A newly allocated tensor with @p rhs's shape, dtype, and device.
+     * @throws std::invalid_argument If @p lhs cannot be represented in @p
+     *         rhs's integer dtype.
+     *
+     * Floating-point dtypes evaluate `std::pow(lhs, rhs)`. Non-floating dtypes
+     * are converted to `double`, evaluated with `std::pow`, and cast back to
+     * @p rhs's dtype.
+     */
+    Tensor pow(double lhs, const Tensor& rhs);
+
+    /**
      * @brief Computes the element-wise maximum of two tensors.
      * @param lhs Left operand.
      * @param rhs Right operand.
