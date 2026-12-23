@@ -63,4 +63,57 @@ namespace lighter::cpu
                 }
             });
     }
+
+    template <typename T>
+    void matmul_2d_tiled(const T* lhs, const T* rhs, T* output, std::size_t m,
+                         std::size_t k, std::size_t n)
+    {
+        if (m == 0 || n == 0)
+            return;
+        if (k == 0)
+        {
+            std::fill_n(output, m * n, T{0});
+            return;
+        }
+
+        constexpr std::size_t block = 64;
+        const tbb::blocked_range<std::size_t> range(0, m, block);
+
+        tbb::parallel_for(
+            range, [&](const tbb::blocked_range<std::size_t>& rows) {
+                const std::size_t i_begin = rows.begin();
+                const std::size_t i_end = rows.end();
+
+                for (std::size_t i = i_begin; i < i_end; ++i)
+                    for (std::size_t j = 0; j < n; ++j)
+                        output[i * n + j] = T{0};
+
+                for (std::size_t i0 = i_begin; i0 < i_end; i0 += block)
+                {
+                    const std::size_t i_max = std::min(i0 + block, i_end);
+
+                    for (std::size_t k0 = 0; k0 < k; k0 += block)
+                    {
+                        const std::size_t k_max = std::min(k0 + block, k);
+
+                        for (std::size_t j0 = 0; j0 < n; j0 += block)
+                        {
+                            const std::size_t j_max = std::min(j0 + block, n);
+
+                            for (std::size_t i = i0; i < i_max; i++)
+                            {
+                                for (std::size_t k_idx = k0; k_idx < k_max;
+                                     ++k_idx)
+                                {
+                                    const T a = lhs[i * k + k_idx];
+                                    for (std::size_t j = j0; j < j_max; ++j)
+                                        output[i * n + j] +=
+                                            a * rhs[k_idx * n + j];
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+    }
 } // namespace lighter::cpu
