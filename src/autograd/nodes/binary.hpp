@@ -7,6 +7,7 @@
 
 #include "autograd/autograd_node.hpp"
 #include "autograd/autograd_tensor_access.hpp"
+#include "autograd/saved_variable.hpp"
 
 #include <lighter/core/tensor.hpp>
 #include <lighter/operations/arithmetic.hpp>
@@ -300,31 +301,37 @@ namespace lighter::autograd::detail
      *
      * Computes:
      * - `grad_lhs = grad_output * rhs * lhs^(rhs - 1)` when `lhs` requires grad
-     * - `grad_rhs = grad_output * lhs^rhs * log(lhs)` when `rhs` requires grad
+     * - `grad_rhs = grad_output * result * log(lhs)` when `rhs` requires grad
      *
-     * @note Recomputes `pow(lhs_, rhs_)` during backward instead of storing
-     *       the forward output to avoid a strong reference cycle with the
-     *       output tensor's `grad_fn`. Both operands and their version
-     *       counters are captured.
+     * Always returns `{grad_lhs, grad_rhs}`, using `std::nullopt` for untracked
+     * slots.
+     *
+     * @note Uses @ref SavedVariable to retain only the tensors needed for each
+     *       active branch (`result_` is saved detached to avoid a reference
+     *       cycle with the output tensor's `grad_fn`).
      */
     class PowBackward : public AutogradNode
     {
     public:
         /**
-         * @brief Constructs a power backward node, saving both operands and
-         *        capturing their version counters.
+         * @brief Constructs a power backward node, saving only the tensors
+         *        needed for @ref backward() via @ref SavedVariable.
          * @param lhs Base operand from the forward power operation.
          * @param rhs Exponent operand from the forward power operation.
+         * @param power_result Output tensor from the forward power operation.
          */
-        PowBackward(const Tensor& lhs, const Tensor& rhs)
+        PowBackward(const Tensor& lhs, const Tensor& rhs,
+                    const Tensor& power_result)
             : AutogradNode()
             , lhs_shape_(lhs.shape())
             , rhs_shape_(rhs.shape())
-            , lhs_(lhs)
-            , rhs_(rhs)
         {
-            save_tensor_version(AutogradTensorAccess::capture_version(lhs));
-            save_tensor_version(AutogradTensorAccess::capture_version(rhs));
+            if (lhs.requires_grad() || rhs.requires_grad())
+                lhs_.emplace(lhs);
+            if (lhs.requires_grad())
+                rhs_.emplace(rhs);
+            if (rhs.requires_grad())
+                result_.emplace(power_result);
         }
 
         /**
@@ -332,6 +339,7 @@ namespace lighter::autograd::detail
          * @param grad_output Single-element vector holding the output gradient.
          * @return Two-element vector `{grad_lhs, grad_rhs}`.
          * @throws std::logic_error If `grad_output.size() != output_count()`.
+         * @throws std::runtime_error If any saved tensor was modified in place.
          */
         Gradients backward(const Gradients& grad_output) override
         {
@@ -341,14 +349,22 @@ namespace lighter::autograd::detail
             if (!grad)
                 return {std::nullopt, std::nullopt};
 
+            const bool need_lhs = should_compute_input_grad(0);
+            const bool need_rhs = should_compute_input_grad(1);
+            if (!need_lhs && !need_rhs)
+                return {std::nullopt, std::nullopt};
+
+            const Tensor lhs = lhs_->unpack();
             return {
-                should_compute_input_grad(0) ?
+                need_lhs ?
                     std::optional<Tensor>(sum_to_input_shape(
-                        (*grad) * rhs_ * pow(lhs_, rhs_ - 1.0), lhs_shape_)) :
+                        (*grad) * rhs_->unpack() *
+                            pow(lhs, rhs_->unpack() - 1.0),
+                        lhs_shape_)) :
                     std::nullopt,
-                should_compute_input_grad(1) ?
+                need_rhs ?
                     std::optional<Tensor>(sum_to_input_shape(
-                        (*grad) * pow(lhs_, rhs_) * log(lhs_), rhs_shape_)) :
+                        (*grad) * result_->unpack() * log(lhs), rhs_shape_)) :
                     std::nullopt,
             };
         }
@@ -356,8 +372,9 @@ namespace lighter::autograd::detail
     private:
         std::vector<std::size_t> lhs_shape_;
         std::vector<std::size_t> rhs_shape_;
-        Tensor lhs_;
-        Tensor rhs_;
+        std::optional<SavedVariable> lhs_;
+        std::optional<SavedVariable> rhs_;
+        std::optional<SavedVariable> result_;
     };
 
     Tensor max_grad_mask(const Tensor& lhs, const Tensor& rhs);

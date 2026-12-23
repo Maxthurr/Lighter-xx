@@ -189,7 +189,8 @@ namespace lighter
         Tensor result =
             detail::binary_elementwise(lhs, rhs, ops::detail::Pow{});
         attach_binary_grad_fn(result, lhs, rhs, [&] {
-            return std::make_shared<autograd::detail::PowBackward>(lhs, rhs);
+            return std::make_shared<autograd::detail::PowBackward>(lhs, rhs,
+                                                                   result);
         });
         return result;
     }

@@ -7,6 +7,7 @@
 
 #include "autograd/autograd_node.hpp"
 #include "autograd/autograd_tensor_access.hpp"
+#include "autograd/saved_variable.hpp"
 
 #include <lighter/core/tensor.hpp>
 #include <lighter/operations/arithmetic.hpp>
@@ -96,50 +97,49 @@ namespace lighter::autograd::detail
     };
 
     /** @brief Backward node for `exp(x)`; propagates `grad * exp(x)`. */
+    /** @brief Backward node for `exp(x)`; propagates `grad * result` using a
+     *         detached @ref SavedVariable of the forward output. */
     class ExpBackward : public AutogradNode
     {
     public:
-        explicit ExpBackward(const Tensor& input)
+        explicit ExpBackward(const Tensor& result)
             : AutogradNode()
-            , input_(input)
-        {
-            save_tensor_version(AutogradTensorAccess::capture_version(input));
-        }
+            , result_(result)
+        {}
 
         Gradients backward(const Gradients& grad_output) override
         {
             validate_grad_output(grad_output);
             const auto& grad = grad_output[0];
-            return {grad ? std::optional<Tensor>((*grad) * exp(input_)) :
+            return {grad ? std::optional<Tensor>((*grad) * result_.unpack()) :
                            std::nullopt};
         }
 
     private:
-        Tensor input_;
+        SavedVariable result_;
     };
 
-    /** @brief Backward node for `sqrt(x)`; propagates `grad / (2 * sqrt(x))`. */
+    /** @brief Backward node for `sqrt(x)`; propagates `grad / (2 * result)`
+     *         using a detached @ref SavedVariable of the forward output. */
     class SqrtBackward : public AutogradNode
     {
     public:
-        explicit SqrtBackward(const Tensor& input)
+        explicit SqrtBackward(const Tensor& result)
             : AutogradNode()
-            , input_(input)
-        {
-            save_tensor_version(AutogradTensorAccess::capture_version(input));
-        }
+            , result_(result)
+        {}
 
         Gradients backward(const Gradients& grad_output) override
         {
             validate_grad_output(grad_output);
             const auto& grad = grad_output[0];
-            return {grad ?
-                        std::optional<Tensor>((*grad) / (2.0 * sqrt(input_))) :
-                        std::nullopt};
+            return {grad ? std::optional<Tensor>(
+                               (*grad) / (2.0 * result_.unpack())) :
+                           std::nullopt};
         }
 
     private:
-        Tensor input_;
+        SavedVariable result_;
     };
 
     /** @brief Backward node for `sin(x)`; propagates `grad * cos(x)`. */
@@ -190,15 +190,15 @@ namespace lighter::autograd::detail
 
     /** @brief Backward node for `tanh(x)`; propagates
      *         `grad * (1 - tanh(x)^2)`. */
+    /** @brief Backward node for `tanh(x)`; propagates `grad * (1 - result^2)`
+     *         using a detached @ref SavedVariable of the forward output. */
     class TanhBackward : public AutogradNode
     {
     public:
-        explicit TanhBackward(const Tensor& input)
+        explicit TanhBackward(const Tensor& result)
             : AutogradNode()
-            , input_(input)
-        {
-            save_tensor_version(AutogradTensorAccess::capture_version(input));
-        }
+            , result_(result)
+        {}
 
         Gradients backward(const Gradients& grad_output) override
         {
@@ -206,11 +206,11 @@ namespace lighter::autograd::detail
             const auto& grad = grad_output[0];
             if (!grad)
                 return {std::nullopt};
-            const Tensor t = tanh(input_);
+            const Tensor t = result_.unpack();
             return {std::optional<Tensor>((*grad) * (1.0 - t * t))};
         }
 
     private:
-        Tensor input_;
+        SavedVariable result_;
     };
 } // namespace lighter::autograd::detail

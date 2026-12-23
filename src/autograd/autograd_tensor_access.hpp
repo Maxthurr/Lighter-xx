@@ -68,6 +68,13 @@ namespace lighter::autograd::detail
             return {version_counter, version_counter->count()};
         }
 
+        static Tensor detach_shallow(const Tensor& tensor)
+        {
+            Tensor detached(tensor);
+            detached.autograd_state_ = std::make_shared<AutogradState>();
+            return detached;
+        }
+
         static bool has_unique_storage(const Tensor& tensor) noexcept
         {
             return tensor.storage_.use_count() == 1;

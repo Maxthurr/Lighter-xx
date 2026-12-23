@@ -113,8 +113,8 @@ namespace lighter
     Tensor exp(const Tensor& input)
     {
         Tensor result = detail::unary_elementwise(input, ops::detail::Exp{});
-        attach_unary_grad_fn(result, input, [&input] {
-            return std::make_shared<autograd::detail::ExpBackward>(input);
+        attach_unary_grad_fn(result, input, [&result] {
+            return std::make_shared<autograd::detail::ExpBackward>(result);
         });
         return result;
     }
@@ -122,8 +122,8 @@ namespace lighter
     Tensor sqrt(const Tensor& input)
     {
         Tensor result = detail::unary_elementwise(input, ops::detail::Sqrt{});
-        attach_unary_grad_fn(result, input, [&input] {
-            return std::make_shared<autograd::detail::SqrtBackward>(input);
+        attach_unary_grad_fn(result, input, [&result] {
+            return std::make_shared<autograd::detail::SqrtBackward>(result);
         });
         return result;
     }
@@ -151,8 +151,8 @@ namespace lighter
     Tensor tanh(const Tensor& input)
     {
         Tensor result = detail::unary_elementwise(input, ops::detail::Tanh{});
-        attach_unary_grad_fn(result, input, [&input] {
-            return std::make_shared<autograd::detail::TanhBackward>(input);
+        attach_unary_grad_fn(result, input, [&result] {
+            return std::make_shared<autograd::detail::TanhBackward>(result);
         });
         return result;
     }
