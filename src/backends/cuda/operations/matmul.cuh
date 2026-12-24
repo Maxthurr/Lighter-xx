@@ -6,7 +6,6 @@
 #pragma once
 
 #include "backends/cuda/constants.cuh"
-#include "backends/cuda/utils/device_utils.cuh"
 
 #include <cstddef>
 #include <cstdint>
@@ -419,10 +418,9 @@ namespace lighter::cuda
 
         if constexpr (std::is_same_v<T, float>)
         {
-            const bool can_vec4 = (k % 4 == 0) && (n % 4 == 0) &&
-                                  detail::is_aligned_16(lhs) &&
-                                  detail::is_aligned_16(rhs) &&
-                                  detail::is_aligned_16(output);
+            const bool can_vec4 =
+                (k % 4 == 0) && (n % 4 == 0) && detail::is_aligned_16(lhs) &&
+                detail::is_aligned_16(rhs) && detail::is_aligned_16(output);
             if (can_vec4)
             {
                 if (m >= constants::matmul_large_tile_threshold &&
