@@ -18,6 +18,8 @@ namespace lighter::cuda
 {
     namespace detail
     {
+        /** @brief Baseline one-thread-per-output kernel kept as a correctness
+         *         reference and benchmark baseline. */
         template <typename T>
         __global__ void matmul_ikj(const T* LIGHTER_RESTRICT lhs,
                                    const T* LIGHTER_RESTRICT rhs,
@@ -37,6 +39,9 @@ namespace lighter::cuda
             output[row * n + col] = acc;
         }
 
+        /** @brief Shared-memory tiled kernel (one element per thread) that
+         *         cuts global reads by `TILE`x; kept for benchmarking and
+         *         comparison against register-tiled kernels. */
         template <typename T, unsigned int TILE>
         __global__ void matmul_tiled(const T* LIGHTER_RESTRICT lhs,
                                      const T* LIGHTER_RESTRICT rhs,
@@ -75,6 +80,9 @@ namespace lighter::cuda
                 output[row * n + col] = acc;
         }
 
+        /** @brief Cooperatively loads a `ROWS x COLS` global tile into shared
+         *         memory with zero-padding for out-of-bounds elements so the
+         *         inner compute loop needs no boundary checks. */
         template <typename T, unsigned int ROWS, unsigned int COLS>
         __device__ __forceinline__ void
         load_tile(const T* LIGHTER_RESTRICT src, T (&dst)[ROWS][COLS],
@@ -94,6 +102,10 @@ namespace lighter::cuda
             }
         }
 
+        /** @brief Cooperatively loads a `ROWS x COLS` global tile into shared
+         *         memory in transposed `[COLS][ROWS]` layout so global reads
+         *         stay coalesced while subsequent inner-loop reads of `lhs`
+         *         become contiguous. */
         template <typename T, unsigned int ROWS, unsigned int COLS>
         __device__ __forceinline__ void
         load_tile_transposed(const T* LIGHTER_RESTRICT src,
@@ -114,6 +126,9 @@ namespace lighter::cuda
             }
         }
 
+        /** @brief Accumulates `BK` outer products of each thread's `TM` rows
+         *         and `TN` columns into `acc` in registers, reusing `TM + TN`
+         *         shared-memory loads across `TM * TN` FMAs. */
         template <typename T, unsigned int BM, unsigned int BN, unsigned int BK,
                   unsigned int TM, unsigned int TN>
         __device__ __forceinline__ void
@@ -136,6 +151,9 @@ namespace lighter::cuda
             }
         }
 
+        /** @brief Writes each thread's `TM x TN` register accumulator back to
+         *         global `output` once after the `k` loop, guarding boundary
+         *         elements. */
         template <typename T, unsigned int BM, unsigned int BN, unsigned int TM,
                   unsigned int TN>
         __device__ __forceinline__ void
@@ -156,6 +174,9 @@ namespace lighter::cuda
             }
         }
 
+        /** @brief Generic 2-D register-tiled kernel used as the fallback for
+         *         non-`float` dtypes, unaligned pointers, or dimensions where
+         *         `k` or `n` is not divisible by 4. */
         template <typename T, unsigned int BM, unsigned int BN, unsigned int BK,
                   unsigned int TM, unsigned int TN>
         __global__ void matmul_register_tiled(const T* LIGHTER_RESTRICT lhs,
@@ -187,6 +208,10 @@ namespace lighter::cuda
             store_register_tile<T, BM, BN, TM, TN>(acc, output, m, n);
         }
 
+        /** @brief Vectorized `float4` (`LDG.E.128`) global-to-shared tile
+         *         loader for non-transposed tiles (`rhs`), cutting global load
+         *         instruction count by 4x. Requires 16-byte alignment and
+         *         `COLS % 4 == 0`. */
         template <unsigned int ROWS, unsigned int COLS>
         __device__ __forceinline__ void
         load_tile_float4(const float* LIGHTER_RESTRICT src,
@@ -212,6 +237,10 @@ namespace lighter::cuda
             }
         }
 
+        /** @brief Vectorized `float4` (`LDG.E.128`) loader that unpacks each
+         *         128-bit global load into transposed `[COLS][ROWS]` shared
+         *         memory for `lhs`. Requires 16-byte alignment and
+         *         `COLS % 4 == 0`. */
         template <unsigned int ROWS, unsigned int COLS>
         __device__ __forceinline__ void load_tile_transposed_float4(
             const float* LIGHTER_RESTRICT src, float (&dst)[COLS][ROWS],
@@ -239,6 +268,10 @@ namespace lighter::cuda
             }
         }
 
+        /** @brief Vectorized `float4` (`STG.E.128`) store of each thread's
+         *         `TM x TN` register tile to global `output`, cutting global
+         *         store instructions by 4x. Requires 16-byte alignment and
+         *         `TN % 4 == 0`. */
         template <unsigned int BM, unsigned int BN, unsigned int TM,
                   unsigned int TN>
         __device__ __forceinline__ void
@@ -269,6 +302,10 @@ namespace lighter::cuda
             }
         }
 
+        /** @brief Variant of @ref outer_product_accumulate using explicit
+         *         `float4` (`LDS.128`) shared-memory loads. Faster for small
+         *         register tiles (`TM <= 4 && TN <= 4`), where register
+         *         pressure and bank conflicts remain low. */
         template <unsigned int BM, unsigned int BN, unsigned int BK,
                   unsigned int TM, unsigned int TN>
         __device__ __forceinline__ void
