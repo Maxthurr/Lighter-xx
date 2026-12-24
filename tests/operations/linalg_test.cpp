@@ -1,0 +1,278 @@
+#include <gtest/gtest.h>
+#include <lighter/core/tensor.hpp>
+#include <lighter/operations/linalg.hpp>
+#include <lighter/operations/views.hpp>
+
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <stdexcept>
+#include <vector>
+
+#ifdef LIGHTER_ENABLE_CUDA
+#include "memory/data_transfer.hpp"
+#include <lighter/backend/cuda/availability.hpp>
+#endif
+
+namespace
+{
+    template <typename T>
+    std::vector<T> read_values(const lighter::Tensor& result)
+    {
+        const lighter::Tensor contig =
+            result.is_contiguous() ? result : result.copy();
+        std::vector<T> actual(contig.size());
+        if (contig.size() == 0)
+            return actual;
+        if (contig.device() == lighter::Device::CPU)
+        {
+            const auto* data = static_cast<const T*>(contig.data());
+            std::copy(data, data + contig.size(), actual.begin());
+        }
+#ifdef LIGHTER_ENABLE_CUDA
+        else
+        {
+            lighter::memory::transfer_data(
+                contig.data(), contig.device(), actual.data(),
+                lighter::Device::CPU, contig.size() * sizeof(T));
+        }
+#endif
+        return actual;
+    }
+
+    template <typename T>
+    std::vector<T> ref_matmul(const std::vector<T>& a, const std::vector<T>& b,
+                              std::size_t m, std::size_t k, std::size_t n)
+    {
+        std::vector<T> c(m * n, T{0});
+        for (std::size_t i = 0; i < m; ++i)
+            for (std::size_t p = 0; p < k; ++p)
+                for (std::size_t j = 0; j < n; ++j)
+                    c[i * n + j] += a[i * k + p] * b[p * n + j];
+        return c;
+    }
+
+    void expect_near(const lighter::Tensor& result,
+                     const std::vector<float>& expected, float tol = 1e-4f)
+    {
+        const auto actual = read_values<float>(result);
+        ASSERT_EQ(actual.size(), expected.size());
+        for (std::size_t i = 0; i < expected.size(); ++i)
+            EXPECT_NEAR(actual[i], expected[i], tol) << "index " << i;
+    }
+
+    bool cuda_available()
+    {
+#ifdef LIGHTER_ENABLE_CUDA
+        return lighter::cuda::is_available();
+#else
+        return false;
+#endif
+    }
+
+    void test_basic_and_rectangular(lighter::Device device)
+    {
+        // (2, 3) @ (3, 2) -> (2, 2)
+        const std::vector<float> a_data{1, 2, 3, 4, 5, 6};
+        const std::vector<float> b_data{7, 8, 9, 10, 11, 12};
+        const lighter::Tensor a(a_data, {2, 3}, device);
+        const lighter::Tensor b(b_data, {3, 2}, device);
+        const lighter::Tensor c = lighter::matmul(a, b);
+        ASSERT_EQ(c.shape(), (std::vector<std::size_t>{2, 2}));
+        expect_near(c, {58, 64, 139, 154});
+        expect_near(a.matmul(b), {58, 64, 139, 154});
+        expect_near(a.mm(b), {58, 64, 139, 154});
+    }
+
+    void test_odd_tail_shapes(lighter::Device device)
+    {
+        // Non-multiple of 4, 6, 16 to exercise scalar fallback + tail loops
+        constexpr std::size_t m = 13;
+        constexpr std::size_t k = 19;
+        constexpr std::size_t n = 35;
+
+        std::vector<float> a_data(m * k);
+        std::vector<float> b_data(k * n);
+        for (std::size_t i = 0; i < a_data.size(); ++i)
+            a_data[i] =
+                static_cast<float>(static_cast<std::ptrdiff_t>(i % 7) - 3) *
+                0.5f;
+        for (std::size_t i = 0; i < b_data.size(); ++i)
+            b_data[i] =
+                static_cast<float>(static_cast<std::ptrdiff_t>(i % 5) - 2) *
+                0.25f;
+
+        const lighter::Tensor a(a_data, {m, k}, device);
+        const lighter::Tensor b(b_data, {k, n}, device);
+        const lighter::Tensor c = lighter::matmul(a, b);
+        ASSERT_EQ(c.shape(), (std::vector<std::size_t>{m, n}));
+        expect_near(c, ref_matmul(a_data, b_data, m, k, n));
+    }
+
+    void test_large_float_fast_path(lighter::Device device)
+    {
+        // Large enough to hit AVX2 packed 6x16 on CPU & float4 64x64 on CUDA
+        constexpr std::size_t m = 130;
+        constexpr std::size_t k = 128;
+        constexpr std::size_t n = 144;
+
+        std::vector<float> a_data(m * k);
+        std::vector<float> b_data(k * n);
+        for (std::size_t i = 0; i < a_data.size(); ++i)
+            a_data[i] =
+                static_cast<float>(static_cast<std::ptrdiff_t>(i % 11) - 5) *
+                0.1f;
+        for (std::size_t i = 0; i < b_data.size(); ++i)
+            b_data[i] =
+                static_cast<float>(static_cast<std::ptrdiff_t>(i % 9) - 4) *
+                0.1f;
+
+        const lighter::Tensor a(a_data, {m, k}, device);
+        const lighter::Tensor b(b_data, {k, n}, device);
+        const lighter::Tensor c = lighter::matmul(a, b);
+        ASSERT_EQ(c.shape(), (std::vector<std::size_t>{m, n}));
+        expect_near(c, ref_matmul(a_data, b_data, m, k, n), 1e-3f);
+    }
+
+    void test_non_contiguous_views(lighter::Device device)
+    {
+        const std::vector<float> a_data{1, 4, 2, 5, 3, 6}; // (3, 2)
+        const std::vector<float> b_data{7, 9, 11, 8, 10, 12}; // (2, 3)
+        const lighter::Tensor a(a_data, {3, 2}, device);
+        const lighter::Tensor b(b_data, {2, 3}, device);
+        // a.T() is (2, 3), b.T() is (3, 2)
+        const lighter::Tensor c = lighter::matmul(a.T(), b.T());
+        ASSERT_EQ(c.shape(), (std::vector<std::size_t>{2, 2}));
+        expect_near(c, {58, 64, 139, 154});
+        expect_near(a.T().matmul(b.T()), {58, 64, 139, 154});
+        expect_near(a.T().mm(b.T()), {58, 64, 139, 154});
+    }
+
+    void test_empty_dimensions(lighter::Device device)
+    {
+        // k == 0 fills output with zeros
+        const lighter::Tensor a0(std::vector<float>{}, {2, 0}, device);
+        const lighter::Tensor b0(std::vector<float>{}, {0, 3}, device);
+        const lighter::Tensor c0 = lighter::matmul(a0, b0);
+        ASSERT_EQ(c0.shape(), (std::vector<std::size_t>{2, 3}));
+        expect_near(c0, {0, 0, 0, 0, 0, 0}, 0.0f);
+
+        // m == 0
+        const lighter::Tensor am(std::vector<float>{}, {0, 3}, device);
+        const lighter::Tensor bm(std::vector<float>{1, 2, 3}, {3, 1}, device);
+        const lighter::Tensor cm = lighter::matmul(am, bm);
+        ASSERT_EQ(cm.shape(), (std::vector<std::size_t>{0, 1}));
+        EXPECT_EQ(cm.size(), 0u);
+    }
+
+    void test_other_dtypes(lighter::Device device)
+    {
+        // double
+        const std::vector<double> ad{1.0, 2.0, 3.0, 4.0};
+        const std::vector<double> bd{5.0, 6.0, 7.0, 8.0};
+        const lighter::Tensor a(ad, {2, 2}, device);
+        const lighter::Tensor b(bd, {2, 2}, device);
+        const auto cd = read_values<double>(lighter::matmul(a, b));
+        EXPECT_EQ(cd, (std::vector<double>{19.0, 22.0, 43.0, 50.0}));
+
+        // int32_t
+        const std::vector<std::int32_t> ai{1, 2, 3, 4};
+        const std::vector<std::int32_t> bi{2, 0, 1, 2};
+        const lighter::Tensor a_i(ai, {2, 2}, device);
+        const lighter::Tensor b_i(bi, {2, 2}, device);
+        const auto ci = read_values<std::int32_t>(lighter::matmul(a_i, b_i));
+        EXPECT_EQ(ci, (std::vector<std::int32_t>{4, 4, 10, 8}));
+    }
+} // namespace
+
+TEST(LinalgTest, BasicCPU)
+{
+    test_basic_and_rectangular(lighter::Device::CPU);
+}
+
+TEST(LinalgTest, OddTailShapesCPU)
+{
+    test_odd_tail_shapes(lighter::Device::CPU);
+}
+
+TEST(LinalgTest, LargeFloatCPU)
+{
+    test_large_float_fast_path(lighter::Device::CPU);
+}
+
+TEST(LinalgTest, NonContiguousViewsCPU)
+{
+    test_non_contiguous_views(lighter::Device::CPU);
+}
+
+TEST(LinalgTest, EmptyDimensionsCPU)
+{
+    test_empty_dimensions(lighter::Device::CPU);
+}
+
+TEST(LinalgTest, OtherDTypesCPU)
+{
+    test_other_dtypes(lighter::Device::CPU);
+}
+
+TEST(LinalgTest, RejectsInvalidInputs)
+{
+    const lighter::Tensor a(std::vector<float>{1, 2, 3, 4}, {2, 2});
+    const lighter::Tensor bad_k(std::vector<float>{1, 2, 3, 4, 5, 6}, {3, 2});
+    EXPECT_THROW(lighter::matmul(a, bad_k), std::invalid_argument);
+
+    const lighter::Tensor v(std::vector<float>{1, 2}, {2});
+    EXPECT_THROW(lighter::matmul(v, v), std::invalid_argument);
+
+    const lighter::Tensor ai(std::vector<std::int32_t>{1, 2, 3, 4}, {2, 2});
+    EXPECT_THROW(lighter::matmul(a, ai), std::invalid_argument);
+
+    const lighter::Tensor ab(std::vector<bool>{true, false, false, true},
+                             {2, 2});
+    EXPECT_THROW(lighter::matmul(ab, ab), std::invalid_argument);
+}
+
+#ifdef LIGHTER_ENABLE_CUDA
+TEST(LinalgTest, BasicCUDA)
+{
+    if (!cuda_available())
+        GTEST_SKIP() << "CUDA device unavailable";
+    test_basic_and_rectangular(lighter::Device::CUDA);
+}
+
+TEST(LinalgTest, OddTailShapesCUDA)
+{
+    if (!cuda_available())
+        GTEST_SKIP() << "CUDA device unavailable";
+    test_odd_tail_shapes(lighter::Device::CUDA);
+}
+
+TEST(LinalgTest, LargeFloatCUDA)
+{
+    if (!cuda_available())
+        GTEST_SKIP() << "CUDA device unavailable";
+    test_large_float_fast_path(lighter::Device::CUDA);
+}
+
+TEST(LinalgTest, NonContiguousViewsCUDA)
+{
+    if (!cuda_available())
+        GTEST_SKIP() << "CUDA device unavailable";
+    test_non_contiguous_views(lighter::Device::CUDA);
+}
+
+TEST(LinalgTest, EmptyDimensionsCUDA)
+{
+    if (!cuda_available())
+        GTEST_SKIP() << "CUDA device unavailable";
+    test_empty_dimensions(lighter::Device::CUDA);
+}
+
+TEST(LinalgTest, OtherDTypesCUDA)
+{
+    if (!cuda_available())
+        GTEST_SKIP() << "CUDA device unavailable";
+    test_other_dtypes(lighter::Device::CUDA);
+}
+#endif

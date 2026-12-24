@@ -497,6 +497,21 @@ namespace lighter
          * Tensor expanded = tensor[NewAxis{}];
          * @endcode
          */
+        /**
+         * @brief Computes the matrix product of this tensor and @p other.
+         * @param other Right-hand operand.
+         * @return Result of @ref lighter::matmul(const lighter::Tensor&,const
+         *         lighter::Tensor&).
+         */
+        Tensor matmul(const Tensor& other) const;
+        /**
+         * @brief Alias of @ref matmul(const lighter::Tensor&) const.
+         * @param other Right-hand operand.
+         * @return Result of @ref lighter::matmul(const lighter::Tensor&,const
+         *         lighter::Tensor&).
+         */
+        Tensor mm(const Tensor& other) const;
+
         template <typename... Indices>
         Tensor operator[](Indices&&... indices) const
             requires(sizeof...(Indices) > 0);
