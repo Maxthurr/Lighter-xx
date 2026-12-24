@@ -1,6 +1,9 @@
 /**
  * @file matmul.hpp
  * @brief CPU backend interface for matrix multiplication kernels.
+ *
+ * @note Some kernels in this file are not used in production dispatch and are
+ *       retained solely for benchmarking and reference.
  */
 
 #pragma once
@@ -22,8 +25,20 @@ namespace lighter::cpu
 {
     namespace detail
     {
-        /** @brief `mr x nr` register-blocked micro-kernel keeping `output`
-         *         accumulators in SIMD registers across `[k0, k_max)`. */
+        /**
+         * @brief `mr x nr` register-blocked micro-kernel keeping `output`
+         *        accumulators in SIMD registers across `[k0, k_max)`.
+         * @tparam T Scalar element type.
+         * @param lhs Contiguous `(m, k)` left operand.
+         * @param rhs Contiguous `(k, n)` right operand.
+         * @param output Contiguous `(m, n)` output buffer (accumulated into).
+         * @param k Shared inner dimension.
+         * @param n Number of columns in @p rhs and @p output.
+         * @param i Starting row index in @p lhs and @p output.
+         * @param j Starting column index in @p rhs and @p output.
+         * @param k0 Inclusive start of the `k` block.
+         * @param k_max Exclusive end of the `k` block.
+         */
         template <typename T>
         inline void matmul_microkernel_4x16(const T* LIGHTER_RESTRICT lhs,
                                             const T* LIGHTER_RESTRICT rhs,
@@ -61,8 +76,23 @@ namespace lighter::cpu
             }
         }
 
-        /** @brief Scalar/auto-vectorized `i-k-j` helper used for remainder
-         *         rows and columns that do not fill a micro-tile. */
+        /**
+         * @brief Scalar/auto-vectorized `i-k-j` helper used for remainder rows
+         *        and columns that do not fill a micro-tile (and the small
+         *        single-threaded fast path).
+         * @tparam T Scalar element type.
+         * @param lhs Contiguous `(m, k)` left operand.
+         * @param rhs Contiguous `(k, n)` right operand.
+         * @param output Contiguous `(m, n)` output buffer (accumulated into).
+         * @param k Shared inner dimension.
+         * @param n Number of columns in @p rhs and @p output.
+         * @param i_begin Inclusive start row.
+         * @param i_end Exclusive end row.
+         * @param k0 Inclusive start of the `k` block.
+         * @param k_max Exclusive end of the `k` block.
+         * @param j_begin Inclusive start column.
+         * @param j_end Exclusive end column.
+         */
         template <typename T>
         inline void matmul_tile_ikj(const T* LIGHTER_RESTRICT lhs,
                                     const T* LIGHTER_RESTRICT rhs,
@@ -85,8 +115,16 @@ namespace lighter::cpu
             }
         }
 
-        /** @brief Packs a `k_len x 16` strip of `rhs` into contiguous
-         *         row-major layout. */
+        /**
+         * @brief Packs a `k_len x 16` strip of `rhs` into contiguous row-major
+         *        layout.
+         * @param rhs Source `(k, n)` right operand.
+         * @param dst Destination contiguous buffer of size `k_len * 16`.
+         * @param n Row stride (columns) of @p rhs.
+         * @param k0 Starting row index in @p rhs.
+         * @param k_len Number of rows to pack.
+         * @param j Starting column index in @p rhs.
+         */
         inline void pack_rhs_16cols(const float* LIGHTER_RESTRICT rhs,
                                     float* LIGHTER_RESTRICT dst, std::size_t n,
                                     std::size_t k0, std::size_t k_len,
@@ -102,8 +140,16 @@ namespace lighter::cpu
             }
         }
 
-        /** @brief Packs a `6 x k_len` strip of `lhs` into transposed
-         *         `[k_len][6]` layout so `a0..a5` are contiguous per `p`. */
+        /**
+         * @brief Packs a `6 x k_len` strip of `lhs` into transposed
+         *        `[k_len][6]` layout so `a0..a5` are contiguous per `p`.
+         * @param lhs Source `(m, k)` left operand.
+         * @param dst Destination contiguous buffer of size `k_len * 6`.
+         * @param k Row stride (columns) of @p lhs.
+         * @param i Starting row index in @p lhs.
+         * @param k0 Starting column index in @p lhs.
+         * @param k_len Number of columns to pack.
+         */
         inline void pack_lhs_6rows_transposed(const float* LIGHTER_RESTRICT lhs,
                                               float* LIGHTER_RESTRICT dst,
                                               std::size_t k, std::size_t i,
@@ -122,8 +168,18 @@ namespace lighter::cpu
             }
         }
 
-        /** @brief Explicit AVX2+FMA `6x16` micro-kernel on packed
-         *         `pack_a[k_len][6]` and `pack_b[k_len][16]` buffers. */
+        /**
+         * @brief Explicit AVX2+FMA `6x16` micro-kernel on packed
+         *        `pack_a[k_len][6]` and `pack_b[k_len][16]` buffers.
+         * @param pack_a Packed transposed `lhs` strip (`k_len * 6`).
+         * @param pack_b Packed contiguous `rhs` strip (`k_len * 16`, 64-byte
+         *               aligned).
+         * @param output Contiguous `(m, n)` output buffer (accumulated into).
+         * @param n Number of columns in @p output.
+         * @param i Starting row index in @p output.
+         * @param j Starting column index in @p output.
+         * @param k_len Number of `k` steps to accumulate.
+         */
         inline void matmul_microkernel_6x16_avx2_packed(
             const float* LIGHTER_RESTRICT pack_a,
             const float* LIGHTER_RESTRICT pack_b,
@@ -203,6 +259,13 @@ namespace lighter::cpu
     /**
      * @brief TBB-parallelized `i-k-j` 2-D matrix multiplication (fast when
      *        `rhs` fits in L3 cache).
+     * @tparam T Scalar element type.
+     * @param lhs Contiguous `(m, k)` left operand.
+     * @param rhs Contiguous `(k, n)` right operand.
+     * @param output Contiguous `(m, n)` output buffer (overwritten).
+     * @param m Number of rows in @p lhs and @p output.
+     * @param k Shared inner dimension.
+     * @param n Number of columns in @p rhs and @p output.
      */
     template <typename T>
     void matmul_2d_ikj(const T* LIGHTER_RESTRICT lhs,
@@ -232,6 +295,15 @@ namespace lighter::cpu
     /**
      * @brief TBB-parallelized cache-blocked 2-D matrix multiplication (kept for
      *        benchmarking against register-blocked kernels).
+     * @note Unused in the project (not called by `matmul_2d` or
+     *       `matmul_batched`).
+     * @tparam T Scalar element type.
+     * @param lhs Contiguous `(m, k)` left operand.
+     * @param rhs Contiguous `(k, n)` right operand.
+     * @param output Contiguous `(m, n)` output buffer (overwritten).
+     * @param m Number of rows in @p lhs and @p output.
+     * @param k Shared inner dimension.
+     * @param n Number of columns in @p rhs and @p output.
      */
     template <typename T>
     void matmul_2d_tiled(const T* LIGHTER_RESTRICT lhs,
@@ -281,6 +353,13 @@ namespace lighter::cpu
      * @brief TBB-parallelized register-blocked (`4x16`) + cache-blocked 2-D
      *        matrix multiplication (generic fallback for non-`float` types and
      *        CPUs without AVX2+FMA).
+     * @tparam T Scalar element type.
+     * @param lhs Contiguous `(m, k)` left operand.
+     * @param rhs Contiguous `(k, n)` right operand.
+     * @param output Contiguous `(m, n)` output buffer (overwritten).
+     * @param m Number of rows in @p lhs and @p output.
+     * @param k Shared inner dimension.
+     * @param n Number of columns in @p rhs and @p output.
      */
     template <typename T>
     void matmul_2d_regblocked(const T* LIGHTER_RESTRICT lhs,
@@ -331,8 +410,14 @@ namespace lighter::cpu
 
     /**
      * @brief TBB-parallelized packed AVX2+FMA `6x16` matrix multiplication
-     * using a single shared `pack_b` buffer (`KC = 64`, `NC = 256`) packed once
-     *        per `(k0, j0)` tile and read by all TBB workers.
+     *        using a single shared `pack_b` buffer (`KC = 64`, `NC = 256`)
+     *        packed once per `(k0, j0)` tile and read by all TBB workers.
+     * @param lhs Contiguous `(m, k)` left operand.
+     * @param rhs Contiguous `(k, n)` right operand.
+     * @param output Contiguous `(m, n)` output buffer (overwritten).
+     * @param m Number of rows in @p lhs and @p output.
+     * @param k Shared inner dimension.
+     * @param n Number of columns in @p rhs and @p output.
      */
     inline void matmul_2d_packed_6x16_avx2(const float* LIGHTER_RESTRICT lhs,
                                            const float* LIGHTER_RESTRICT rhs,
@@ -402,9 +487,9 @@ namespace lighter::cpu
      *        `output = lhs @ rhs`.
      *
      * Dispatches `float` matrices on AVX2+FMA CPUs to
-     * @ref matmul_2d_packed_6x16_avx2; otherwise dispatches to
-     * @ref matmul_2d_regblocked when `rhs` exceeds
-     * `constants::matmul_tiled_rhs_threshold_bytes`, and to @ref matmul_2d_ikj
+     * `matmul_2d_packed_6x16_avx2`; otherwise dispatches to
+     * `matmul_2d_regblocked` when `rhs` exceeds
+     * `constants::matmul_tiled_rhs_threshold_bytes`, and to `matmul_2d_ikj`
      * for smaller matrices.
      *
      * \f[
@@ -462,7 +547,17 @@ namespace lighter::cpu
     /**
      * @brief Computes batched row-major contiguous matrix multiplication on
      *        CPU. Parallelizes across batch slices when each matrix is small,
-     *        and delegates large slices directly to @ref matmul_2d.
+     *        and delegates large slices directly to `matmul_2d`.
+     * @tparam T Scalar element type.
+     * @param lhs Base pointer to contiguous `lhs` storage.
+     * @param rhs Base pointer to contiguous `rhs` storage.
+     * @param output Base pointer to contiguous `(batch_count, m, n)` output.
+     * @param m Number of rows per matrix slice in @p lhs and @p output.
+     * @param k Shared inner dimension per slice.
+     * @param n Number of columns per matrix slice in @p rhs and @p output.
+     * @param batch_offset_calc Offset calculator mapping batch index to
+     *                          `{lhs_off, rhs_off}` element offsets.
+     * @param batch_count Number of matrices in the batch.
      */
     template <typename T>
     void matmul_batched(const T* LIGHTER_RESTRICT lhs,

@@ -14,8 +14,13 @@
 
 namespace lighter::autograd::detail
 {
-    /** @brief Returns a tensor with its last two axes swapped (defined in
-     *         `src/operations/linalg.cpp`). */
+    /**
+     * @brief Returns a tensor with its last two axes swapped (defined in
+     *        `src/operations/linalg.cpp`).
+     * @param tensor Input tensor with rank >= 2.
+     * @return Transposed view for 2-D inputs, or a contiguous copy with the
+     *         last two axes swapped for higher-rank inputs.
+     */
     Tensor matmul_swap_last2(const Tensor& tensor);
     /**
      * @brief Backward node for matrix multiplication (`lhs @ rhs`).

@@ -1,6 +1,9 @@
 /**
  * @file matmul.cuh
  * @brief CUDA backend interface for matrix multiplication kernels.
+ *
+ * @note Some kernels in this file are not used in production dispatch and are
+ *       retained solely for benchmarking and reference.
  */
 
 #pragma once
@@ -18,8 +21,19 @@ namespace lighter::cuda
 {
     namespace detail
     {
-        /** @brief Baseline one-thread-per-output kernel kept as a correctness
-         *         reference and benchmark baseline. */
+        /**
+         * @brief Baseline one-thread-per-output kernel kept as a correctness
+         *        reference and benchmark baseline.
+         * @note Unused in the project (not called by `matmul_2d` or
+         *       `matmul_batched`).
+         * @tparam T Scalar element type.
+         * @param lhs Device pointer to contiguous `(m, k)` left operand.
+         * @param rhs Device pointer to contiguous `(k, n)` right operand.
+         * @param output Device pointer to contiguous `(m, n)` output.
+         * @param m Number of rows in @p lhs and @p output.
+         * @param k Shared inner dimension.
+         * @param n Number of columns in @p rhs and @p output.
+         */
         template <typename T>
         __global__ void matmul_ikj(const T* LIGHTER_RESTRICT lhs,
                                    const T* LIGHTER_RESTRICT rhs,
@@ -39,9 +53,21 @@ namespace lighter::cuda
             output[row * n + col] = acc;
         }
 
-        /** @brief Shared-memory tiled kernel (one element per thread) that
-         *         cuts global reads by `TILE`x; kept for benchmarking and
-         *         comparison against register-tiled kernels. */
+        /**
+         * @brief Shared-memory tiled kernel (one element per thread) that cuts
+         *        global reads by `TILE`x; kept for benchmarking and comparison
+         *        against register-tiled kernels.
+         * @note Unused in the project (not called by `matmul_2d` or
+         *       `matmul_batched`).
+         * @tparam T Scalar element type.
+         * @tparam TILE Square shared-memory tile dimension.
+         * @param lhs Device pointer to contiguous `(m, k)` left operand.
+         * @param rhs Device pointer to contiguous `(k, n)` right operand.
+         * @param output Device pointer to contiguous `(m, n)` output.
+         * @param m Number of rows in @p lhs and @p output.
+         * @param k Shared inner dimension.
+         * @param n Number of columns in @p rhs and @p output.
+         */
         template <typename T, unsigned int TILE>
         __global__ void matmul_tiled(const T* LIGHTER_RESTRICT lhs,
                                      const T* LIGHTER_RESTRICT rhs,
@@ -80,9 +106,22 @@ namespace lighter::cuda
                 output[row * n + col] = acc;
         }
 
-        /** @brief Cooperatively loads a `ROWS x COLS` global tile into shared
-         *         memory with zero-padding for out-of-bounds elements so the
-         *         inner compute loop needs no boundary checks. */
+        /**
+         * @brief Cooperatively loads a `ROWS x COLS` global tile into shared
+         *        memory with zero-padding for out-of-bounds elements so the
+         *        inner compute loop needs no boundary checks.
+         * @tparam T Scalar element type.
+         * @tparam ROWS Number of rows in the tile.
+         * @tparam COLS Number of columns in the tile.
+         * @param src Source global matrix pointer.
+         * @param dst Destination shared-memory tile.
+         * @param g_row_base Starting row in @p src.
+         * @param g_col_base Starting column in @p src.
+         * @param src_rows Total rows in @p src.
+         * @param src_cols Total columns (row stride) in @p src.
+         * @param tid Flat thread ID within the block.
+         * @param num_threads Total threads in the block.
+         */
         template <typename T, unsigned int ROWS, unsigned int COLS>
         __device__ __forceinline__ void
         load_tile(const T* LIGHTER_RESTRICT src, T (&dst)[ROWS][COLS],
@@ -102,10 +141,23 @@ namespace lighter::cuda
             }
         }
 
-        /** @brief Cooperatively loads a `ROWS x COLS` global tile into shared
-         *         memory in transposed `[COLS][ROWS]` layout so global reads
-         *         stay coalesced while subsequent inner-loop reads of `lhs`
-         *         become contiguous. */
+        /**
+         * @brief Cooperatively loads a `ROWS x COLS` global tile into shared
+         *        memory in transposed `[COLS][ROWS]` layout so global reads
+         *        stay coalesced while subsequent inner-loop reads of `lhs`
+         *        become contiguous.
+         * @tparam T Scalar element type.
+         * @tparam ROWS Number of rows in the source tile.
+         * @tparam COLS Number of columns in the source tile.
+         * @param src Source global matrix pointer.
+         * @param dst Destination transposed shared-memory tile `[COLS][ROWS]`.
+         * @param g_row_base Starting row in @p src.
+         * @param g_col_base Starting column in @p src.
+         * @param src_rows Total rows in @p src.
+         * @param src_cols Total columns (row stride) in @p src.
+         * @param tid Flat thread ID within the block.
+         * @param num_threads Total threads in the block.
+         */
         template <typename T, unsigned int ROWS, unsigned int COLS>
         __device__ __forceinline__ void
         load_tile_transposed(const T* LIGHTER_RESTRICT src,
@@ -126,9 +178,20 @@ namespace lighter::cuda
             }
         }
 
-        /** @brief Accumulates `BK` outer products of each thread's `TM` rows
-         *         and `TN` columns into `acc` in registers, reusing `TM + TN`
-         *         shared-memory loads across `TM * TN` FMAs. */
+        /**
+         * @brief Accumulates `BK` outer products of each thread's `TM` rows
+         *        and `TN` columns into `acc` in registers, reusing `TM + TN`
+         *        shared-memory loads across `TM * TN` FMAs.
+         * @tparam T Scalar element type.
+         * @tparam BM Block tile row dimension.
+         * @tparam BN Block tile column dimension.
+         * @tparam BK Shared-memory inner tile dimension.
+         * @tparam TM Per-thread output rows.
+         * @tparam TN Per-thread output columns.
+         * @param tile_lhs Transposed `[BK][BM]` left shared-memory tile.
+         * @param tile_rhs Row-major `[BK][BN]` right shared-memory tile.
+         * @param acc Per-thread `[TM][TN]` register accumulator.
+         */
         template <typename T, unsigned int BM, unsigned int BN, unsigned int BK,
                   unsigned int TM, unsigned int TN>
         __device__ __forceinline__ void
@@ -151,9 +214,20 @@ namespace lighter::cuda
             }
         }
 
-        /** @brief Writes each thread's `TM x TN` register accumulator back to
-         *         global `output` once after the `k` loop, guarding boundary
-         *         elements. */
+        /**
+         * @brief Writes each thread's `TM x TN` register accumulator back to
+         *        global `output` once after the `k` loop, guarding boundary
+         *        elements.
+         * @tparam T Scalar element type.
+         * @tparam BM Block tile row dimension.
+         * @tparam BN Block tile column dimension.
+         * @tparam TM Per-thread output rows.
+         * @tparam TN Per-thread output columns.
+         * @param acc Per-thread `[TM][TN]` register accumulator.
+         * @param output Device pointer to contiguous `(m, n)` output.
+         * @param m Number of rows in @p output.
+         * @param n Number of columns in @p output.
+         */
         template <typename T, unsigned int BM, unsigned int BN, unsigned int TM,
                   unsigned int TN>
         __device__ __forceinline__ void
@@ -174,9 +248,23 @@ namespace lighter::cuda
             }
         }
 
-        /** @brief Generic 2-D register-tiled kernel used as the fallback for
-         *         non-`float` dtypes, unaligned pointers, or dimensions where
-         *         `k` or `n` is not divisible by 4. */
+        /**
+         * @brief Generic 2-D register-tiled kernel used as the fallback for
+         *        non-`float` dtypes, unaligned pointers, or dimensions where
+         *        `k` or `n` is not divisible by 4.
+         * @tparam T Scalar element type.
+         * @tparam BM Block tile row dimension.
+         * @tparam BN Block tile column dimension.
+         * @tparam BK Shared-memory inner tile dimension.
+         * @tparam TM Per-thread output rows.
+         * @tparam TN Per-thread output columns.
+         * @param lhs Device pointer to contiguous `(m, k)` left operand.
+         * @param rhs Device pointer to contiguous `(k, n)` right operand.
+         * @param output Device pointer to contiguous `(m, n)` output.
+         * @param m Number of rows in @p lhs and @p output.
+         * @param k Shared inner dimension.
+         * @param n Number of columns in @p rhs and @p output.
+         */
         template <typename T, unsigned int BM, unsigned int BN, unsigned int BK,
                   unsigned int TM, unsigned int TN>
         __global__ void matmul_register_tiled(const T* LIGHTER_RESTRICT lhs,
@@ -208,10 +296,22 @@ namespace lighter::cuda
             store_register_tile<T, BM, BN, TM, TN>(acc, output, m, n);
         }
 
-        /** @brief Vectorized `float4` (`LDG.E.128`) global-to-shared tile
-         *         loader for non-transposed tiles (`rhs`), cutting global load
-         *         instruction count by 4x. Requires 16-byte alignment and
-         *         `COLS % 4 == 0`. */
+        /**
+         * @brief Vectorized `float4` (`LDG.E.128`) global-to-shared tile loader
+         *        for non-transposed tiles (`rhs`), cutting global load
+         *        instruction count by 4x. Requires 16-byte alignment and
+         *        `COLS % 4 == 0`.
+         * @tparam ROWS Number of rows in the tile.
+         * @tparam COLS Number of columns in the tile (multiple of 4).
+         * @param src Source global matrix pointer.
+         * @param dst Destination shared-memory tile.
+         * @param g_row_base Starting row in @p src.
+         * @param g_col_base Starting column in @p src.
+         * @param src_rows Total rows in @p src.
+         * @param src_cols Total columns (row stride) in @p src.
+         * @param tid Flat thread ID within the block.
+         * @param num_threads Total threads in the block.
+         */
         template <unsigned int ROWS, unsigned int COLS>
         __device__ __forceinline__ void
         load_tile_float4(const float* LIGHTER_RESTRICT src,
@@ -237,10 +337,22 @@ namespace lighter::cuda
             }
         }
 
-        /** @brief Vectorized `float4` (`LDG.E.128`) loader that unpacks each
-         *         128-bit global load into transposed `[COLS][ROWS]` shared
-         *         memory for `lhs`. Requires 16-byte alignment and
-         *         `COLS % 4 == 0`. */
+        /**
+         * @brief Vectorized `float4` (`LDG.E.128`) loader that unpacks each
+         *        128-bit global load into transposed `[COLS][ROWS]` shared
+         *        memory for `lhs`. Requires 16-byte alignment and
+         *        `COLS % 4 == 0`.
+         * @tparam ROWS Number of rows in the source tile.
+         * @tparam COLS Number of columns in the source tile (multiple of 4).
+         * @param src Source global matrix pointer.
+         * @param dst Destination transposed shared-memory tile `[COLS][ROWS]`.
+         * @param g_row_base Starting row in @p src.
+         * @param g_col_base Starting column in @p src.
+         * @param src_rows Total rows in @p src.
+         * @param src_cols Total columns (row stride) in @p src.
+         * @param tid Flat thread ID within the block.
+         * @param num_threads Total threads in the block.
+         */
         template <unsigned int ROWS, unsigned int COLS>
         __device__ __forceinline__ void load_tile_transposed_float4(
             const float* LIGHTER_RESTRICT src, float (&dst)[COLS][ROWS],
@@ -268,10 +380,20 @@ namespace lighter::cuda
             }
         }
 
-        /** @brief Vectorized `float4` (`STG.E.128`) store of each thread's
-         *         `TM x TN` register tile to global `output`, cutting global
-         *         store instructions by 4x. Requires 16-byte alignment and
-         *         `TN % 4 == 0`. */
+        /**
+         * @brief Vectorized `float4` (`STG.E.128`) store of each thread's
+         *        `TM x TN` register tile to global `output`, cutting global
+         *        store instructions by 4x. Requires 16-byte alignment and
+         *        `TN % 4 == 0`.
+         * @tparam BM Block tile row dimension.
+         * @tparam BN Block tile column dimension.
+         * @tparam TM Per-thread output rows.
+         * @tparam TN Per-thread output columns (multiple of 4).
+         * @param acc Per-thread `[TM][TN]` register accumulator.
+         * @param output Device pointer to contiguous `(m, n)` output.
+         * @param m Number of rows in @p output.
+         * @param n Number of columns in @p output.
+         */
         template <unsigned int BM, unsigned int BN, unsigned int TM,
                   unsigned int TN>
         __device__ __forceinline__ void
@@ -302,10 +424,20 @@ namespace lighter::cuda
             }
         }
 
-        /** @brief Variant of @ref outer_product_accumulate using explicit
-         *         `float4` (`LDS.128`) shared-memory loads. Faster for small
-         *         register tiles (`TM <= 4 && TN <= 4`), where register
-         *         pressure and bank conflicts remain low. */
+        /**
+         * @brief Variant of `outer_product_accumulate` using explicit `float4`
+         *        (`LDS.128`) shared-memory loads. Faster for small register
+         *        tiles (`TM <= 4 && TN <= 4`), where register pressure and bank
+         *        conflicts remain low.
+         * @tparam BM Block tile row dimension.
+         * @tparam BN Block tile column dimension.
+         * @tparam BK Shared-memory inner tile dimension.
+         * @tparam TM Per-thread output rows (multiple of 4).
+         * @tparam TN Per-thread output columns (multiple of 4).
+         * @param tile_lhs Transposed `[BK][BM]` left shared-memory tile.
+         * @param tile_rhs Row-major `[BK][BN]` right shared-memory tile.
+         * @param acc Per-thread `[TM][TN]` register accumulator.
+         */
         template <unsigned int BM, unsigned int BN, unsigned int BK,
                   unsigned int TM, unsigned int TN>
         __device__ __forceinline__ void
@@ -336,9 +468,21 @@ namespace lighter::cuda
             }
         }
 
-        /** @brief `float4`-vectorized register-tiled kernel.
-         *         Requires 16-byte aligned pointers and `k % 4 == 0`,
-         *         `n % 4 == 0`. */
+        /**
+         * @brief `float4`-vectorized register-tiled kernel. Requires 16-byte
+         *        aligned pointers, `k % 4 == 0`, and `n % 4 == 0`.
+         * @tparam BM Block tile row dimension.
+         * @tparam BN Block tile column dimension.
+         * @tparam BK Shared-memory inner tile dimension.
+         * @tparam TM Per-thread output rows.
+         * @tparam TN Per-thread output columns.
+         * @param lhs Device pointer to contiguous `(m, k)` left operand.
+         * @param rhs Device pointer to contiguous `(k, n)` right operand.
+         * @param output Device pointer to contiguous `(m, n)` output.
+         * @param m Number of rows in @p lhs and @p output.
+         * @param k Shared inner dimension.
+         * @param n Number of columns in @p rhs and @p output.
+         */
         template <unsigned int BM, unsigned int BN, unsigned int BK,
                   unsigned int TM, unsigned int TN>
         __global__ void matmul_register_tiled_float4(
@@ -373,8 +517,26 @@ namespace lighter::cuda
             store_register_tile_float4<BM, BN, TM, TN>(acc, output, m, n);
         }
 
-        /** @brief Generic batched register-tiled kernel mapping one batch
-         *         slice per `blockIdx.z`. */
+        /**
+         * @brief Generic batched register-tiled kernel mapping one batch slice
+         *        per `blockIdx.z`.
+         * @tparam T Scalar element type.
+         * @tparam BM Block tile row dimension.
+         * @tparam BN Block tile column dimension.
+         * @tparam BK Shared-memory inner tile dimension.
+         * @tparam TM Per-thread output rows.
+         * @tparam TN Per-thread output columns.
+         * @param lhs Device pointer to base `lhs` storage.
+         * @param rhs Device pointer to base `rhs` storage.
+         * @param output Device pointer to contiguous `(batch_count, m, n)`
+         *               output.
+         * @param m Number of rows per matrix slice.
+         * @param k Shared inner dimension per slice.
+         * @param n Number of columns per matrix slice.
+         * @param batch_offset_calc Offset calculator mapping batch index to
+         *                          `{lhs_off, rhs_off}` element offsets.
+         * @param batch_base Starting batch index for this chunked launch.
+         */
         template <typename T, unsigned int BM, unsigned int BN, unsigned int BK,
                   unsigned int TM, unsigned int TN>
         __global__ void matmul_register_tiled_batched(
@@ -412,9 +574,26 @@ namespace lighter::cuda
             store_register_tile<T, BM, BN, TM, TN>(acc, output, m, n);
         }
 
-        /** @brief Batched `float4`-vectorized register-tiled kernel mapping one
-         *         batch slice per `blockIdx.z`. Requires 16-byte aligned slice
-         *         pointers, `k % 4 == 0`, and `n % 4 == 0`. */
+        /**
+         * @brief Batched `float4`-vectorized register-tiled kernel mapping one
+         *        batch slice per `blockIdx.z`. Requires 16-byte aligned slice
+         *        pointers, `k % 4 == 0`, and `n % 4 == 0`.
+         * @tparam BM Block tile row dimension.
+         * @tparam BN Block tile column dimension.
+         * @tparam BK Shared-memory inner tile dimension.
+         * @tparam TM Per-thread output rows.
+         * @tparam TN Per-thread output columns.
+         * @param lhs Device pointer to base `lhs` storage.
+         * @param rhs Device pointer to base `rhs` storage.
+         * @param output Device pointer to contiguous `(batch_count, m, n)`
+         *               output.
+         * @param m Number of rows per matrix slice.
+         * @param k Shared inner dimension per slice.
+         * @param n Number of columns per matrix slice.
+         * @param batch_offset_calc Offset calculator mapping batch index to
+         *                          `{lhs_off, rhs_off}` element offsets.
+         * @param batch_base Starting batch index for this chunked launch.
+         */
         template <unsigned int BM, unsigned int BN, unsigned int BK,
                   unsigned int TM, unsigned int TN>
         __global__ void matmul_register_tiled_float4_batched(
@@ -598,6 +777,17 @@ namespace lighter::cuda
      *
      * Automatically chunks launches when `batch_count` exceeds CUDA's
      * `maxGridSize[2]` (65,535).
+     *
+     * @tparam T Scalar element type.
+     * @param lhs Device pointer to base `lhs` storage.
+     * @param rhs Device pointer to base `rhs` storage.
+     * @param output Device pointer to contiguous `(batch_count, m, n)` output.
+     * @param m Number of rows per matrix slice in @p lhs and @p output.
+     * @param k Shared inner dimension per slice.
+     * @param n Number of columns per matrix slice in @p rhs and @p output.
+     * @param batch_offset_calc Offset calculator mapping batch index to
+     *                          `{lhs_off, rhs_off}` element offsets.
+     * @param batch_count Number of matrices in the batch.
      */
     template <typename T>
     void matmul_batched(const T* LIGHTER_RESTRICT lhs,
