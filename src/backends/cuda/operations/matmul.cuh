@@ -10,14 +10,17 @@
 
 #include <cstddef>
 #include <cuda_runtime.h>
+#include <lighter/macros.hpp>
 
 namespace lighter::cuda
 {
     namespace detail
     {
         template <typename T>
-        __global__ void matmul_ikj(const T* lhs, const T* rhs, T* output,
-                                   std::size_t m, std::size_t k, std::size_t n)
+        __global__ void matmul_ikj(const T* LIGHTER_RESTRICT lhs,
+                                   const T* LIGHTER_RESTRICT rhs,
+                                   T* LIGHTER_RESTRICT output, std::size_t m,
+                                   std::size_t k, std::size_t n)
         {
             const std::size_t col = blockIdx.x * blockDim.x + threadIdx.x;
             const std::size_t row = blockIdx.y * blockDim.y + threadIdx.y;
@@ -33,9 +36,10 @@ namespace lighter::cuda
         }
 
         template <typename T, unsigned int TILE>
-        __global__ void matmul_tiled(const T* lhs, const T* rhs, T* output,
-                                     std::size_t m, std::size_t k,
-                                     std::size_t n)
+        __global__ void matmul_tiled(const T* LIGHTER_RESTRICT lhs,
+                                     const T* LIGHTER_RESTRICT rhs,
+                                     T* LIGHTER_RESTRICT output, std::size_t m,
+                                     std::size_t k, std::size_t n)
         {
             __shared__ T tile_lhs[TILE][TILE];
             __shared__ T tile_rhs[TILE][TILE];
@@ -71,9 +75,9 @@ namespace lighter::cuda
 
         template <typename T, unsigned int ROWS, unsigned int COLS>
         __device__ __forceinline__ void
-        load_tile(const T* src, T (&dst)[ROWS][COLS], std::size_t g_row_base,
-                  std::size_t g_col_base, std::size_t src_rows,
-                  std::size_t src_cols, unsigned int tid,
+        load_tile(const T* LIGHTER_RESTRICT src, T (&dst)[ROWS][COLS],
+                  std::size_t g_row_base, std::size_t g_col_base,
+                  std::size_t src_rows, std::size_t src_cols, unsigned int tid,
                   unsigned int num_threads)
         {
             for (unsigned int idx = tid; idx < ROWS * COLS; idx += num_threads)
@@ -92,8 +96,7 @@ namespace lighter::cuda
                   unsigned int TM, unsigned int TN>
         __device__ __forceinline__ void
         outer_product_accumulate(const T (&tile_lhs)[BM][BK],
-                                 const T (&tile_rhs)[BK][BN],
-                                 T (&acc)[TM][TN])
+                                 const T (&tile_rhs)[BK][BN], T (&acc)[TM][TN])
         {
             T reg_lhs[TM];
             T reg_rhs[TN];
@@ -114,8 +117,8 @@ namespace lighter::cuda
         template <typename T, unsigned int BM, unsigned int BN, unsigned int TM,
                   unsigned int TN>
         __device__ __forceinline__ void
-        store_register_tile(const T (&acc)[TM][TN], T* output, std::size_t m,
-                            std::size_t n)
+        store_register_tile(const T (&acc)[TM][TN], T* LIGHTER_RESTRICT output,
+                            std::size_t m, std::size_t n)
         {
             for (unsigned int r = 0; r < TM; ++r)
             {
@@ -133,9 +136,11 @@ namespace lighter::cuda
 
         template <typename T, unsigned int BM, unsigned int BN, unsigned int BK,
                   unsigned int TM, unsigned int TN>
-        __global__ void matmul_register_tiled(const T* lhs, const T* rhs,
-                                              T* output, std::size_t m,
-                                              std::size_t k, std::size_t n)
+        __global__ void matmul_register_tiled(const T* LIGHTER_RESTRICT lhs,
+                                              const T* LIGHTER_RESTRICT rhs,
+                                              T* LIGHTER_RESTRICT output,
+                                              std::size_t m, std::size_t k,
+                                              std::size_t n)
         {
             __shared__ T tile_lhs[BM][BK];
             __shared__ T tile_rhs[BK][BN];
