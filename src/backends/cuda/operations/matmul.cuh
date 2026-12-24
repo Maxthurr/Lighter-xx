@@ -183,6 +183,122 @@ namespace lighter::cuda
 
             store_register_tile<T, BM, BN, TM, TN>(acc, output, m, n);
         }
+
+        template <unsigned int ROWS, unsigned int COLS>
+        __device__ __forceinline__ void
+        load_tile_float4(const float* LIGHTER_RESTRICT src,
+                         float (&dst)[ROWS][COLS], std::size_t g_row_base,
+                         std::size_t g_col_base, std::size_t src_rows,
+                         std::size_t src_cols, unsigned int tid,
+                         unsigned int num_threads)
+        {
+            static_assert(COLS % 4 == 0, "COLS must be a multiple of 4");
+            constexpr unsigned int vec_cols = COLS / 4;
+            for (unsigned int idx = tid; idx < ROWS * vec_cols;
+                 idx += num_threads)
+            {
+                const unsigned int r = idx / vec_cols;
+                const unsigned int c = (idx % vec_cols) * 4;
+                const std::size_t g_row = g_row_base + r;
+                const std::size_t g_col = g_col_base + c;
+                const float4 v =
+                    (g_row < src_rows && g_col < src_cols) ?
+                        *reinterpret_cast<const float4*>(src + g_row * src_cols +
+                                                         g_col) :
+                        make_float4(0.0f, 0.0f, 0.0f, 0.0f);
+                *reinterpret_cast<float4*>(&dst[r][c]) = v;
+            }
+        }
+
+        template <unsigned int ROWS, unsigned int COLS>
+        __device__ __forceinline__ void load_tile_transposed_float4(
+            const float* LIGHTER_RESTRICT src, float (&dst)[COLS][ROWS],
+            std::size_t g_row_base, std::size_t g_col_base,
+            std::size_t src_rows, std::size_t src_cols, unsigned int tid,
+            unsigned int num_threads)
+        {
+            static_assert(COLS % 4 == 0, "COLS must be a multiple of 4");
+            constexpr unsigned int vec_cols = COLS / 4;
+            for (unsigned int idx = tid; idx < ROWS * vec_cols;
+                 idx += num_threads)
+            {
+                const unsigned int r = idx / vec_cols;
+                const unsigned int c = (idx % vec_cols) * 4;
+                const std::size_t g_row = g_row_base + r;
+                const std::size_t g_col = g_col_base + c;
+                const float4 v =
+                    (g_row < src_rows && g_col < src_cols) ?
+                        *reinterpret_cast<const float4*>(src + g_row * src_cols +
+                                                         g_col) :
+                        make_float4(0.0f, 0.0f, 0.0f, 0.0f);
+                dst[c + 0][r] = v.x;
+                dst[c + 1][r] = v.y;
+                dst[c + 2][r] = v.z;
+                dst[c + 3][r] = v.w;
+            }
+        }
+
+        template <unsigned int BM, unsigned int BN, unsigned int TM,
+                  unsigned int TN>
+        __device__ __forceinline__ void
+        store_register_tile_float4(const float (&acc)[TM][TN],
+                                   float* LIGHTER_RESTRICT output,
+                                   std::size_t m, std::size_t n)
+        {
+            static_assert(TN % 4 == 0, "TN must be a multiple of 4");
+            for (unsigned int r = 0; r < TM; ++r)
+            {
+                const std::size_t g_row =
+                    blockIdx.y * BM + threadIdx.y * TM + r;
+                if (g_row >= m)
+                    continue;
+                for (unsigned int c = 0; c < TN; c += 4)
+                {
+                    const std::size_t g_col =
+                        blockIdx.x * BN + threadIdx.x * TN + c;
+                    if (g_col < n)
+                    {
+                        const float4 v = make_float4(acc[r][c + 0], acc[r][c + 1],
+                                                     acc[r][c + 2], acc[r][c + 3]);
+                        *reinterpret_cast<float4*>(output + g_row * n + g_col) =
+                            v;
+                    }
+                }
+            }
+        }
+
+        /** @brief `float4`-vectorized register-tiled kernel.
+         *         Requires 16-byte aligned pointers and `k % 4 == 0`,
+         *         `n % 4 == 0`. */
+        template <unsigned int BM, unsigned int BN, unsigned int BK,
+                  unsigned int TM, unsigned int TN>
+        __global__ void matmul_register_tiled_float4(
+            const float* LIGHTER_RESTRICT lhs,
+            const float* LIGHTER_RESTRICT rhs, float* LIGHTER_RESTRICT output,
+            std::size_t m, std::size_t k, std::size_t n)
+        {
+            __shared__ float tile_lhs[BK][BM];
+            __shared__ float tile_rhs[BK][BN];
+
+            float acc[TM][TN]{};
+            const unsigned int tid = threadIdx.y * blockDim.x + threadIdx.x;
+            const unsigned int num_threads = blockDim.x * blockDim.y;
+
+            for (std::size_t k0 = 0; k0 < k; k0 += BK)
+            {
+                load_tile_transposed_float4<BM, BK>(lhs, tile_lhs,
+                                                    blockIdx.y * BM, k0, m, k,
+                                                    tid, num_threads);
+                load_tile_float4<BK, BN>(rhs, tile_rhs, k0, blockIdx.x * BN, k,
+                                         n, tid, num_threads);
+
+                __syncthreads();
+                outer_product_accumulate(tile_lhs, tile_rhs, acc);
+                __syncthreads();
+            }
+
+            store_register_tile_float4<BM, BN, TM, TN>(acc, output, m, n);
+        }
     } // namespace detail
 
     /**
