@@ -13,8 +13,9 @@ This project follows a low AI code philosophy. AI has only been used for project
 - [x] Device-agnostic Storage
 - [x] Tensor support for both CPU and GPU
 - [x] Autograd engine
-- [ ] Arithmetic operations and common mathematical functions *(work in progress)*
-- [ ] Basic Linear layer, common loss functions, and optimizers
+- [x] Arithmetic operations and common mathematical functions
+- [ ] Basic Linear layer, common loss functions, and optimizers *(work in progress)*
+- [ ] Datasets and DataLoaders
 - [ ] **XOR and MNIST training using the complete framework**
   - Benchmark comparisons between Lighter++ and PyTorch.
 
