@@ -157,14 +157,16 @@ namespace
         float* d_c_naive = nullptr;
         float* d_c_t16 = nullptr;
         float* d_c_reg64 = nullptr;
-        float* d_c_reg128 = nullptr;
+        float* d_c_reg64_f4 = nullptr;
+        float* d_c_reg128_f4 = nullptr;
 
         CUDA_CHECK(cudaMalloc(&d_a, bytes));
         CUDA_CHECK(cudaMalloc(&d_b, bytes));
         CUDA_CHECK(cudaMalloc(&d_c_naive, bytes));
         CUDA_CHECK(cudaMalloc(&d_c_t16, bytes));
         CUDA_CHECK(cudaMalloc(&d_c_reg64, bytes));
-        CUDA_CHECK(cudaMalloc(&d_c_reg128, bytes));
+        CUDA_CHECK(cudaMalloc(&d_c_reg64_f4, bytes));
+        CUDA_CHECK(cudaMalloc(&d_c_reg128_f4, bytes));
 
         CUDA_CHECK(cudaMemcpy(d_a, h_a.data(), bytes, cudaMemcpyHostToDevice));
         CUDA_CHECK(cudaMemcpy(d_b, h_b.data(), bytes, cudaMemcpyHostToDevice));
@@ -206,34 +208,41 @@ namespace
             },
             cfg.warmup, cfg.iters);
 
-        const double reg128_ms = measure_gpu_ms(
+        const double reg64_f4_ms = measure_gpu_ms(
             [&] {
-                lighter::cuda::detail::matmul_register_tiled<float, BM2, BN2,
-                                                             BK2, TM2, TN2>
-                    <<<grid_reg128, block_reg128>>>(d_a, d_b, d_c_reg128, n, n,
-                                                    n);
+                lighter::cuda::detail::matmul_register_tiled_float4<
+                    BM1, BN1, BK1, TM1, TN1>
+                    <<<grid_reg64, block_reg64>>>(d_a, d_b, d_c_reg64_f4, n, n,
+                                                  n);
+            },
+            cfg.warmup, cfg.iters);
+
+        const double reg128_f4_ms = measure_gpu_ms(
+            [&] {
+                lighter::cuda::detail::matmul_register_tiled_float4<
+                    BM2, BN2, BK2, TM2, TN2>
+                    <<<grid_reg128, block_reg128>>>(d_a, d_b, d_c_reg128_f4, n,
+                                                    n, n);
             },
             cfg.warmup, cfg.iters);
 
         std::vector<float> h_naive(count);
-        std::vector<float> h_t16(count);
-        std::vector<float> h_reg64(count);
-        std::vector<float> h_reg128(count);
+        std::vector<float> h_reg64_f4(count);
+        std::vector<float> h_reg128_f4(count);
         CUDA_CHECK(
             cudaMemcpy(h_naive.data(), d_c_naive, bytes, cudaMemcpyDeviceToHost));
-        CUDA_CHECK(
-            cudaMemcpy(h_t16.data(), d_c_t16, bytes, cudaMemcpyDeviceToHost));
-        CUDA_CHECK(cudaMemcpy(h_reg64.data(), d_c_reg64, bytes,
+        CUDA_CHECK(cudaMemcpy(h_reg64_f4.data(), d_c_reg64_f4, bytes,
                               cudaMemcpyDeviceToHost));
-        CUDA_CHECK(cudaMemcpy(h_reg128.data(), d_c_reg128, bytes,
+        CUDA_CHECK(cudaMemcpy(h_reg128_f4.data(), d_c_reg128_f4, bytes,
                               cudaMemcpyDeviceToHost));
 
         float max_diff = 0.0f;
         for (std::size_t i = 0; i < count; ++i)
         {
-            max_diff = std::max(max_diff, std::abs(h_naive[i] - h_t16[i]));
-            max_diff = std::max(max_diff, std::abs(h_naive[i] - h_reg64[i]));
-            max_diff = std::max(max_diff, std::abs(h_naive[i] - h_reg128[i]));
+            max_diff =
+                std::max(max_diff, std::abs(h_naive[i] - h_reg64_f4[i]));
+            max_diff =
+                std::max(max_diff, std::abs(h_naive[i] - h_reg128_f4[i]));
         }
 
         CUDA_CHECK(cudaFree(d_a));
@@ -241,26 +250,27 @@ namespace
         CUDA_CHECK(cudaFree(d_c_naive));
         CUDA_CHECK(cudaFree(d_c_t16));
         CUDA_CHECK(cudaFree(d_c_reg64));
-        CUDA_CHECK(cudaFree(d_c_reg128));
+        CUDA_CHECK(cudaFree(d_c_reg64_f4));
+        CUDA_CHECK(cudaFree(d_c_reg128_f4));
 
         const double flops = 2.0 * static_cast<double>(n) *
                              static_cast<double>(n) * static_cast<double>(n);
-        const double naive_gflops = flops / (naive_ms * 1e6);
         const double t16_gflops = flops / (t16_ms * 1e6);
         const double reg64_gflops = flops / (reg64_ms * 1e6);
-        const double reg128_gflops = flops / (reg128_ms * 1e6);
-        const double speedup = naive_ms / reg128_ms;
+        const double reg64_f4_gflops = flops / (reg64_f4_ms * 1e6);
+        const double reg128_f4_gflops = flops / (reg128_f4_ms * 1e6);
+        const double speedup = naive_ms / std::min(reg64_f4_ms, reg128_f4_ms);
 
         std::cout << std::setw(5) << n << "x" << std::setw(5) << std::left << n
                   << std::right << std::fixed << std::setprecision(2)
-                  << " | " << std::setw(6) << naive_ms << " (" << std::setw(7)
-                  << naive_gflops << ")"
                   << " | " << std::setw(6) << t16_ms << " (" << std::setw(7)
                   << t16_gflops << ")"
                   << " | " << std::setw(6) << reg64_ms << " (" << std::setw(7)
                   << reg64_gflops << ")"
-                  << " | " << std::setw(6) << reg128_ms << " (" << std::setw(7)
-                  << reg128_gflops << ")"
+                  << " | " << std::setw(6) << reg64_f4_ms << " ("
+                  << std::setw(7) << reg64_f4_gflops << ")"
+                  << " | " << std::setw(6) << reg128_f4_ms << " ("
+                  << std::setw(7) << reg128_f4_gflops << ")"
                   << " | " << std::setw(5) << speedup << "x"
                   << " | " << std::scientific << std::setprecision(1) << max_diff
                   << "\n";
@@ -303,8 +313,8 @@ int main(int argc, char** argv)
               << ", iters=" << cfg.iters << ", warmup=" << cfg.warmup
               << ", seed=" << cfg.seed << "\n\n";
 
-    std::cout << "Size        | naive ms (GF/s)   | tiled16 ms (GF/s) "
-                 "| 64x64/4x4 (GF/s)  | 128x128/8x8 (GF/s)| 128/Nv | Max diff\n";
+    std::cout << "Size        | tiled16 ms (GF/s) | 64x64/4x4 (GF/s)  "
+                 "| 64x64 f4 (GF/s)   | 128x128 f4 (GF/s) | Best/N | Max diff\n";
     std::cout << "------------+-------------------+-------------------"
                  "+-------------------+-------------------+--------+---------\n";
 
