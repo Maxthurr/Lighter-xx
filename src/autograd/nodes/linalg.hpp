@@ -9,10 +9,14 @@
 #include "autograd/saved_variable.hpp"
 
 #include <lighter/core/tensor.hpp>
+#include <lighter/operations/reductions.hpp>
 #include <optional>
 
 namespace lighter::autograd::detail
 {
+    /** @brief Returns a tensor with its last two axes swapped (defined in
+     *         `src/operations/linalg.cpp`). */
+    Tensor matmul_swap_last2(const Tensor& tensor);
     /**
      * @brief Backward node for matrix multiplication (`lhs @ rhs`).
      *
@@ -57,12 +61,17 @@ namespace lighter::autograd::detail
             if (!grad)
                 return {std::nullopt, std::nullopt};
 
+            const Tensor lhs = lhs_.unpack();
+            const Tensor rhs = rhs_.unpack();
+
             return {
                 should_compute_input_grad(0) ?
-                    std::optional<Tensor>(grad->matmul(rhs_.unpack().T())) :
+                    std::optional<Tensor>(sum_to(
+                        grad->matmul(matmul_swap_last2(rhs)), lhs.shape())) :
                     std::nullopt,
                 should_compute_input_grad(1) ?
-                    std::optional<Tensor>(lhs_.unpack().T().matmul(*grad)) :
+                    std::optional<Tensor>(sum_to(
+                        matmul_swap_last2(lhs).matmul(*grad), rhs.shape())) :
                     std::nullopt,
             };
         }

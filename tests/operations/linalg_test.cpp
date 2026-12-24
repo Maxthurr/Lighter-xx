@@ -223,6 +223,47 @@ namespace
             EXPECT_FALSE(ng.requires_grad());
         }
     }
+
+    void test_batched_and_broadcasted(lighter::Device device)
+    {
+        // (2, 2, 3) @ (2, 3, 2) -> (2, 2, 2)
+        const std::vector<float> a_data{1, 2, 3, 4, 5, 6, 2, 0, 1, 3, 1, 2};
+        const std::vector<float> b_data{7, 8, 9, 10, 11, 12, 1, 2, 3, 4, 5, 6};
+        const lighter::Tensor a(a_data, {2, 2, 3}, device);
+        const lighter::Tensor b(b_data, {2, 3, 2}, device);
+        const lighter::Tensor c = lighter::matmul(a, b);
+        ASSERT_EQ(c.shape(), (std::vector<std::size_t>{2, 2, 2}));
+        expect_near(c, {58, 64, 139, 154, 7, 10, 16, 22});
+
+        // Broadcast 2-D rhs across batch: (2, 2, 3) @ (3, 2) -> (2, 2, 2)
+        const std::vector<float> w_data{7, 8, 9, 10, 11, 12};
+        lighter::Tensor ab(a_data, {2, 2, 3}, device);
+        lighter::Tensor w(w_data, {3, 2}, device);
+        ab.requires_grad_(true);
+        w.requires_grad_(true);
+        const lighter::Tensor cb = ab.matmul(w);
+        ASSERT_EQ(cb.shape(), (std::vector<std::size_t>{2, 2, 2}));
+        expect_near(cb, {58, 64, 139, 154, 25, 28, 52, 58});
+
+        // Batched + broadcasted autograd: dL/dw sums across batch dim!
+        lighter::sum(cb).backward();
+        ASSERT_TRUE(ab.grad().has_value());
+        ASSERT_TRUE(w.grad().has_value());
+        EXPECT_EQ(ab.grad()->shape(), (std::vector<std::size_t>{2, 2, 3}));
+        EXPECT_EQ(w.grad()->shape(), (std::vector<std::size_t>{3, 2}));
+        expect_near(*ab.grad(),
+                    {15, 19, 23, 15, 19, 23, 15, 19, 23, 15, 19, 23});
+        // Row sums of (a[0] + a[1]) across batch and M:
+        // col0: 1+4+2+3 = 10, col1: 2+5+0+1 = 8, col2: 3+6+1+2 = 12
+        expect_near(*w.grad(), {10, 10, 8, 8, 12, 12});
+
+        // 4-D broadcasting: (2, 1, 2, 3) @ (1, 3, 3, 2) -> (2, 3, 2, 2)
+        const lighter::Tensor a4(a_data, {2, 1, 2, 3}, device);
+        const lighter::Tensor b4(std::vector<float>(18, 1.0f), {1, 3, 3, 2},
+                                 device);
+        const lighter::Tensor c4 = lighter::matmul(a4, b4);
+        ASSERT_EQ(c4.shape(), (std::vector<std::size_t>{2, 3, 2, 2}));
+    }
 } // namespace
 
 TEST(LinalgTest, BasicCPU)
@@ -258,6 +299,11 @@ TEST(LinalgTest, OtherDTypesCPU)
 TEST(LinalgTest, AutogradCPU)
 {
     test_autograd(lighter::Device::CPU);
+}
+
+TEST(LinalgTest, BatchedAndBroadcastedCPU)
+{
+    test_batched_and_broadcasted(lighter::Device::CPU);
 }
 
 TEST(LinalgTest, RejectsInvalidInputs)
@@ -325,5 +371,12 @@ TEST(LinalgTest, AutogradCUDA)
     if (!cuda_available())
         GTEST_SKIP() << "CUDA device unavailable";
     test_autograd(lighter::Device::CUDA);
+}
+
+TEST(LinalgTest, BatchedAndBroadcastedCUDA)
+{
+    if (!cuda_available())
+        GTEST_SKIP() << "CUDA device unavailable";
+    test_batched_and_broadcasted(lighter::Device::CUDA);
 }
 #endif
