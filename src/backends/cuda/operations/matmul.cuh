@@ -93,11 +93,12 @@ namespace lighter::cuda
         }
 
         template <typename T, unsigned int ROWS, unsigned int COLS>
-        __device__ __forceinline__ void load_tile_transposed(
-            const T* LIGHTER_RESTRICT src, T (&dst)[COLS][ROWS],
-            std::size_t g_row_base, std::size_t g_col_base,
-            std::size_t src_rows, std::size_t src_cols, unsigned int tid,
-            unsigned int num_threads)
+        __device__ __forceinline__ void
+        load_tile_transposed(const T* LIGHTER_RESTRICT src,
+                             T (&dst)[COLS][ROWS], std::size_t g_row_base,
+                             std::size_t g_col_base, std::size_t src_rows,
+                             std::size_t src_cols, unsigned int tid,
+                             unsigned int num_threads)
         {
             for (unsigned int idx = tid; idx < ROWS * COLS; idx += num_threads)
             {
@@ -201,11 +202,10 @@ namespace lighter::cuda
                 const unsigned int c = (idx % vec_cols) * 4;
                 const std::size_t g_row = g_row_base + r;
                 const std::size_t g_col = g_col_base + c;
-                const float4 v =
-                    (g_row < src_rows && g_col < src_cols) ?
-                        *reinterpret_cast<const float4*>(src + g_row * src_cols +
-                                                         g_col) :
-                        make_float4(0.0f, 0.0f, 0.0f, 0.0f);
+                const float4 v = (g_row < src_rows && g_col < src_cols) ?
+                                     *reinterpret_cast<const float4*>(
+                                         src + g_row * src_cols + g_col) :
+                                     make_float4(0.0f, 0.0f, 0.0f, 0.0f);
                 *reinterpret_cast<float4*>(&dst[r][c]) = v;
             }
         }
@@ -226,11 +226,10 @@ namespace lighter::cuda
                 const unsigned int c = (idx % vec_cols) * 4;
                 const std::size_t g_row = g_row_base + r;
                 const std::size_t g_col = g_col_base + c;
-                const float4 v =
-                    (g_row < src_rows && g_col < src_cols) ?
-                        *reinterpret_cast<const float4*>(src + g_row * src_cols +
-                                                         g_col) :
-                        make_float4(0.0f, 0.0f, 0.0f, 0.0f);
+                const float4 v = (g_row < src_rows && g_col < src_cols) ?
+                                     *reinterpret_cast<const float4*>(
+                                         src + g_row * src_cols + g_col) :
+                                     make_float4(0.0f, 0.0f, 0.0f, 0.0f);
                 dst[c + 0][r] = v.x;
                 dst[c + 1][r] = v.y;
                 dst[c + 2][r] = v.z;
@@ -258,12 +257,43 @@ namespace lighter::cuda
                         blockIdx.x * BN + threadIdx.x * TN + c;
                     if (g_col < n)
                     {
-                        const float4 v = make_float4(acc[r][c + 0], acc[r][c + 1],
-                                                     acc[r][c + 2], acc[r][c + 3]);
+                        const float4 v =
+                            make_float4(acc[r][c + 0], acc[r][c + 1],
+                                        acc[r][c + 2], acc[r][c + 3]);
                         *reinterpret_cast<float4*>(output + g_row * n + g_col) =
                             v;
                     }
                 }
+            }
+        }
+
+        template <unsigned int BM, unsigned int BN, unsigned int BK,
+                  unsigned int TM, unsigned int TN>
+        __device__ __forceinline__ void
+        outer_product_accumulate_float4(const float (&tile_lhs)[BK][BM],
+                                        const float (&tile_rhs)[BK][BN],
+                                        float (&acc)[TM][TN])
+        {
+            static_assert(TM % 4 == 0, "TM must be a multiple of 4");
+            static_assert(TN % 4 == 0, "TN must be a multiple of 4");
+
+            float reg_lhs[TM];
+            float reg_rhs[TN];
+
+            for (unsigned int t = 0; t < BK; ++t)
+            {
+                for (unsigned int r = 0; r < TM; r += 4)
+                    *reinterpret_cast<float4*>(&reg_lhs[r]) =
+                        *reinterpret_cast<const float4*>(
+                            &tile_lhs[t][threadIdx.y * TM + r]);
+                for (unsigned int c = 0; c < TN; c += 4)
+                    *reinterpret_cast<float4*>(&reg_rhs[c]) =
+                        *reinterpret_cast<const float4*>(
+                            &tile_rhs[t][threadIdx.x * TN + c]);
+
+                for (unsigned int r = 0; r < TM; ++r)
+                    for (unsigned int c = 0; c < TN; ++c)
+                        acc[r][c] += reg_lhs[r] * reg_rhs[c];
             }
         }
 
@@ -286,14 +316,18 @@ namespace lighter::cuda
 
             for (std::size_t k0 = 0; k0 < k; k0 += BK)
             {
-                load_tile_transposed_float4<BM, BK>(lhs, tile_lhs,
-                                                    blockIdx.y * BM, k0, m, k,
-                                                    tid, num_threads);
+                load_tile_transposed_float4<BM, BK>(
+                    lhs, tile_lhs, blockIdx.y * BM, k0, m, k, tid, num_threads);
                 load_tile_float4<BK, BN>(rhs, tile_rhs, k0, blockIdx.x * BN, k,
                                          n, tid, num_threads);
 
                 __syncthreads();
-                outer_product_accumulate(tile_lhs, tile_rhs, acc);
+
+                if constexpr (TM <= 4 && TN <= 4)
+                    outer_product_accumulate_float4(tile_lhs, tile_rhs, acc);
+                else
+                    outer_product_accumulate(tile_lhs, tile_rhs, acc);
+
                 __syncthreads();
             }
 
