@@ -1,3 +1,10 @@
+#include "autograd/nodes/linalg.hpp"
+
+#include "autograd/autograd_tensor_access.hpp"
+#include "autograd/grad_mode.hpp"
+#include "autograd/autograd_tensor_access.hpp"
+#include "autograd/grad_mode.hpp"
+#include "autograd/nodes/linalg.hpp"
 #include "backends/cpu/operations/matmul.hpp"
 #if defined(LIGHTER_ENABLE_CUDA)
 #include "backends/cuda/operations/matmul.cuh"
@@ -9,7 +16,9 @@
 #include <lighter/core/device.hpp>
 #include <lighter/core/dtype.hpp>
 #include <lighter/operations/linalg.hpp>
+#include <memory>
 #include <stdexcept>
+#include <utility>
 
 namespace lighter
 {
@@ -20,9 +29,10 @@ namespace lighter
             throw std::invalid_argument("matmul does not support bool tensors");
 
         if (lhs.ndim() != 2 || rhs.ndim() != 2)
-            throw std::invalid_argument(std::format(
-                "matmul currently only supports 2-D tensors (got {}-D and {}-D)",
-                lhs.ndim(), rhs.ndim()));
+            throw std::invalid_argument(
+                std::format("matmul currently only supports 2-D tensors (got "
+                            "{}-D and {}-D)",
+                            lhs.ndim(), rhs.ndim()));
 
         const std::size_t m = lhs.shape()[0];
         const std::size_t k = lhs.shape()[1];
@@ -58,7 +68,21 @@ namespace lighter
             }
         });
 
-        // TODO: Attach MatmulBackward node once autograd support is wired up.
+        if (autograd::detail::get_grad_enabled() &&
+            (lhs.requires_grad() || rhs.requires_grad()))
+        {
+            auto grad_fn =
+                std::make_shared<autograd::detail::MatmulBackward>(lhs, rhs);
+            grad_fn->add_edge(
+                autograd::detail::AutogradTensorAccess::make_edge(lhs));
+            grad_fn->add_edge(
+                autograd::detail::AutogradTensorAccess::make_edge(rhs));
+
+            const Tensor& tracked_input = lhs.requires_grad() ? lhs : rhs;
+            autograd::detail::AutogradTensorAccess::prepare_operation_result(
+                result, tracked_input, false, std::move(grad_fn));
+        }
+
         return result;
     }
 

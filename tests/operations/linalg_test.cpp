@@ -1,17 +1,19 @@
-#include <gtest/gtest.h>
-#include <lighter/core/tensor.hpp>
-#include <lighter/operations/linalg.hpp>
-#include <lighter/operations/views.hpp>
-
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <gtest/gtest.h>
+#include <lighter/autograd/no_grad.hpp>
+#include <lighter/core/tensor.hpp>
+#include <lighter/operations/linalg.hpp>
+#include <lighter/operations/reductions.hpp>
+#include <lighter/operations/views.hpp>
 #include <stdexcept>
 #include <vector>
 
 #ifdef LIGHTER_ENABLE_CUDA
 #include "memory/data_transfer.hpp"
+
 #include <lighter/backend/cuda/availability.hpp>
 #endif
 
@@ -33,9 +35,9 @@ namespace
 #ifdef LIGHTER_ENABLE_CUDA
         else
         {
-            lighter::memory::transfer_data(
-                contig.data(), contig.device(), actual.data(),
-                lighter::Device::CPU, contig.size() * sizeof(T));
+            lighter::memory::transfer_data(contig.data(), contig.device(),
+                                           actual.data(), lighter::Device::CPU,
+                                           contig.size() * sizeof(T));
         }
 #endif
         return actual;
@@ -137,7 +139,7 @@ namespace
 
     void test_non_contiguous_views(lighter::Device device)
     {
-        const std::vector<float> a_data{1, 4, 2, 5, 3, 6}; // (3, 2)
+        const std::vector<float> a_data{1, 4, 2, 5, 3, 6};    // (3, 2)
         const std::vector<float> b_data{7, 9, 11, 8, 10, 12}; // (2, 3)
         const lighter::Tensor a(a_data, {3, 2}, device);
         const lighter::Tensor b(b_data, {2, 3}, device);
@@ -184,6 +186,43 @@ namespace
         const auto ci = read_values<std::int32_t>(lighter::matmul(a_i, b_i));
         EXPECT_EQ(ci, (std::vector<std::int32_t>{4, 4, 10, 8}));
     }
+
+    void test_autograd(lighter::Device device)
+    {
+        // C = A @ B, L = sum(C) => G = ones(2, 2)
+        // dL/dA = G @ B^T, dL/dB = A^T @ G
+        lighter::Tensor a(std::vector<float>{1, 2, 3, 4, 5, 6}, {2, 3}, device);
+        lighter::Tensor b(std::vector<float>{7, 8, 9, 10, 11, 12}, {3, 2},
+                          device);
+        a.requires_grad_(true);
+        b.requires_grad_(true);
+
+        lighter::Tensor c = lighter::matmul(a, b);
+        lighter::sum(c).backward();
+
+        ASSERT_TRUE(a.grad().has_value());
+        ASSERT_TRUE(b.grad().has_value());
+        expect_near(*a.grad(), {15, 19, 23, 15, 19, 23});
+        expect_near(*b.grad(), {5, 5, 7, 7, 9, 9});
+
+        // One-sided requires_grad (only lhs tracked)
+        lighter::Tensor a1(std::vector<float>{1, 2, 3, 4, 5, 6}, {2, 3},
+                           device);
+        const lighter::Tensor b1(std::vector<float>{7, 8, 9, 10, 11, 12},
+                                 {3, 2}, device);
+        a1.requires_grad_(true);
+        lighter::sum(a1.matmul(b1)).backward();
+        ASSERT_TRUE(a1.grad().has_value());
+        EXPECT_FALSE(b1.grad().has_value());
+        expect_near(*a1.grad(), {15, 19, 23, 15, 19, 23});
+
+        // no_grad skips graph tracking
+        {
+            lighter::NoGrad guard;
+            const lighter::Tensor ng = a.matmul(b);
+            EXPECT_FALSE(ng.requires_grad());
+        }
+    }
 } // namespace
 
 TEST(LinalgTest, BasicCPU)
@@ -214,6 +253,11 @@ TEST(LinalgTest, EmptyDimensionsCPU)
 TEST(LinalgTest, OtherDTypesCPU)
 {
     test_other_dtypes(lighter::Device::CPU);
+}
+
+TEST(LinalgTest, AutogradCPU)
+{
+    test_autograd(lighter::Device::CPU);
 }
 
 TEST(LinalgTest, RejectsInvalidInputs)
@@ -274,5 +318,12 @@ TEST(LinalgTest, OtherDTypesCUDA)
     if (!cuda_available())
         GTEST_SKIP() << "CUDA device unavailable";
     test_other_dtypes(lighter::Device::CUDA);
+}
+
+TEST(LinalgTest, AutogradCUDA)
+{
+    if (!cuda_available())
+        GTEST_SKIP() << "CUDA device unavailable";
+    test_autograd(lighter::Device::CUDA);
 }
 #endif

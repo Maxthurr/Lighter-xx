@@ -9,6 +9,7 @@
 #include "autograd/saved_variable.hpp"
 
 #include <lighter/core/tensor.hpp>
+#include <optional>
 
 namespace lighter::autograd::detail
 {
@@ -48,7 +49,23 @@ namespace lighter::autograd::detail
          *         for untracked slots.
          * @throws std::logic_error If `grad_output.size() != output_count()`.
          */
-        Gradients backward(const Gradients& grad_output) override;
+        Gradients backward(const Gradients& grad_output) override
+        {
+            validate_grad_output(grad_output);
+
+            const auto& grad = grad_output[0];
+            if (!grad)
+                return {std::nullopt, std::nullopt};
+
+            return {
+                should_compute_input_grad(0) ?
+                    std::optional<Tensor>(grad->matmul(rhs_.unpack().T())) :
+                    std::nullopt,
+                should_compute_input_grad(1) ?
+                    std::optional<Tensor>(lhs_.unpack().T().matmul(*grad)) :
+                    std::nullopt,
+            };
+        }
 
     private:
         SavedVariable lhs_;
