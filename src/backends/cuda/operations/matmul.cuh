@@ -9,8 +9,10 @@
 #include "backends/cuda/utils/device_utils.cuh"
 
 #include <cstddef>
+#include <cstdint>
 #include <cuda_runtime.h>
 #include <lighter/macros.hpp>
+#include <type_traits>
 
 namespace lighter::cuda
 {
@@ -333,11 +335,21 @@ namespace lighter::cuda
 
             store_register_tile_float4<BM, BN, TM, TN>(acc, output, m, n);
         }
+
+        inline bool is_aligned_16(const void* ptr) noexcept
+        {
+            return (reinterpret_cast<std::uintptr_t>(ptr) % 16) == 0;
+        }
     } // namespace detail
 
     /**
-     * @brief Computes row-major contiguous 2-D matrix multiplication on
-     * CUDA: `output = lhs @ rhs`.
+     * @brief Computes row-major contiguous 2-D matrix multiplication on CUDA:
+     *        `output = lhs @ rhs`.
+     *
+     * Dispatches to the `float4`-vectorized register-tiled kernel for aligned
+     * `float` matrices with `k % 4 == 0` and `n % 4 == 0` (choosing `128x128`
+     * tiles for very large matrices and `64x64` otherwise), and falls back to
+     * the generic scalar register-tiled kernel for all other types/shapes.
      *
      * \f[
      *   C_{i,j} = \sum_{p=0}^{K-1} A_{i,p}\, B_{p,j}
@@ -349,15 +361,16 @@ namespace lighter::cuda
      * @param rhs Device pointer to contiguous row-major matrix of shape
      *            `(k, n)`.
      * @param output Device pointer to contiguous row-major matrix of shape
-     *               `(m, n)`. The kernel overwrites every element (caller
-     * does not need to zero-initialize @p output).
+     *               `(m, n)`. The kernel overwrites every element (caller does
+     *               not need to zero-initialize @p output).
      * @param m Number of rows in @p lhs and @p output.
      * @param k Shared inner dimension (columns of @p lhs, rows of @p rhs).
      * @param n Number of columns in @p rhs and @p output.
      */
     template <typename T>
-    void matmul_2d(const T* lhs, const T* rhs, T* output, std::size_t m,
-                   std::size_t k, std::size_t n)
+    void matmul_2d(const T* LIGHTER_RESTRICT lhs, const T* LIGHTER_RESTRICT rhs,
+                   T* LIGHTER_RESTRICT output, std::size_t m, std::size_t k,
+                   std::size_t n)
     {
         if (m == 0 || n == 0)
             return;
@@ -367,12 +380,54 @@ namespace lighter::cuda
             return;
         }
 
-        constexpr unsigned int tile = 16;
-        const dim3 block(tile, tile);
-        const dim3 grid((static_cast<unsigned int>(n) + block.x - 1) / block.x,
-                        (static_cast<unsigned int>(m) + block.y - 1) / block.y);
+        if constexpr (std::is_same_v<T, float>)
+        {
+            const bool can_vec4 = (k % 4 == 0) && (n % 4 == 0) &&
+                                  detail::is_aligned_16(lhs) &&
+                                  detail::is_aligned_16(rhs) &&
+                                  detail::is_aligned_16(output);
+            if (can_vec4)
+            {
+                if (m >= constants::matmul_large_tile_threshold &&
+                    n >= constants::matmul_large_tile_threshold)
+                {
+                    constexpr unsigned int bm = constants::matmul_bm_128;
+                    constexpr unsigned int bn = constants::matmul_bn_128;
+                    constexpr unsigned int bk = constants::matmul_bk_128;
+                    constexpr unsigned int tm = constants::matmul_tm_128;
+                    constexpr unsigned int tn = constants::matmul_tn_128;
+                    const dim3 block(bn / tn, bm / tm);
+                    const dim3 grid(
+                        (static_cast<unsigned int>(n) + bn - 1) / bn,
+                        (static_cast<unsigned int>(m) + bm - 1) / bm);
+                    detail::matmul_register_tiled_float4<bm, bn, bk, tm, tn>
+                        <<<grid, block>>>(lhs, rhs, output, m, k, n);
+                    return;
+                }
 
-        detail::matmul_tiled<T, tile>
+                constexpr unsigned int bm = constants::matmul_bm_64;
+                constexpr unsigned int bn = constants::matmul_bn_64;
+                constexpr unsigned int bk = constants::matmul_bk_64;
+                constexpr unsigned int tm = constants::matmul_tm_64;
+                constexpr unsigned int tn = constants::matmul_tn_64;
+                const dim3 block(bn / tn, bm / tm);
+                const dim3 grid((static_cast<unsigned int>(n) + bn - 1) / bn,
+                                (static_cast<unsigned int>(m) + bm - 1) / bm);
+                detail::matmul_register_tiled_float4<bm, bn, bk, tm, tn>
+                    <<<grid, block>>>(lhs, rhs, output, m, k, n);
+                return;
+            }
+        }
+
+        constexpr unsigned int bm = constants::matmul_bm_64;
+        constexpr unsigned int bn = constants::matmul_bn_64;
+        constexpr unsigned int bk = constants::matmul_bk_64;
+        constexpr unsigned int tm = constants::matmul_tm_64;
+        constexpr unsigned int tn = constants::matmul_tn_64;
+        const dim3 block(bn / tn, bm / tm);
+        const dim3 grid((static_cast<unsigned int>(n) + bn - 1) / bn,
+                        (static_cast<unsigned int>(m) + bm - 1) / bm);
+        detail::matmul_register_tiled<T, bm, bn, bk, tm, tn>
             <<<grid, block>>>(lhs, rhs, output, m, k, n);
     }
 } // namespace lighter::cuda
