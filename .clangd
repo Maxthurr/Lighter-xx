@@ -2,8 +2,26 @@
 CompileFlags:
   CompilationDatabase: build/debug
   Compiler: /usr/bin/clang++
+  # Strip nvcc-only flags globally so clang++ can parse both CUDA TUs and any
+  # host header whose compile command clangd infers from an nvcc-compiled TU.
+  Remove:
+    - -forward-unknown-to-host-compiler
+    - --generate-code*
+    - -gencode*
+    - -ccbin*
+    - -arch=*
+    - -rdc*
+    - -Xcompiler*
+    - -Xptxas*
+    - --Werror=all-warnings
+    - --expt-*
+    - -use_fast_math
+    - -x
+    - cu
+  # Re-add -std=c++23 globally because clangd drops -std=... when inferring a
+  # header's compile command from an nvcc/-x cu translation unit.
   Add:
-    - --cuda-path=/usr/local/cuda-13.5
+    - -std=c++23
 
 InlayHints:
   Enabled: Yes
@@ -13,57 +31,19 @@ InlayHints:
 Hover:
   ShowAKA: Yes
 
-Documentation:
-  CommentFormat: Doxygen
-
 ---
-# CUDA-specific rules scoped to your CUDA backend
+# Files compiled with CUDA (or headers that include CUDA kernel launches)
 If:
-  PathMatch: '(src/(backends/cuda/.*\.(cu|cuh)|operations/(binary_operations|reductions|views|unary_operations)\.cpp|operations/detail/binary_elementwise\.(hpp|hxx))|include/lighter/operations/arithmetic\.hpp)$'
+  PathMatch: 'src/(backends/cuda/.*\.(cu|cuh)|operations/(activations|binary_operations|linalg|reductions|unary_operations)\.cpp|operations/detail/(binary|unary)_elementwise\.(hpp|hxx))$'
 CompileFlags:
-  Remove:
-    - -forward-unknown-to-host-compiler
-    - --generate-code*
-    - -gencode*
-    - -ccbin*
-    - -arch=*
-    - -rdc*
-    - -Xcompiler*
-    - -Xptxas*
-    - --Werror=all-warnings
-    - --expt-*
-    - -use_fast_math
-    - -x
-    - cu
   Add:
+    - --cuda-path=/usr/local/cuda-13.5
     - -DLIGHTER_ENABLE_CUDA
-    - -std=c++23
     - --cuda-gpu-arch=sm_86
     - -x
     - cuda
+
 ---
-# Autograd nodes are host-only headers, including when included by CUDA TUs.
-If:
-  PathMatch: 'src/autograd/nodes/.*\.hpp$'
-CompileFlags:
-  Remove:
-    - -forward-unknown-to-host-compiler
-    - --generate-code*
-    - -gencode*
-    - -ccbin*
-    - -arch=*
-    - -rdc*
-    - -Xcompiler*
-    - -Xptxas*
-    - --Werror=all-warnings
-    - --expt-*
-    - -use_fast_math
-    - -x
-    - cu
-  Add:
-    - -std=c++23
-    - -x
-    - c++
 # Do not check build files
 If:
   PathMatch: build/.*
