@@ -99,7 +99,6 @@ namespace lighter
                 plan.batch.output_shape,
                 {plan.batch.lhs_strides, plan.batch.rhs_strides},
                 {lhs.storage_offset(), rhs.storage_offset()});
-            const std::size_t out_mat_size = plan.m * plan.n;
 
             dtype::dispatch(lhs.dtype(), [&]<typename T>() {
                 if constexpr (!std::is_same_v<T, bool>)
@@ -108,25 +107,21 @@ namespace lighter
                     const auto* rhs_base = static_cast<const T*>(rhs.data());
                     auto* out_base = static_cast<T*>(result.data());
 
-                    for (std::size_t b = 0; b < plan.batch_count; ++b)
+                    if (lhs.device() == Device::CPU)
+                        cpu::matmul_batched<T>(lhs_base, rhs_base, out_base,
+                                               plan.m, plan.k, plan.n,
+                                               batch_offset_calc,
+                                               plan.batch_count);
+                    else if (lhs.device() == Device::CUDA)
                     {
-                        const auto [lhs_off, rhs_off] = batch_offset_calc(b);
-                        const T* lhs_slice = lhs_base + lhs_off;
-                        const T* rhs_slice = rhs_base + rhs_off;
-                        T* out_slice = out_base + b * out_mat_size;
-
-                        if (lhs.device() == Device::CPU)
-                            cpu::matmul_2d<T>(lhs_slice, rhs_slice, out_slice,
-                                              plan.m, plan.k, plan.n);
-                        else if (lhs.device() == Device::CUDA)
-                        {
 #if defined(LIGHTER_ENABLE_CUDA)
-                            cuda::matmul_2d<T>(lhs_slice, rhs_slice, out_slice,
-                                               plan.m, plan.k, plan.n);
+                        cuda::matmul_batched<T>(lhs_base, rhs_base, out_base,
+                                                plan.m, plan.k, plan.n,
+                                                batch_offset_calc,
+                                                plan.batch_count);
 #else
-                            throw std::logic_error("CUDA is not enabled");
+                        throw std::logic_error("CUDA is not enabled");
 #endif
-                        }
                     }
                 }
             });

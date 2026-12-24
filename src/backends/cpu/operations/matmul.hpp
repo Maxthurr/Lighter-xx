@@ -6,6 +6,7 @@
 #pragma once
 
 #include "backends/cpu/constants.hpp"
+#include "core/offset_calculator/offset_calculator.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -456,5 +457,65 @@ namespace lighter::cpu
             matmul_2d_regblocked(lhs, rhs, output, m, k, n);
         else
             matmul_2d_ikj(lhs, rhs, output, m, k, n);
+    }
+
+    /**
+     * @brief Computes batched row-major contiguous matrix multiplication on
+     *        CPU. Parallelizes across batch slices when each matrix is small,
+     *        and delegates large slices directly to @ref matmul_2d.
+     */
+    template <typename T>
+    void matmul_batched(const T* LIGHTER_RESTRICT lhs,
+                        const T* LIGHTER_RESTRICT rhs,
+                        T* LIGHTER_RESTRICT output, std::size_t m,
+                        std::size_t k, std::size_t n,
+                        lighter::detail::OffsetCalculator<2> batch_offset_calc,
+                        std::size_t batch_count)
+    {
+        if (batch_count == 0 || m == 0 || n == 0)
+            return;
+        if (k == 0)
+        {
+            std::fill_n(output, batch_count * m * n, T{0});
+            return;
+        }
+        if (batch_count == 1)
+        {
+            const auto [lhs_off, rhs_off] = batch_offset_calc(0);
+            matmul_2d<T>(lhs + lhs_off, rhs + rhs_off, output, m, k, n);
+            return;
+        }
+
+        constexpr std::size_t threshold =
+            constants::matmul_parallel_threshold_ops;
+        const bool small_matrices =
+            m <= threshold / k && (m * k) <= threshold / n;
+        const std::size_t out_mat_size = m * n;
+
+        if (small_matrices)
+        {
+            tbb::parallel_for(
+                tbb::blocked_range<std::size_t>(0, batch_count),
+                [&](const tbb::blocked_range<std::size_t>& batches) {
+                    for (std::size_t b = batches.begin(); b < batches.end();
+                         ++b)
+                    {
+                        const auto [lhs_off, rhs_off] = batch_offset_calc(b);
+                        T* out_slice = output + b * out_mat_size;
+                        std::fill_n(out_slice, out_mat_size, T{0});
+                        detail::matmul_tile_ikj(lhs + lhs_off, rhs + rhs_off,
+                                                out_slice, k, n, 0, m, 0, k, 0,
+                                                n);
+                    }
+                });
+            return;
+        }
+
+        for (std::size_t b = 0; b < batch_count; ++b)
+        {
+            const auto [lhs_off, rhs_off] = batch_offset_calc(b);
+            matmul_2d<T>(lhs + lhs_off, rhs + rhs_off,
+                         output + b * out_mat_size, m, k, n);
+        }
     }
 } // namespace lighter::cpu

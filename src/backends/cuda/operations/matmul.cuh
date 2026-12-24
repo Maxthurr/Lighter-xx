@@ -6,6 +6,7 @@
 #pragma once
 
 #include "backends/cuda/constants.cuh"
+#include "core/offset_calculator/offset_calculator.hpp"
 
 #include <cstddef>
 #include <cstdint>
@@ -372,9 +373,153 @@ namespace lighter::cuda
             store_register_tile_float4<BM, BN, TM, TN>(acc, output, m, n);
         }
 
+        /** @brief Generic batched register-tiled kernel mapping one batch
+         *         slice per `blockIdx.z`. */
+        template <typename T, unsigned int BM, unsigned int BN, unsigned int BK,
+                  unsigned int TM, unsigned int TN>
+        __global__ void matmul_register_tiled_batched(
+            const T* LIGHTER_RESTRICT lhs, const T* LIGHTER_RESTRICT rhs,
+            T* LIGHTER_RESTRICT output, std::size_t m, std::size_t k,
+            std::size_t n,
+            lighter::detail::OffsetCalculator<2> batch_offset_calc,
+            std::size_t batch_base)
+        {
+            const std::size_t b = batch_base + blockIdx.z;
+            const auto [lhs_off, rhs_off] = batch_offset_calc(b);
+            lhs += lhs_off;
+            rhs += rhs_off;
+            output += b * (m * n);
+
+            __shared__ T tile_lhs[BK][BM];
+            __shared__ T tile_rhs[BK][BN];
+
+            T acc[TM][TN]{};
+            const unsigned int tid = threadIdx.y * blockDim.x + threadIdx.x;
+            const unsigned int num_threads = blockDim.x * blockDim.y;
+
+            for (std::size_t k0 = 0; k0 < k; k0 += BK)
+            {
+                load_tile_transposed<T, BM, BK>(lhs, tile_lhs, blockIdx.y * BM,
+                                                k0, m, k, tid, num_threads);
+                load_tile<T, BK, BN>(rhs, tile_rhs, k0, blockIdx.x * BN, k, n,
+                                     tid, num_threads);
+
+                __syncthreads();
+                outer_product_accumulate(tile_lhs, tile_rhs, acc);
+                __syncthreads();
+            }
+
+            store_register_tile<T, BM, BN, TM, TN>(acc, output, m, n);
+        }
+
+        /** @brief Batched `float4`-vectorized register-tiled kernel mapping one
+         *         batch slice per `blockIdx.z`. Requires 16-byte aligned slice
+         *         pointers, `k % 4 == 0`, and `n % 4 == 0`. */
+        template <unsigned int BM, unsigned int BN, unsigned int BK,
+                  unsigned int TM, unsigned int TN>
+        __global__ void matmul_register_tiled_float4_batched(
+            const float* LIGHTER_RESTRICT lhs,
+            const float* LIGHTER_RESTRICT rhs, float* LIGHTER_RESTRICT output,
+            std::size_t m, std::size_t k, std::size_t n,
+            lighter::detail::OffsetCalculator<2> batch_offset_calc,
+            std::size_t batch_base)
+        {
+            const std::size_t b = batch_base + blockIdx.z;
+            const auto [lhs_off, rhs_off] = batch_offset_calc(b);
+            lhs += lhs_off;
+            rhs += rhs_off;
+            output += b * (m * n);
+
+            __shared__ float tile_lhs[BK][BM];
+            __shared__ float tile_rhs[BK][BN];
+
+            float acc[TM][TN]{};
+            const unsigned int tid = threadIdx.y * blockDim.x + threadIdx.x;
+            const unsigned int num_threads = blockDim.x * blockDim.y;
+
+            for (std::size_t k0 = 0; k0 < k; k0 += BK)
+            {
+                load_tile_transposed_float4<BM, BK>(
+                    lhs, tile_lhs, blockIdx.y * BM, k0, m, k, tid, num_threads);
+                load_tile_float4<BK, BN>(rhs, tile_rhs, k0, blockIdx.x * BN, k,
+                                         n, tid, num_threads);
+
+                __syncthreads();
+                if constexpr (TM <= 4 && TN <= 4)
+                    outer_product_accumulate_float4(tile_lhs, tile_rhs, acc);
+                else
+                    outer_product_accumulate(tile_lhs, tile_rhs, acc);
+                __syncthreads();
+            }
+
+            store_register_tile_float4<BM, BN, TM, TN>(acc, output, m, n);
+        }
+
         inline bool is_aligned_16(const void* ptr) noexcept
         {
             return (reinterpret_cast<std::uintptr_t>(ptr) % 16) == 0;
+        }
+
+        template <typename T>
+        inline bool can_use_float4(const T* lhs, const T* rhs, const T* output,
+                                   std::size_t k, std::size_t n) noexcept
+        {
+            if constexpr (std::is_same_v<T, float>)
+                return (k % 4 == 0) && (n % 4 == 0) && is_aligned_16(lhs) &&
+                       is_aligned_16(rhs) && is_aligned_16(output);
+            else
+                return false;
+        }
+
+        template <unsigned int BM, unsigned int BN, unsigned int BK,
+                  unsigned int TM, unsigned int TN>
+        inline void launch_2d_float4(const float* LIGHTER_RESTRICT lhs,
+                                     const float* LIGHTER_RESTRICT rhs,
+                                     float* LIGHTER_RESTRICT output,
+                                     std::size_t m, std::size_t k,
+                                     std::size_t n)
+        {
+            const dim3 block(BN / TN, BM / TM);
+            const dim3 grid((static_cast<unsigned int>(n) + BN - 1) / BN,
+                            (static_cast<unsigned int>(m) + BM - 1) / BM);
+            matmul_register_tiled_float4<BM, BN, BK, TM, TN>
+                <<<grid, block>>>(lhs, rhs, output, m, k, n);
+        }
+
+        template <unsigned int BM, unsigned int BN, unsigned int BK,
+                  unsigned int TM, unsigned int TN>
+        inline void launch_batched_float4(
+            const float* LIGHTER_RESTRICT lhs,
+            const float* LIGHTER_RESTRICT rhs, float* LIGHTER_RESTRICT output,
+            std::size_t m, std::size_t k, std::size_t n,
+            lighter::detail::OffsetCalculator<2> batch_offset_calc,
+            std::size_t batch_base, unsigned int chunk)
+        {
+            const dim3 block(BN / TN, BM / TM);
+            const dim3 grid((static_cast<unsigned int>(n) + BN - 1) / BN,
+                            (static_cast<unsigned int>(m) + BM - 1) / BM,
+                            chunk);
+            matmul_register_tiled_float4_batched<BM, BN, BK, TM, TN>
+                <<<grid, block>>>(lhs, rhs, output, m, k, n, batch_offset_calc,
+                                  batch_base);
+        }
+
+        template <typename T, unsigned int BM, unsigned int BN, unsigned int BK,
+                  unsigned int TM, unsigned int TN>
+        inline void launch_batched_generic(
+            const T* LIGHTER_RESTRICT lhs, const T* LIGHTER_RESTRICT rhs,
+            T* LIGHTER_RESTRICT output, std::size_t m, std::size_t k,
+            std::size_t n,
+            lighter::detail::OffsetCalculator<2> batch_offset_calc,
+            std::size_t batch_base, unsigned int chunk)
+        {
+            const dim3 block(BN / TN, BM / TM);
+            const dim3 grid((static_cast<unsigned int>(n) + BN - 1) / BN,
+                            (static_cast<unsigned int>(m) + BM - 1) / BM,
+                            chunk);
+            matmul_register_tiled_batched<T, BM, BN, BK, TM, TN>
+                <<<grid, block>>>(lhs, rhs, output, m, k, n, batch_offset_calc,
+                                  batch_base);
         }
     } // namespace detail
 
@@ -418,38 +563,19 @@ namespace lighter::cuda
 
         if constexpr (std::is_same_v<T, float>)
         {
-            const bool can_vec4 =
-                (k % 4 == 0) && (n % 4 == 0) && detail::is_aligned_16(lhs) &&
-                detail::is_aligned_16(rhs) && detail::is_aligned_16(output);
-            if (can_vec4)
+            if (detail::can_use_float4(lhs, rhs, output, k, n))
             {
                 if (m >= constants::matmul_large_tile_threshold &&
                     n >= constants::matmul_large_tile_threshold)
-                {
-                    constexpr unsigned int bm = constants::matmul_bm_128;
-                    constexpr unsigned int bn = constants::matmul_bn_128;
-                    constexpr unsigned int bk = constants::matmul_bk_128;
-                    constexpr unsigned int tm = constants::matmul_tm_128;
-                    constexpr unsigned int tn = constants::matmul_tn_128;
-                    const dim3 block(bn / tn, bm / tm);
-                    const dim3 grid(
-                        (static_cast<unsigned int>(n) + bn - 1) / bn,
-                        (static_cast<unsigned int>(m) + bm - 1) / bm);
-                    detail::matmul_register_tiled_float4<bm, bn, bk, tm, tn>
-                        <<<grid, block>>>(lhs, rhs, output, m, k, n);
-                    return;
-                }
-
-                constexpr unsigned int bm = constants::matmul_bm_64;
-                constexpr unsigned int bn = constants::matmul_bn_64;
-                constexpr unsigned int bk = constants::matmul_bk_64;
-                constexpr unsigned int tm = constants::matmul_tm_64;
-                constexpr unsigned int tn = constants::matmul_tn_64;
-                const dim3 block(bn / tn, bm / tm);
-                const dim3 grid((static_cast<unsigned int>(n) + bn - 1) / bn,
-                                (static_cast<unsigned int>(m) + bm - 1) / bm);
-                detail::matmul_register_tiled_float4<bm, bn, bk, tm, tn>
-                    <<<grid, block>>>(lhs, rhs, output, m, k, n);
+                    detail::launch_2d_float4<
+                        constants::matmul_bm_128, constants::matmul_bn_128,
+                        constants::matmul_bk_128, constants::matmul_tm_128,
+                        constants::matmul_tn_128>(lhs, rhs, output, m, k, n);
+                else
+                    detail::launch_2d_float4<
+                        constants::matmul_bm_64, constants::matmul_bn_64,
+                        constants::matmul_bk_64, constants::matmul_tm_64,
+                        constants::matmul_tn_64>(lhs, rhs, output, m, k, n);
                 return;
             }
         }
@@ -464,5 +590,77 @@ namespace lighter::cuda
                         (static_cast<unsigned int>(m) + bm - 1) / bm);
         detail::matmul_register_tiled<T, bm, bn, bk, tm, tn>
             <<<grid, block>>>(lhs, rhs, output, m, k, n);
+    }
+
+    /**
+     * @brief Computes batched row-major contiguous matrix multiplication on
+     *        CUDA using `grid.z` to minimize kernel launch overhead.
+     *
+     * Automatically chunks launches when `batch_count` exceeds CUDA's
+     * `maxGridSize[2]` (65,535).
+     */
+    template <typename T>
+    void matmul_batched(const T* LIGHTER_RESTRICT lhs,
+                        const T* LIGHTER_RESTRICT rhs,
+                        T* LIGHTER_RESTRICT output, std::size_t m,
+                        std::size_t k, std::size_t n,
+                        lighter::detail::OffsetCalculator<2> batch_offset_calc,
+                        std::size_t batch_count)
+    {
+        if (batch_count == 0 || m == 0 || n == 0)
+            return;
+        if (k == 0)
+        {
+            cudaMemset(output, 0, batch_count * m * n * sizeof(T));
+            return;
+        }
+        if (batch_count == 1)
+        {
+            const auto [lhs_off, rhs_off] = batch_offset_calc(0);
+            matmul_2d<T>(lhs + lhs_off, rhs + rhs_off, output, m, k, n);
+            return;
+        }
+
+        constexpr std::size_t max_grid_z = 65535;
+        const bool use_vec4 = detail::can_use_float4(lhs, rhs, output, k, n);
+        const bool use_large = m >= constants::matmul_large_tile_threshold &&
+                               n >= constants::matmul_large_tile_threshold;
+
+        for (std::size_t batch_base = 0; batch_base < batch_count;
+             batch_base += max_grid_z)
+        {
+            const unsigned int chunk = static_cast<unsigned int>(
+                (batch_count - batch_base) < max_grid_z ?
+                    (batch_count - batch_base) :
+                    max_grid_z);
+
+            if constexpr (std::is_same_v<T, float>)
+            {
+                if (use_vec4)
+                {
+                    if (use_large)
+                        detail::launch_batched_float4<
+                            constants::matmul_bm_128, constants::matmul_bn_128,
+                            constants::matmul_bk_128, constants::matmul_tm_128,
+                            constants::matmul_tn_128>(lhs, rhs, output, m, k, n,
+                                                      batch_offset_calc,
+                                                      batch_base, chunk);
+                    else
+                        detail::launch_batched_float4<
+                            constants::matmul_bm_64, constants::matmul_bn_64,
+                            constants::matmul_bk_64, constants::matmul_tm_64,
+                            constants::matmul_tn_64>(lhs, rhs, output, m, k, n,
+                                                     batch_offset_calc,
+                                                     batch_base, chunk);
+                    continue;
+                }
+            }
+
+            detail::launch_batched_generic<
+                T, constants::matmul_bm_64, constants::matmul_bn_64,
+                constants::matmul_bk_64, constants::matmul_tm_64,
+                constants::matmul_tn_64>(lhs, rhs, output, m, k, n,
+                                         batch_offset_calc, batch_base, chunk);
+        }
     }
 } // namespace lighter::cuda
