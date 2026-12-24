@@ -128,7 +128,8 @@ namespace lighter
 
         /**
          * @brief Adds another tensor to this tensor in place.
-         * @param other Right-hand operand, broadcastable to this tensor's shape.
+         * @param other Right-hand operand, broadcastable to this tensor's
+         * shape.
          * @return A reference to this tensor.
          * @throws std::runtime_error If this tensor is a leaf requiring
          *         gradients while gradient tracking is enabled.
@@ -150,7 +151,8 @@ namespace lighter
         Tensor& operator+=(double other);
         /**
          * @brief Subtracts another tensor from this tensor in place.
-         * @param other Right-hand operand, broadcastable to this tensor's shape.
+         * @param other Right-hand operand, broadcastable to this tensor's
+         * shape.
          * @return A reference to this tensor.
          * @throws std::runtime_error If this tensor is a leaf requiring
          *         gradients while gradient tracking is enabled.
@@ -172,7 +174,8 @@ namespace lighter
         Tensor& operator-=(double other);
         /**
          * @brief Multiplies this tensor by another tensor in place.
-         * @param other Right-hand operand, broadcastable to this tensor's shape.
+         * @param other Right-hand operand, broadcastable to this tensor's
+         * shape.
          * @return A reference to this tensor.
          * @throws std::runtime_error If this tensor is a leaf requiring
          *         gradients while gradient tracking is enabled.
@@ -194,7 +197,8 @@ namespace lighter
         Tensor& operator*=(double other);
         /**
          * @brief Divides this tensor by another tensor in place.
-         * @param other Right-hand operand, broadcastable to this tensor's shape.
+         * @param other Right-hand operand, broadcastable to this tensor's
+         * shape.
          * @return A reference to this tensor.
          * @throws std::runtime_error If this tensor is a leaf requiring
          *         gradients while gradient tracking is enabled.
@@ -291,7 +295,8 @@ namespace lighter
         /**
          * @brief Copies the tensor to a device.
          * @param device Target device.
-         * @return Result of @ref lighter::to(const lighter::Tensor&,lighter::Device).
+         * @return Result of @ref lighter::to(const
+         * lighter::Tensor&,lighter::Device).
          */
         Tensor to(Device device) const;
 
@@ -310,15 +315,16 @@ namespace lighter
          * @brief Removes axes of size one.
          * @param dim If provided, removes only this axis when its size is one;
          *            negative values count from the end.
-         * @return Result of @ref lighter::squeeze(const lighter::Tensor&,std::optional<std::ptrdiff_t>).
+         * @return Result of @ref lighter::squeeze(const
+         * lighter::Tensor&,std::optional<std::ptrdiff_t>).
          * @throws std::invalid_argument If @p dim is out of range.
          */
-        Tensor
-        squeeze(std::optional<std::ptrdiff_t> dim = std::nullopt) const;
+        Tensor squeeze(std::optional<std::ptrdiff_t> dim = std::nullopt) const;
         /**
          * @brief Inserts an axis of size one.
          * @param dim Insertion position; negative values count from the end.
-         * @return Result of @ref lighter::unsqueeze(const lighter::Tensor&,std::ptrdiff_t).
+         * @return Result of @ref lighter::unsqueeze(const
+         * lighter::Tensor&,std::ptrdiff_t).
          * @throws std::invalid_argument If @p dim is out of range.
          */
         Tensor unsqueeze(std::ptrdiff_t dim) const;
@@ -327,7 +333,8 @@ namespace lighter
          *        arranged in @p shape.
          * @param shape Target shape, with non-negative dimensions and at most
          *              one `-1`.
-         * @return Result of @ref lighter::reshape(const lighter::Tensor&,const std::vector<std::ptrdiff_t>&).
+         * @return Result of @ref lighter::reshape(const lighter::Tensor&,const
+         * std::vector<std::ptrdiff_t>&).
          * @throws std::invalid_argument If @p shape is invalid or incompatible
          *         with this tensor's size.
          * @throws std::overflow_error If the product of dimensions in @p shape
@@ -344,7 +351,8 @@ namespace lighter
          * @brief Sums elements of this tensor along a single dimension.
          * @param dim Dimension to reduce (supports negative indexing).
          * @param keepdim Whether to retain the reduced dimension with size 1.
-         * @return Result of @ref lighter::sum(const lighter::Tensor&,std::ptrdiff_t,bool).
+         * @return Result of @ref lighter::sum(const
+         * lighter::Tensor&,std::ptrdiff_t,bool).
          * @throws std::invalid_argument If @p dim is out of range.
          */
         Tensor sum(std::ptrdiff_t dim, bool keepdim = false) const;
@@ -352,7 +360,8 @@ namespace lighter
          * @brief Sums elements of this tensor along multiple dimensions.
          * @param dims Dimensions to reduce (each supports negative indexing).
          * @param keepdim Whether to retain reduced dimensions with size 1.
-         * @return Result of @ref lighter::sum(const lighter::Tensor&,const std::vector<std::ptrdiff_t>&,bool).
+         * @return Result of @ref lighter::sum(const lighter::Tensor&,const
+         * std::vector<std::ptrdiff_t>&,bool).
          * @throws std::invalid_argument If any dimension is out of range or
          *         duplicated.
          */
@@ -371,7 +380,8 @@ namespace lighter
          *        dimension.
          * @param dim Dimension to reduce (supports negative indexing).
          * @param keepdim Whether to retain the reduced dimension with size 1.
-         * @return Result of @ref lighter::mean(const lighter::Tensor&,std::ptrdiff_t,bool).
+         * @return Result of @ref lighter::mean(const
+         * lighter::Tensor&,std::ptrdiff_t,bool).
          * @throws std::invalid_argument If @p dim is out of range or the
          *         reduced dimension has size 0.
          */
@@ -381,7 +391,8 @@ namespace lighter
          *        dimensions.
          * @param dims Dimensions to reduce (each supports negative indexing).
          * @param keepdim Whether to retain reduced dimensions with size 1.
-         * @return Result of @ref lighter::mean(const lighter::Tensor&,const std::vector<std::ptrdiff_t>&,bool).
+         * @return Result of @ref lighter::mean(const lighter::Tensor&,const
+         * std::vector<std::ptrdiff_t>&,bool).
          * @throws std::invalid_argument If any dimension is out of range,
          *         duplicated, or the reduction contains 0 elements.
          */
@@ -404,12 +415,14 @@ namespace lighter
         Tensor amin(const std::vector<std::ptrdiff_t>& dims,
                     bool keepdim = false) const;
 
-        /** @brief Returns maximum value across all elements (alias of @ref amax). */
+        /** @brief Returns maximum value across all elements (alias of @ref
+         * amax). */
         Tensor max() const;
         /** @brief Returns `{values, indices}` along a single dimension. */
         ExtremumResult max(std::ptrdiff_t dim, bool keepdim = false) const;
 
-        /** @brief Returns minimum value across all elements (alias of @ref amin). */
+        /** @brief Returns minimum value across all elements (alias of @ref
+         * amin). */
         Tensor min() const;
         /** @brief Returns `{values, indices}` along a single dimension. */
         ExtremumResult min(std::ptrdiff_t dim, bool keepdim = false) const;
@@ -435,8 +448,8 @@ namespace lighter
         /** @brief Returns element-wise square root. */
         Tensor sqrt() const;
         /**
-         * @brief Raises each element of this tensor to the corresponding element
-         *        of @p exponent.
+         * @brief Raises each element of this tensor to the corresponding
+         * element of @p exponent.
          * @param exponent Exponent tensor, broadcastable with this tensor.
          * @return Result of @ref lighter::pow(const lighter::Tensor&,const
          *         lighter::Tensor&).

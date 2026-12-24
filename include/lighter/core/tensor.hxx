@@ -1,6 +1,7 @@
 /**
  * @file tensor.hxx
- * @brief Template definitions and indexing/host-copy helpers for @ref lighter::Tensor.
+ * @brief Template definitions and indexing/host-copy helpers for @ref
+ * lighter::Tensor.
  */
 
 #pragma once
@@ -79,7 +80,8 @@ namespace lighter
          *
          * @tparam IndexType Any type satisfying `std::integral`.
          * @param index Integer index (signed, unsigned, or `bool`).
-         * @return Normalized `std::ptrdiff_t` stored in a `detail::TensorIndex`.
+         * @return Normalized `std::ptrdiff_t` stored in a
+         * `detail::TensorIndex`.
          * @throws std::out_of_range If a non-`bool` integer value cannot be
          *                           represented as `std::ptrdiff_t` (for
          *                           example, an unsigned value exceeding
@@ -153,8 +155,8 @@ namespace lighter
      *                               number of elements implied by @p shape.
      *
      * @note Allocates storage first via the shape constructor, validates the
-     *       element count, and then copies host memory via `vector_to_storage()`
-     *       (handling `std::vector<bool>` transparently).
+     *       element count, and then copies host memory via
+     * `vector_to_storage()` (handling `std::vector<bool>` transparently).
      */
     template <typename DataType>
     Tensor::Tensor(std::vector<DataType> data, std::vector<std::size_t> shape,

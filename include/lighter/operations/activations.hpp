@@ -111,8 +111,8 @@ namespace lighter
      * @throws std::invalid_argument If @p dim is out of range.
      *
      * \f[
-     *   \mathrm{log\_softmax}(x)_i = (x_i - m) - \log\!\left(\sum_j e^{x_j - m}\right), \quad
-     *   m = \max_j x_j
+     *   \mathrm{log\_softmax}(x)_i = (x_i - m) - \log\!\left(\sum_j e^{x_j -
+     * m}\right), \quad m = \max_j x_j
      * \f]
      *
      * Avoids underflow to `0` before taking `log` and shifts each slice by its

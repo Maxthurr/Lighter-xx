@@ -20,8 +20,8 @@ namespace
     void cuda_check(cudaError_t err, const char* expr)
     {
         if (err != cudaSuccess)
-            throw std::runtime_error(std::string(expr) + " failed: " +
-                                     cudaGetErrorString(err));
+            throw std::runtime_error(std::string(expr) +
+                                     " failed: " + cudaGetErrorString(err));
     }
 
 #define CUDA_CHECK(expr) cuda_check((expr), #expr)
@@ -109,8 +109,7 @@ namespace
         return cfg;
     }
 
-    template <typename Fn>
-    double measure_gpu_ms(Fn&& fn, int warmup, int iters)
+    template <typename Fn> double measure_gpu_ms(Fn&& fn, int warmup, int iters)
     {
         for (int i = 0; i < warmup; ++i)
             fn();
@@ -211,26 +210,24 @@ namespace
         const double reg64_f4_ms = measure_gpu_ms(
             [&] {
                 lighter::cuda::detail::matmul_register_tiled_float4<
-                    BM1, BN1, BK1, TM1, TN1>
-                    <<<grid_reg64, block_reg64>>>(d_a, d_b, d_c_reg64_f4, n, n,
-                                                  n);
+                    BM1, BN1, BK1, TM1, TN1><<<grid_reg64, block_reg64>>>(
+                    d_a, d_b, d_c_reg64_f4, n, n, n);
             },
             cfg.warmup, cfg.iters);
 
         const double reg128_f4_ms = measure_gpu_ms(
             [&] {
                 lighter::cuda::detail::matmul_register_tiled_float4<
-                    BM2, BN2, BK2, TM2, TN2>
-                    <<<grid_reg128, block_reg128>>>(d_a, d_b, d_c_reg128_f4, n,
-                                                    n, n);
+                    BM2, BN2, BK2, TM2, TN2><<<grid_reg128, block_reg128>>>(
+                    d_a, d_b, d_c_reg128_f4, n, n, n);
             },
             cfg.warmup, cfg.iters);
 
         std::vector<float> h_naive(count);
         std::vector<float> h_reg64_f4(count);
         std::vector<float> h_reg128_f4(count);
-        CUDA_CHECK(
-            cudaMemcpy(h_naive.data(), d_c_naive, bytes, cudaMemcpyDeviceToHost));
+        CUDA_CHECK(cudaMemcpy(h_naive.data(), d_c_naive, bytes,
+                              cudaMemcpyDeviceToHost));
         CUDA_CHECK(cudaMemcpy(h_reg64_f4.data(), d_c_reg64_f4, bytes,
                               cudaMemcpyDeviceToHost));
         CUDA_CHECK(cudaMemcpy(h_reg128_f4.data(), d_c_reg128_f4, bytes,
@@ -239,8 +236,7 @@ namespace
         float max_diff = 0.0f;
         for (std::size_t i = 0; i < count; ++i)
         {
-            max_diff =
-                std::max(max_diff, std::abs(h_naive[i] - h_reg64_f4[i]));
+            max_diff = std::max(max_diff, std::abs(h_naive[i] - h_reg64_f4[i]));
             max_diff =
                 std::max(max_diff, std::abs(h_naive[i] - h_reg128_f4[i]));
         }
@@ -262,8 +258,8 @@ namespace
         const double speedup = naive_ms / std::min(reg64_f4_ms, reg128_f4_ms);
 
         std::cout << std::setw(5) << n << "x" << std::setw(5) << std::left << n
-                  << std::right << std::fixed << std::setprecision(2)
-                  << " | " << std::setw(6) << t16_ms << " (" << std::setw(7)
+                  << std::right << std::fixed << std::setprecision(2) << " | "
+                  << std::setw(6) << t16_ms << " (" << std::setw(7)
                   << t16_gflops << ")"
                   << " | " << std::setw(6) << reg64_ms << " (" << std::setw(7)
                   << reg64_gflops << ")"
@@ -272,8 +268,8 @@ namespace
                   << " | " << std::setw(6) << reg128_f4_ms << " ("
                   << std::setw(7) << reg128_f4_gflops << ")"
                   << " | " << std::setw(5) << speedup << "x"
-                  << " | " << std::scientific << std::setprecision(1) << max_diff
-                  << "\n";
+                  << " | " << std::scientific << std::setprecision(1)
+                  << max_diff << "\n";
     }
 
     std::vector<std::size_t> make_sizes(const Config& cfg)
@@ -313,10 +309,12 @@ int main(int argc, char** argv)
               << ", iters=" << cfg.iters << ", warmup=" << cfg.warmup
               << ", seed=" << cfg.seed << "\n\n";
 
-    std::cout << "Size        | tiled16 ms (GF/s) | 64x64/4x4 (GF/s)  "
-                 "| 64x64 f4 (GF/s)   | 128x128 f4 (GF/s) | Best/N | Max diff\n";
-    std::cout << "------------+-------------------+-------------------"
-                 "+-------------------+-------------------+--------+---------\n";
+    std::cout
+        << "Size        | tiled16 ms (GF/s) | 64x64/4x4 (GF/s)  "
+           "| 64x64 f4 (GF/s)   | 128x128 f4 (GF/s) | Best/N | Max diff\n";
+    std::cout
+        << "------------+-------------------+-------------------"
+           "+-------------------+-------------------+--------+---------\n";
 
     for (const std::size_t n : make_sizes(cfg))
         bench_size(n, cfg);

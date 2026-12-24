@@ -108,17 +108,15 @@ namespace lighter
                     auto* out_base = static_cast<T*>(result.data());
 
                     if (lhs.device() == Device::CPU)
-                        cpu::matmul_batched<T>(lhs_base, rhs_base, out_base,
-                                               plan.m, plan.k, plan.n,
-                                               batch_offset_calc,
-                                               plan.batch_count);
+                        cpu::matmul_batched<T>(
+                            lhs_base, rhs_base, out_base, plan.m, plan.k,
+                            plan.n, batch_offset_calc, plan.batch_count);
                     else if (lhs.device() == Device::CUDA)
                     {
 #if defined(LIGHTER_ENABLE_CUDA)
-                        cuda::matmul_batched<T>(lhs_base, rhs_base, out_base,
-                                                plan.m, plan.k, plan.n,
-                                                batch_offset_calc,
-                                                plan.batch_count);
+                        cuda::matmul_batched<T>(
+                            lhs_base, rhs_base, out_base, plan.m, plan.k,
+                            plan.n, batch_offset_calc, plan.batch_count);
 #else
                         throw std::logic_error("CUDA is not enabled");
 #endif

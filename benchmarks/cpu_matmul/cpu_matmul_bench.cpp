@@ -65,7 +65,8 @@ namespace
         const int v = std::stoi(value);
         if (allow_zero ? (v < 0) : (v <= 0))
             throw std::invalid_argument(
-                std::string(flag) + (allow_zero ? " must be >= 0" : " must be > 0"));
+                std::string(flag) +
+                (allow_zero ? " must be >= 0" : " must be > 0"));
         return v;
     }
 
@@ -108,8 +109,7 @@ namespace
         return cfg;
     }
 
-    template <typename Fn>
-    Timing measure(Fn&& fn, int warmup, int iters)
+    template <typename Fn> Timing measure(Fn&& fn, int warmup, int iters)
     {
         for (int i = 0; i < warmup; ++i)
             fn();
@@ -165,9 +165,8 @@ namespace
 
         const Timing reg6 = measure(
             [&] {
-                lighter::cpu::matmul_2d_packed_6x16_avx2(a.data(), b.data(),
-                                                         c_reg6.data(), n, n,
-                                                         n);
+                lighter::cpu::matmul_2d_packed_6x16_avx2(
+                    a.data(), b.data(), c_reg6.data(), n, n, n);
             },
             cfg.warmup, cfg.iters);
 
@@ -186,16 +185,16 @@ namespace
         const double speedup = basic.avg_ms / reg6.avg_ms;
 
         std::cout << std::setw(5) << n << "x" << std::setw(5) << std::left << n
-                  << std::right << std::fixed << std::setprecision(2)
-                  << " | " << std::setw(7) << basic.avg_ms << " ms ("
-                  << std::setw(6) << basic_gflops << ")"
+                  << std::right << std::fixed << std::setprecision(2) << " | "
+                  << std::setw(7) << basic.avg_ms << " ms (" << std::setw(6)
+                  << basic_gflops << ")"
                   << " | " << std::setw(7) << reg4.avg_ms << " ms ("
                   << std::setw(6) << reg4_gflops << ")"
                   << " | " << std::setw(7) << reg6.avg_ms << " ms ("
                   << std::setw(6) << reg6_gflops << ")"
                   << " | " << std::setw(5) << speedup << "x"
-                  << " | " << std::scientific << std::setprecision(1) << max_diff
-                  << "\n";
+                  << " | " << std::scientific << std::setprecision(1)
+                  << max_diff << "\n";
     }
 
     std::vector<std::size_t> make_sizes(const Config& cfg)

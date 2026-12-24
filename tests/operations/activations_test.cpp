@@ -211,10 +211,9 @@ namespace
         const lighter::Tensor m(
             std::vector<float>{1.0f, 2.0f, 3.0f, 0.0f, 0.0f, 0.0f}, {2, 3},
             device);
-        expect_values_near(
-            lighter::softmax(m, -1),
-            {s_ref[0], s_ref[1], s_ref[2], 1.0f / 3.0f, 1.0f / 3.0f,
-             1.0f / 3.0f});
+        expect_values_near(lighter::softmax(m, -1),
+                           {s_ref[0], s_ref[1], s_ref[2], 1.0f / 3.0f,
+                            1.0f / 3.0f, 1.0f / 3.0f});
 
         const auto c0 = ref_softmax_1d({1.0f, 0.0f});
         const auto c1 = ref_softmax_1d({2.0f, 0.0f});
@@ -278,26 +277,25 @@ namespace
             std::vector<float>{1.0f, 2.0f, 3.0f, 0.0f, 0.0f, 0.0f}, {2, 3},
             device);
         const float neg_ln3 = -std::log(3.0f);
-        expect_values_near(lighter::log_softmax(m, -1),
-                           {ls_ref[0], ls_ref[1], ls_ref[2], neg_ln3, neg_ln3,
-                            neg_ln3});
+        expect_values_near(
+            lighter::log_softmax(m, -1),
+            {ls_ref[0], ls_ref[1], ls_ref[2], neg_ln3, neg_ln3, neg_ln3});
 
         const auto c0 = ref_softmax_1d({1.0f, 0.0f});
         const auto c1 = ref_softmax_1d({2.0f, 0.0f});
         const auto c2 = ref_softmax_1d({3.0f, 0.0f});
-        expect_values_near(
-            lighter::log_softmax(m, 0),
-            {std::log(c0[0]), std::log(c1[0]), std::log(c2[0]), std::log(c0[1]),
-             std::log(c1[1]), std::log(c2[1])});
+        expect_values_near(lighter::log_softmax(m, 0),
+                           {std::log(c0[0]), std::log(c1[0]), std::log(c2[0]),
+                            std::log(c0[1]), std::log(c1[1]), std::log(c2[1])});
 
         // Autograd: d/dx sum(log_softmax(x)) = 1 - n * s
         lighter::Tensor x0(v, {3}, device);
         x0.requires_grad_(true);
         lighter::sum(lighter::log_softmax(x0)).backward();
         ASSERT_TRUE(x0.grad().has_value());
-        expect_values_near(*x0.grad(), {1.0f - 3.0f * s_ref[0],
-                                        1.0f - 3.0f * s_ref[1],
-                                        1.0f - 3.0f * s_ref[2]});
+        expect_values_near(*x0.grad(),
+                           {1.0f - 3.0f * s_ref[0], 1.0f - 3.0f * s_ref[1],
+                            1.0f - 3.0f * s_ref[2]});
 
         // Autograd: weighted loss d/dx sum(w * log_softmax(x)) = w - s * sum(w)
         const std::vector<float> wv{0.5f, -1.0f, 2.0f};
@@ -307,9 +305,9 @@ namespace
         xw.requires_grad_(true);
         lighter::sum(w * lighter::log_softmax(xw)).backward();
         ASSERT_TRUE(xw.grad().has_value());
-        expect_values_near(*xw.grad(), {wv[0] - s_ref[0] * w_sum,
-                                        wv[1] - s_ref[1] * w_sum,
-                                        wv[2] - s_ref[2] * w_sum});
+        expect_values_near(*xw.grad(),
+                           {wv[0] - s_ref[0] * w_sum, wv[1] - s_ref[1] * w_sum,
+                            wv[2] - s_ref[2] * w_sum});
 
         // no_grad skips graph tracking
         {
