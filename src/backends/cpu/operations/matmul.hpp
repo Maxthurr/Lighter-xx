@@ -9,16 +9,9 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <lighter/macros.hpp>
 #include <oneapi/tbb/blocked_range.h>
 #include <oneapi/tbb/parallel_for.h>
-
-#if defined(__GNUC__) || defined(__clang__)
-#define LIGHTER_RESTRICT __restrict__
-#elif defined(_MSC_VER)
-#define LIGHTER_RESTRICT __restrict
-#else
-#define LIGHTER_RESTRICT
-#endif
 
 namespace lighter::cpu
 {
@@ -32,14 +25,6 @@ namespace lighter::cpu
                        T* LIGHTER_RESTRICT output, std::size_t m, std::size_t k,
                        std::size_t n)
     {
-        if (m == 0 || n == 0)
-            return;
-        if (k == 0)
-        {
-            std::fill_n(output, m * n, T{0});
-            return;
-        }
-
         const tbb::blocked_range<std::size_t> range(0, m);
 
         tbb::parallel_for(
@@ -69,14 +54,6 @@ namespace lighter::cpu
                          T* LIGHTER_RESTRICT output, std::size_t m,
                          std::size_t k, std::size_t n)
     {
-        if (m == 0 || n == 0)
-            return;
-        if (k == 0)
-        {
-            std::fill_n(output, m * n, T{0});
-            return;
-        }
-
         constexpr std::size_t block = constants::matmul_tile_size;
         const tbb::blocked_range<std::size_t> range(0, m, block);
 
@@ -193,14 +170,6 @@ namespace lighter::cpu
                               T* LIGHTER_RESTRICT output, std::size_t m,
                               std::size_t k, std::size_t n)
     {
-        if (m == 0 || n == 0)
-            return;
-        if (k == 0)
-        {
-            std::fill_n(output, m * n, T{0});
-            return;
-        }
-
         constexpr std::size_t mr = 4;
         constexpr std::size_t nr = 16;
         constexpr std::size_t block = constants::matmul_tile_size;
@@ -281,5 +250,3 @@ namespace lighter::cpu
             matmul_2d_ikj(lhs, rhs, output, m, k, n);
     }
 } // namespace lighter::cpu
-
-#undef LIGHTER_RESTRICT

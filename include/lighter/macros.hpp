@@ -12,6 +12,19 @@
 #endif
 
 /**
+ * @def LIGHTER_RESTRICT
+ * @brief Expands to the compiler's pointer-aliasing qualifier (`__restrict__`
+ *        or `__restrict`), or to nothing if unsupported.
+ */
+#if defined(__CUDACC__) || defined(__GNUC__) || defined(__clang__)
+#define LIGHTER_RESTRICT __restrict__
+#elif defined(_MSC_VER)
+#define LIGHTER_RESTRICT __restrict
+#else
+#define LIGHTER_RESTRICT
+#endif
+
+/**
  * @def LIGHTER_MAX_DIMS
  * @brief Fixed dimension capacity used by tensor offset calculations.
  */

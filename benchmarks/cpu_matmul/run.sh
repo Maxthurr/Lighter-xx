@@ -21,6 +21,7 @@ OUT="/tmp/cpu_matmul_bench"
 
 echo "Compiling cpu_matmul_bench with ${CXX}..."
 "${CXX}" -O3 -march=native -std=c++23 \
+    -I"${REPO_ROOT}/include" \
     -I"${REPO_ROOT}/src" \
     -I"${TBB_PKG}/include" \
     "${SCRIPT_DIR}/cpu_matmul_bench.cpp" \
