@@ -92,10 +92,29 @@ namespace lighter::cuda
             }
         }
 
+        template <typename T, unsigned int ROWS, unsigned int COLS>
+        __device__ __forceinline__ void load_tile_transposed(
+            const T* LIGHTER_RESTRICT src, T (&dst)[COLS][ROWS],
+            std::size_t g_row_base, std::size_t g_col_base,
+            std::size_t src_rows, std::size_t src_cols, unsigned int tid,
+            unsigned int num_threads)
+        {
+            for (unsigned int idx = tid; idx < ROWS * COLS; idx += num_threads)
+            {
+                const unsigned int r = idx / COLS;
+                const unsigned int c = idx % COLS;
+                const std::size_t g_row = g_row_base + r;
+                const std::size_t g_col = g_col_base + c;
+                dst[c][r] = (g_row < src_rows && g_col < src_cols) ?
+                                src[g_row * src_cols + g_col] :
+                                T{0};
+            }
+        }
+
         template <typename T, unsigned int BM, unsigned int BN, unsigned int BK,
                   unsigned int TM, unsigned int TN>
         __device__ __forceinline__ void
-        outer_product_accumulate(const T (&tile_lhs)[BM][BK],
+        outer_product_accumulate(const T (&tile_lhs)[BK][BM],
                                  const T (&tile_rhs)[BK][BN], T (&acc)[TM][TN])
         {
             T reg_lhs[TM];
@@ -104,7 +123,7 @@ namespace lighter::cuda
             for (unsigned int t = 0; t < BK; ++t)
             {
                 for (unsigned int r = 0; r < TM; ++r)
-                    reg_lhs[r] = tile_lhs[threadIdx.y * TM + r][t];
+                    reg_lhs[r] = tile_lhs[t][threadIdx.y * TM + r];
                 for (unsigned int c = 0; c < TN; ++c)
                     reg_rhs[c] = tile_rhs[t][threadIdx.x * TN + c];
 
@@ -142,7 +161,8 @@ namespace lighter::cuda
                                               std::size_t m, std::size_t k,
                                               std::size_t n)
         {
-            __shared__ T tile_lhs[BM][BK];
+            // Store tile_lhs transposed [BK][BM] so inner reads are contiguous
+            __shared__ T tile_lhs[BK][BM];
             __shared__ T tile_rhs[BK][BN];
 
             T acc[TM][TN]{};
@@ -151,10 +171,10 @@ namespace lighter::cuda
 
             for (std::size_t k0 = 0; k0 < k; k0 += BK)
             {
-                load_tile(lhs, tile_lhs, blockIdx.y * BM, k0, m, k, tid,
-                          num_threads);
-                load_tile(rhs, tile_rhs, k0, blockIdx.x * BN, k, n, tid,
-                          num_threads);
+                load_tile_transposed<T, BM, BK>(lhs, tile_lhs, blockIdx.y * BM,
+                                                k0, m, k, tid, num_threads);
+                load_tile<T, BK, BN>(rhs, tile_rhs, k0, blockIdx.x * BN, k, n,
+                                     tid, num_threads);
 
                 __syncthreads();
                 outer_product_accumulate(tile_lhs, tile_rhs, acc);
