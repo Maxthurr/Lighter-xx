@@ -55,23 +55,114 @@ namespace lighter::cuda
                 tile_rhs[threadIdx.y][threadIdx.x] =
                     (rhs_row < k && col < n) ? rhs[rhs_row * n + col] : T{0};
 
-                __syncthreads(); // Wait until tiles are loaded
+                // Wait until tiles are loaded
+                __syncthreads();
 
                 for (unsigned int t = 0; t < TILE; ++t)
                     acc += tile_lhs[threadIdx.y][t] * tile_rhs[t][threadIdx.x];
 
-                __syncthreads(); // Wait until accumulation is done to overwrite
-                                 // shared memory
+                // Wait until accumulation is done to overwrite shared memory
+                __syncthreads();
             }
 
             if (row < m && col < n)
                 output[row * n + col] = acc;
         }
+
+        template <typename T, unsigned int ROWS, unsigned int COLS>
+        __device__ __forceinline__ void
+        load_tile(const T* src, T (&dst)[ROWS][COLS], std::size_t g_row_base,
+                  std::size_t g_col_base, std::size_t src_rows,
+                  std::size_t src_cols, unsigned int tid,
+                  unsigned int num_threads)
+        {
+            for (unsigned int idx = tid; idx < ROWS * COLS; idx += num_threads)
+            {
+                const unsigned int r = idx / COLS;
+                const unsigned int c = idx % COLS;
+                const std::size_t g_row = g_row_base + r;
+                const std::size_t g_col = g_col_base + c;
+                dst[r][c] = (g_row < src_rows && g_col < src_cols) ?
+                                src[g_row * src_cols + g_col] :
+                                T{0};
+            }
+        }
+
+        template <typename T, unsigned int BM, unsigned int BN, unsigned int BK,
+                  unsigned int TM, unsigned int TN>
+        __device__ __forceinline__ void
+        outer_product_accumulate(const T (&tile_lhs)[BM][BK],
+                                 const T (&tile_rhs)[BK][BN],
+                                 T (&acc)[TM][TN])
+        {
+            T reg_lhs[TM];
+            T reg_rhs[TN];
+
+            for (unsigned int t = 0; t < BK; ++t)
+            {
+                for (unsigned int r = 0; r < TM; ++r)
+                    reg_lhs[r] = tile_lhs[threadIdx.y * TM + r][t];
+                for (unsigned int c = 0; c < TN; ++c)
+                    reg_rhs[c] = tile_rhs[t][threadIdx.x * TN + c];
+
+                for (unsigned int r = 0; r < TM; ++r)
+                    for (unsigned int c = 0; c < TN; ++c)
+                        acc[r][c] += reg_lhs[r] * reg_rhs[c];
+            }
+        }
+
+        template <typename T, unsigned int BM, unsigned int BN, unsigned int TM,
+                  unsigned int TN>
+        __device__ __forceinline__ void
+        store_register_tile(const T (&acc)[TM][TN], T* output, std::size_t m,
+                            std::size_t n)
+        {
+            for (unsigned int r = 0; r < TM; ++r)
+            {
+                const std::size_t g_row =
+                    blockIdx.y * BM + threadIdx.y * TM + r;
+                for (unsigned int c = 0; c < TN; ++c)
+                {
+                    const std::size_t g_col =
+                        blockIdx.x * BN + threadIdx.x * TN + c;
+                    if (g_row < m && g_col < n)
+                        output[g_row * n + g_col] = acc[r][c];
+                }
+            }
+        }
+
+        template <typename T, unsigned int BM, unsigned int BN, unsigned int BK,
+                  unsigned int TM, unsigned int TN>
+        __global__ void matmul_register_tiled(const T* lhs, const T* rhs,
+                                              T* output, std::size_t m,
+                                              std::size_t k, std::size_t n)
+        {
+            __shared__ T tile_lhs[BM][BK];
+            __shared__ T tile_rhs[BK][BN];
+
+            T acc[TM][TN]{};
+            const unsigned int tid = threadIdx.y * blockDim.x + threadIdx.x;
+            const unsigned int num_threads = blockDim.x * blockDim.y;
+
+            for (std::size_t k0 = 0; k0 < k; k0 += BK)
+            {
+                load_tile(lhs, tile_lhs, blockIdx.y * BM, k0, m, k, tid,
+                          num_threads);
+                load_tile(rhs, tile_rhs, k0, blockIdx.x * BN, k, n, tid,
+                          num_threads);
+
+                __syncthreads();
+                outer_product_accumulate(tile_lhs, tile_rhs, acc);
+                __syncthreads();
+            }
+
+            store_register_tile<T, BM, BN, TM, TN>(acc, output, m, n);
+        }
     } // namespace detail
 
     /**
-     * @brief Computes row-major contiguous 2-D matrix multiplication on CUDA:
-     *        `output = lhs @ rhs`.
+     * @brief Computes row-major contiguous 2-D matrix multiplication on
+     * CUDA: `output = lhs @ rhs`.
      *
      * \f[
      *   C_{i,j} = \sum_{p=0}^{K-1} A_{i,p}\, B_{p,j}
@@ -83,8 +174,8 @@ namespace lighter::cuda
      * @param rhs Device pointer to contiguous row-major matrix of shape
      *            `(k, n)`.
      * @param output Device pointer to contiguous row-major matrix of shape
-     *               `(m, n)`. The kernel overwrites every element (caller does
-     *               not need to zero-initialize @p output).
+     *               `(m, n)`. The kernel overwrites every element (caller
+     * does not need to zero-initialize @p output).
      * @param m Number of rows in @p lhs and @p output.
      * @param k Shared inner dimension (columns of @p lhs, rows of @p rhs).
      * @param n Number of columns in @p rhs and @p output.
@@ -106,7 +197,7 @@ namespace lighter::cuda
         const dim3 grid((static_cast<unsigned int>(n) + block.x - 1) / block.x,
                         (static_cast<unsigned int>(m) + block.y - 1) / block.y);
 
-        detail::matmul_tiled<T, tile><<<grid, block>>>(lhs, rhs, output, m, k,
-                                                       n);
+        detail::matmul_tiled<T, tile>
+            <<<grid, block>>>(lhs, rhs, output, m, k, n);
     }
 } // namespace lighter::cuda
