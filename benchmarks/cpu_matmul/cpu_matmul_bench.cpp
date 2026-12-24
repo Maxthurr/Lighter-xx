@@ -146,8 +146,8 @@ namespace
             v = dist(rng);
 
         std::vector<float> c_basic(n * n, 0.0f);
-        std::vector<float> c_tiled(n * n, 0.0f);
-        std::vector<float> c_reg(n * n, 0.0f);
+        std::vector<float> c_reg4(n * n, 0.0f);
+        std::vector<float> c_reg6(n * n, 0.0f);
 
         const Timing basic = measure(
             [&] {
@@ -156,42 +156,43 @@ namespace
             },
             cfg.warmup, cfg.iters);
 
-        const Timing tiled = measure(
+        const Timing reg4 = measure(
             [&] {
-                lighter::cpu::matmul_2d_tiled(a.data(), b.data(),
-                                              c_tiled.data(), n, n, n);
+                lighter::cpu::matmul_2d_regblocked(a.data(), b.data(),
+                                                   c_reg4.data(), n, n, n);
             },
             cfg.warmup, cfg.iters);
 
-        const Timing reg = measure(
+        const Timing reg6 = measure(
             [&] {
-                lighter::cpu::matmul_2d_regblocked(a.data(), b.data(),
-                                                   c_reg.data(), n, n, n);
+                lighter::cpu::matmul_2d_packed_6x16_avx2(a.data(), b.data(),
+                                                         c_reg6.data(), n, n,
+                                                         n);
             },
             cfg.warmup, cfg.iters);
 
         float max_diff = 0.0f;
         for (std::size_t i = 0; i < n * n; ++i)
         {
-            max_diff = std::max(max_diff, std::abs(c_basic[i] - c_tiled[i]));
-            max_diff = std::max(max_diff, std::abs(c_basic[i] - c_reg[i]));
+            max_diff = std::max(max_diff, std::abs(c_basic[i] - c_reg4[i]));
+            max_diff = std::max(max_diff, std::abs(c_basic[i] - c_reg6[i]));
         }
 
         const double flops = 2.0 * static_cast<double>(n) *
                              static_cast<double>(n) * static_cast<double>(n);
         const double basic_gflops = flops / (basic.avg_ms * 1e6);
-        const double tiled_gflops = flops / (tiled.avg_ms * 1e6);
-        const double reg_gflops = flops / (reg.avg_ms * 1e6);
-        const double speedup = basic.avg_ms / reg.avg_ms;
+        const double reg4_gflops = flops / (reg4.avg_ms * 1e6);
+        const double reg6_gflops = flops / (reg6.avg_ms * 1e6);
+        const double speedup = basic.avg_ms / reg6.avg_ms;
 
         std::cout << std::setw(5) << n << "x" << std::setw(5) << std::left << n
                   << std::right << std::fixed << std::setprecision(2)
                   << " | " << std::setw(7) << basic.avg_ms << " ms ("
                   << std::setw(6) << basic_gflops << ")"
-                  << " | " << std::setw(7) << tiled.avg_ms << " ms ("
-                  << std::setw(6) << tiled_gflops << ")"
-                  << " | " << std::setw(7) << reg.avg_ms << " ms ("
-                  << std::setw(6) << reg_gflops << ")"
+                  << " | " << std::setw(7) << reg4.avg_ms << " ms ("
+                  << std::setw(6) << reg4_gflops << ")"
+                  << " | " << std::setw(7) << reg6.avg_ms << " ms ("
+                  << std::setw(6) << reg6_gflops << ")"
                   << " | " << std::setw(5) << speedup << "x"
                   << " | " << std::scientific << std::setprecision(1) << max_diff
                   << "\n";
@@ -231,10 +232,10 @@ int main(int argc, char** argv)
               << ", iters=" << cfg.iters << ", warmup=" << cfg.warmup
               << ", seed=" << cfg.seed << "\n\n";
 
-    std::cout << "Size        | i-k-j (GF/s)        | tiled 64 (GF/s)     "
-                 "| regblock 4x16 (GF/s)| Reg/IKJ| Max diff\n";
+    std::cout << "Size        | i-k-j (GF/s)        | regblock 4x16 (GF/s)"
+                 "| pkd 6x16 avx2 (GF/s)| Pkd/IKJ | Max diff\n";
     std::cout << "------------+---------------------+---------------------"
-                 "+---------------------+--------+---------\n";
+                 "+---------------------+---------+---------\n";
 
     for (const std::size_t n : make_sizes(cfg))
         bench_size(n, cfg);
