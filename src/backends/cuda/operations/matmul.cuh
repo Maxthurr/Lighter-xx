@@ -31,6 +31,42 @@ namespace lighter::cuda
 
             output[row * n + col] = acc;
         }
+
+        template <typename T, unsigned int TILE>
+        __global__ void matmul_tiled(const T* lhs, const T* rhs, T* output,
+                                     std::size_t m, std::size_t k,
+                                     std::size_t n)
+        {
+            __shared__ T tile_lhs[TILE][TILE];
+            __shared__ T tile_rhs[TILE][TILE];
+
+            const std::size_t col = blockIdx.x * TILE + threadIdx.x;
+            const std::size_t row = blockIdx.y * TILE + threadIdx.y;
+
+            T acc = T{0};
+            for (std::size_t k0 = 0; k0 < k; k0 += TILE)
+            {
+                const std::size_t lhs_col = k0 + threadIdx.x;
+                const std::size_t rhs_row = k0 + threadIdx.y;
+
+                // Load tiles into shared memory
+                tile_lhs[threadIdx.y][threadIdx.x] =
+                    (row < m && lhs_col < k) ? lhs[row * k + lhs_col] : T{0};
+                tile_rhs[threadIdx.y][threadIdx.x] =
+                    (rhs_row < k && col < n) ? rhs[rhs_row * n + col] : T{0};
+
+                __syncthreads(); // Wait until tiles are loaded
+
+                for (unsigned int t = 0; t < TILE; ++t)
+                    acc += tile_lhs[threadIdx.y][t] * tile_rhs[t][threadIdx.x];
+
+                __syncthreads(); // Wait until accumulation is done to overwrite
+                                 // shared memory
+            }
+
+            if (row < m && col < n)
+                output[row * n + col] = acc;
+        }
     } // namespace detail
 
     /**
@@ -65,11 +101,12 @@ namespace lighter::cuda
             return;
         }
 
-        const unsigned int tile = 16;
+        constexpr unsigned int tile = 16;
         const dim3 block(tile, tile);
         const dim3 grid((static_cast<unsigned int>(n) + block.x - 1) / block.x,
                         (static_cast<unsigned int>(m) + block.y - 1) / block.y);
 
-        detail::matmul_ikj<<<grid, block>>>(lhs, rhs, output, m, k, n);
+        detail::matmul_tiled<T, tile><<<grid, block>>>(lhs, rhs, output, m, k,
+                                                       n);
     }
 } // namespace lighter::cuda
