@@ -15,9 +15,22 @@ namespace lighter::cuda
 {
     namespace detail
     {
-        // TODO: Define your CUDA matmul kernel(s) and launcher here
-        //       (start with 1 thread per output element, then try
-        //       shared-memory tiling!).
+        template <typename T>
+        __global__ void matmul_ikj(const T* lhs, const T* rhs, T* output,
+                                   std::size_t m, std::size_t k, std::size_t n)
+        {
+            const std::size_t col = blockIdx.x * blockDim.x + threadIdx.x;
+            const std::size_t row = blockIdx.y * blockDim.y + threadIdx.y;
+
+            if (row >= m || col >= n)
+                return;
+
+            T acc = T{0};
+            for (std::size_t p = 0; p < k; ++p)
+                acc += lhs[row * k + p] * rhs[p * n + col];
+
+            output[row * n + col] = acc;
+        }
     } // namespace detail
 
     /**
@@ -44,12 +57,19 @@ namespace lighter::cuda
     void matmul_2d(const T* lhs, const T* rhs, T* output, std::size_t m,
                    std::size_t k, std::size_t n)
     {
-        // TODO: Launch your CUDA matmul kernel here.
-        (void)lhs;
-        (void)rhs;
-        (void)output;
-        (void)m;
-        (void)k;
-        (void)n;
+        if (m == 0 || n == 0)
+            return;
+        if (k == 0)
+        {
+            cudaMemset(output, 0, m * n * sizeof(T));
+            return;
+        }
+
+        const unsigned int tile = 16;
+        const dim3 block(tile, tile);
+        const dim3 grid((static_cast<unsigned int>(n) + block.x - 1) / block.x,
+                        (static_cast<unsigned int>(m) + block.y - 1) / block.y);
+
+        detail::matmul_ikj<<<grid, block>>>(lhs, rhs, output, m, k, n);
     }
 } // namespace lighter::cuda
