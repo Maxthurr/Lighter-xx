@@ -218,6 +218,11 @@ if (LIGHTER_ENABLE_CUDA)
             ${PROJECT_SOURCE_DIR}/src
     )
 
+    target_compile_options(lighter_cuda
+        PRIVATE
+            "$<$<COMPILE_LANG_AND_ID:CUDA,NVIDIA>:--expt-relaxed-constexpr>"
+    )
+
     target_link_libraries(lighter_cuda
         PUBLIC
             Lighter::Base
