@@ -177,29 +177,29 @@ namespace lighter::random
     }
 
     /**
-     * @brief Maps a 32-bit word to a uniform `float` strictly in `(0, 1)`.
+     * @brief Maps a 32-bit word to a uniform `float` in `(0, 1]`.
      *
-     * Safe to pass as `u1` to @ref box_muller since `log(u1)` cannot hit
-     * `-inf`.
+     * Every step in `[2^-24, 1]` is exact (no round-to-even bias). Safe to pass
+     * as `u1` to @ref box_muller since `log(u1)` cannot hit `-inf`.
      */
     LIGHTER_HOST_DEVICE inline float
     uniform_open_float(std::uint32_t x) noexcept
     {
         constexpr int shift = 32 - std::numeric_limits<float>::digits;
-        return (static_cast<float>(x >> shift) + 0.5f) *
+        return static_cast<float>((x >> shift) + 1u) *
                detail::unit_scale<float>();
     }
 
     /**
-     * @brief Maps two 32-bit words to a uniform `double` strictly in `(0, 1)`.
+     * @brief Maps two 32-bit words to a uniform `double` in `(0, 1]`.
      *
-     * Safe to pass as `u1` to @ref box_muller since `log(u1)` cannot hit
-     * `-inf`.
+     * Every step in `[2^-53, 1]` is exact (no round-to-even bias). Safe to pass
+     * as `u1` to @ref box_muller since `log(u1)` cannot hit `-inf`.
      */
     LIGHTER_HOST_DEVICE inline double
     uniform_open_double(std::uint32_t x, std::uint32_t y) noexcept
     {
-        return (static_cast<double>(detail::pack_double_bits(x, y)) + 0.5) *
+        return static_cast<double>(detail::pack_double_bits(x, y) + 1u) *
                detail::unit_scale<double>();
     }
 
