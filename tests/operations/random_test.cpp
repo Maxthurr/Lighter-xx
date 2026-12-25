@@ -261,3 +261,22 @@ TEST(RandomOpsTest, ManualSeedMakesRandnDeterministicAndValidatesInputs)
     }
     EXPECT_EQ(leaf.version(), 1u);
 }
+
+TEST(RandomOpsTest, TensorStaticWrappersMatchFreeFunctions)
+{
+    lighter::manual_seed(321);
+    const auto free_rand = lighter::rand({12}, lighter::DType::FLOAT32);
+    lighter::manual_seed(321);
+    const auto static_rand =
+        lighter::Tensor::rand({12}, lighter::DType::FLOAT32);
+    expect_vec_eq(to_host_vec<float>(free_rand),
+                  to_host_vec<float>(static_rand));
+
+    lighter::manual_seed(654);
+    const auto free_randn = lighter::randn({12}, lighter::DType::FLOAT64);
+    lighter::manual_seed(654);
+    const auto static_randn =
+        lighter::Tensor::randn({12}, lighter::DType::FLOAT64);
+    expect_vec_eq(to_host_vec<double>(free_randn),
+                  to_host_vec<double>(static_randn));
+}

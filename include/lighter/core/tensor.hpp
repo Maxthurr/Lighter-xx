@@ -243,6 +243,34 @@ namespace lighter
         static Tensor full(std::vector<std::size_t> shape, double value,
                            DType dtype = DType::FLOAT32,
                            Device device = Device::CPU);
+        /**
+         * @brief Creates a tensor with values sampled uniformly from `[0, 1)`.
+         * @param shape Number of elements along each axis.
+         * @param dtype Floating-point element type (`FLOAT32` or `FLOAT64`).
+         * @param device Storage device.
+         * @param requires_grad Whether the returned leaf tensor requires
+         *                      gradients.
+         * @throws std::invalid_argument If @p dtype is not a supported
+         *         floating-point type or @p device is invalid/unavailable.
+         */
+        static Tensor rand(std::vector<std::size_t> shape,
+                           DType dtype = DType::FLOAT32,
+                           Device device = Device::CPU,
+                           bool requires_grad = false);
+        /**
+         * @brief Creates a tensor with values sampled from `N(0, 1)`.
+         * @param shape Number of elements along each axis.
+         * @param dtype Floating-point element type (`FLOAT32` or `FLOAT64`).
+         * @param device Storage device.
+         * @param requires_grad Whether the returned leaf tensor requires
+         *                      gradients.
+         * @throws std::invalid_argument If @p dtype is not a supported
+         *         floating-point type or @p device is invalid/unavailable.
+         */
+        static Tensor randn(std::vector<std::size_t> shape,
+                            DType dtype = DType::FLOAT32,
+                            Device device = Device::CPU,
+                            bool requires_grad = false);
 
         /**
          * @brief Creates an uninitialized tensor matching another tensor's

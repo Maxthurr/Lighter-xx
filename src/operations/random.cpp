@@ -194,4 +194,16 @@ namespace lighter
 
         return out;
     }
+
+    Tensor Tensor::rand(std::vector<std::size_t> shape, DType dtype,
+                        Device device, bool requires_grad)
+    {
+        return lighter::rand(shape, dtype, device, requires_grad);
+    }
+
+    Tensor Tensor::randn(std::vector<std::size_t> shape, DType dtype,
+                         Device device, bool requires_grad)
+    {
+        return lighter::randn(shape, dtype, device, requires_grad);
+    }
 } // namespace lighter
