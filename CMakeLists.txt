@@ -124,6 +124,7 @@ add_library(lighter_operations OBJECT
     src/operations/activations.cpp
     src/operations/binary_operations.cpp
     src/operations/linalg.cpp
+    src/operations/random.cpp
     src/operations/reductions.cpp
     src/operations/transfer.cpp
     src/operations/unary_operations.cpp
@@ -150,6 +151,7 @@ target_link_libraries(lighter_operations
 add_library(lighter_cpu OBJECT
     src/backends/cpu/allocator.cpp
     src/backends/cpu/fill_memory.cpp
+    src/backends/cpu/operations/random.cpp
     src/backends/cpu/strided_copy.cpp
 )
 
@@ -210,6 +212,7 @@ if (LIGHTER_ENABLE_CUDA)
         src/backends/cuda/data_transfer.cu
         src/backends/cuda/availability.cu
         src/backends/cuda/fill_memory.cu
+        src/backends/cuda/operations/random.cu
         src/backends/cuda/strided_copy.cu
     )
 
