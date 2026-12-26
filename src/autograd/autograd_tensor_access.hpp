@@ -85,6 +85,12 @@ namespace lighter::autograd::detail
             tensor.version_counter_->bump();
         }
 
+        static void clear_grad(const Tensor& tensor) noexcept
+        {
+            if (tensor.autograd_state_ && tensor.autograd_state_->meta)
+                tensor.autograd_state_->meta->grad.reset();
+        }
+
         static void accumulate_gradient(std::optional<Tensor>& target,
                                         const Tensor& incoming)
         {

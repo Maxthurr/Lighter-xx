@@ -144,6 +144,21 @@ target_link_libraries(lighter_operations
         lighter_project_warnings
 )
 
+add_library(lighter_nn OBJECT
+    src/nn/module.cpp
+)
+
+target_include_directories(lighter_nn
+    PRIVATE
+        ${PROJECT_SOURCE_DIR}/src
+)
+
+target_link_libraries(lighter_nn
+    PRIVATE
+        lighter_core
+        lighter_project_warnings
+)
+
 # ============================================================
 # CPU backend
 # ============================================================
@@ -288,6 +303,7 @@ set(LIGHTER_COMPONENT_TARGETS
     lighter_autograd
     lighter_core
     lighter_operations
+    lighter_nn
     lighter_cpu
     lighter_runtime
 )
