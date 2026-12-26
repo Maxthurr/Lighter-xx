@@ -57,6 +57,11 @@ namespace lighter::nn
         return params;
     }
 
+    OrderedDict<std::shared_ptr<Tensor>> Module::state_dict() const
+    {
+        return named_parameters(true);
+    }
+
     Module& Module::to(Device device)
     {
         NoGrad guard;

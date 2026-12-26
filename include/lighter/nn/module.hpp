@@ -59,6 +59,16 @@ namespace lighter::nn
         named_parameters(bool recurse = true) const;
 
         /**
+         * @brief Returns a map of all named tensors in this module tree.
+         * @return Insertion-ordered map from dotted tensor name to shared
+         *         handle.
+         *
+         * Currently equivalent to `named_parameters(true)` (until non-trainable
+         * buffers are added).
+         */
+        OrderedDict<std::shared_ptr<Tensor>> state_dict() const;
+
+        /**
          * @brief Moves all registered parameters and child modules to @p device
          *        in place.
          * @param device Target storage device.
