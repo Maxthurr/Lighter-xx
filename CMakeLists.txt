@@ -147,6 +147,7 @@ target_link_libraries(lighter_operations
 add_library(lighter_nn OBJECT
     src/nn/init.cpp
     src/nn/module.cpp
+    src/nn/optimizers.cpp
 )
 
 target_include_directories(lighter_nn
