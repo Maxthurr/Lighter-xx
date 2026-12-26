@@ -154,7 +154,8 @@ namespace lighter::nn
          */
         explicit BCELoss(double eps = 1e-7,
                          Reduction reduction = Reduction::MEAN)
-            : Loss(reduction), eps_(eps)
+            : Loss(reduction)
+            , eps_(eps)
         {
             if (eps <= 0.0 || eps >= 0.5)
                 throw std::invalid_argument(
@@ -231,7 +232,8 @@ namespace lighter::nn
          */
         explicit CrossEntropyLoss(std::ptrdiff_t dim = -1,
                                   Reduction reduction = Reduction::MEAN)
-            : Loss(reduction), dim_(dim)
+            : Loss(reduction)
+            , dim_(dim)
         {}
 
         /**

@@ -13,7 +13,8 @@
 namespace lighter::nn
 {
     /**
-     * @brief Applies the element-wise Rectified Linear Unit (@ref lighter::relu).
+     * @brief Applies the element-wise Rectified Linear Unit (@ref
+     * lighter::relu).
      */
     class ReLU : public Module
     {
@@ -40,7 +41,9 @@ namespace lighter::nn
          * @brief Constructs a `LeakyReLU` module.
          * @param alpha Slope applied to negative inputs (defaults to `0.01`).
          */
-        explicit LeakyReLU(double alpha = 0.01) : alpha_(alpha) {}
+        explicit LeakyReLU(double alpha = 0.01)
+            : alpha_(alpha)
+        {}
 
         /**
          * @brief Computes `LeakyReLU(input)`.
@@ -71,7 +74,9 @@ namespace lighter::nn
          * @brief Constructs an `ELU` module.
          * @param alpha Scale applied to negative inputs (defaults to `1.0`).
          */
-        explicit ELU(double alpha = 1.0) : alpha_(alpha) {}
+        explicit ELU(double alpha = 1.0)
+            : alpha_(alpha)
+        {}
 
         /**
          * @brief Computes `ELU(input)`.
@@ -120,7 +125,9 @@ namespace lighter::nn
          * @param dim Dimension along which softmax is computed (defaults to
          *            `-1`).
          */
-        explicit Softmax(std::ptrdiff_t dim = -1) : dim_(dim) {}
+        explicit Softmax(std::ptrdiff_t dim = -1)
+            : dim_(dim)
+        {}
 
         /**
          * @brief Computes `softmax(input, dim)`.
@@ -152,7 +159,9 @@ namespace lighter::nn
          * @param dim Dimension along which log-softmax is computed (defaults
          *            to `-1`).
          */
-        explicit LogSoftmax(std::ptrdiff_t dim = -1) : dim_(dim) {}
+        explicit LogSoftmax(std::ptrdiff_t dim = -1)
+            : dim_(dim)
+        {}
 
         /**
          * @brief Computes `log_softmax(input, dim)`.

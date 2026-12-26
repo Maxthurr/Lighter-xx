@@ -74,10 +74,7 @@ namespace lighter::nn
          * @brief Returns a reference to the value associated with @p key.
          * @throws std::out_of_range If @p key is not present.
          */
-        [[nodiscard]] T& operator[](const std::string& key)
-        {
-            return at(key);
-        }
+        [[nodiscard]] T& operator[](const std::string& key) { return at(key); }
 
         /** @brief Const overload of @ref operator[](const std::string&). */
         [[nodiscard]] const T& operator[](const std::string& key) const
