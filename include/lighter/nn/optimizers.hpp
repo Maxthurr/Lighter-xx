@@ -111,4 +111,141 @@ namespace lighter::nn
         double weight_decay_;
         std::vector<std::optional<Tensor>> velocities_;
     };
+
+    /**
+     * @brief Adaptive Moment Estimation (Adam) optimizer with optional L2
+     *        weight decay.
+     *
+     * For each parameter \f$\theta\f$ with gradient \f$g\f$ at step \f$t\f$:
+     * \f[
+     *   d = g + \lambda \theta, \quad
+     *   m_t = \beta_1 m_{t-1} + (1 - \beta_1) d, \quad
+     *   v_t = \beta_2 v_{t-1} + (1 - \beta_2) d^2
+     * \f]
+     * \f[
+     *   \hat{m}_t = \frac{m_t}{1 - \beta_1^t}, \quad
+     *   \hat{v}_t = \frac{v_t}{1 - \beta_2^t}, \quad
+     *   \theta \leftarrow \theta - \eta \frac{\hat{m}_t}{\sqrt{\hat{v}_t} +
+     *   \varepsilon}
+     * \f]
+     */
+    class Adam : public Optimizer
+    {
+    public:
+        /**
+         * @brief Constructs an `Adam` optimizer.
+         * @param params Non-null shared handles to the parameters to optimize.
+         * @param lr Learning rate (defaults to `1e-3`; must be non-negative).
+         * @param beta1 Exponential decay rate for the first moment (in `[0,
+         *              1)`).
+         * @param beta2 Exponential decay rate for the second moment (in `[0,
+         *              1)`).
+         * @param eps Small constant added for numerical stability (must be
+         *            positive).
+         * @param weight_decay L2 weight decay factor (defaults to `0.0`; must
+         *                     be non-negative).
+         * @throws std::invalid_argument If any handle in @p params is null or
+         *         if any hyperparameter is out of range.
+         */
+        Adam(std::vector<std::shared_ptr<Tensor>> params, double lr = 1e-3,
+             double beta1 = 0.9, double beta2 = 0.999, double eps = 1e-8,
+             double weight_decay = 0.0);
+
+        /** @brief Performs one Adam update step over all parameters with grads.
+         */
+        void step() override;
+
+        /** @brief Returns the learning rate. */
+        [[nodiscard]] double lr() const noexcept { return lr_; }
+        /** @brief Returns the first-moment decay factor. */
+        [[nodiscard]] double beta1() const noexcept { return beta1_; }
+        /** @brief Returns the second-moment decay factor. */
+        [[nodiscard]] double beta2() const noexcept { return beta2_; }
+        /** @brief Returns the numerical stability epsilon. */
+        [[nodiscard]] double eps() const noexcept { return eps_; }
+        /** @brief Returns the weight decay factor. */
+        [[nodiscard]] double weight_decay() const noexcept
+        {
+            return weight_decay_;
+        }
+
+    private:
+        double lr_;
+        double beta1_;
+        double beta2_;
+        double eps_;
+        double weight_decay_;
+        std::size_t step_count_ = 0;
+        std::vector<std::optional<Tensor>> m_;
+        std::vector<std::optional<Tensor>> v_;
+    };
+
+    /**
+     * @brief AdamW optimizer with decoupled weight decay.
+     *
+     * Shrinks each parameter \f$\theta\f$ directly before applying the Adam
+     * update using the raw gradient \f$g\f$:
+     * \f[
+     *   \theta \leftarrow \theta (1 - \eta \lambda), \quad
+     *   m_t = \beta_1 m_{t-1} + (1 - \beta_1) g, \quad
+     *   v_t = \beta_2 v_{t-1} + (1 - \beta_2) g^2
+     * \f]
+     * \f[
+     *   \hat{m}_t = \frac{m_t}{1 - \beta_1^t}, \quad
+     *   \hat{v}_t = \frac{v_t}{1 - \beta_2^t}, \quad
+     *   \theta \leftarrow \theta - \eta \frac{\hat{m}_t}{\sqrt{\hat{v}_t} +
+     *   \varepsilon}
+     * \f]
+     */
+    class AdamW : public Optimizer
+    {
+    public:
+        /**
+         * @brief Constructs an `AdamW` optimizer.
+         * @param params Non-null shared handles to the parameters to optimize.
+         * @param lr Learning rate (defaults to `1e-3`; must be non-negative).
+         * @param beta1 Exponential decay rate for the first moment (in `[0,
+         *              1)`).
+         * @param beta2 Exponential decay rate for the second moment (in `[0,
+         *              1)`).
+         * @param eps Small constant added for numerical stability (must be
+         *            positive).
+         * @param weight_decay Decoupled weight decay factor (defaults to
+         *                     `0.01`; must be non-negative).
+         * @throws std::invalid_argument If any handle in @p params is null or
+         *         if any hyperparameter is out of range.
+         */
+        AdamW(std::vector<std::shared_ptr<Tensor>> params, double lr = 1e-3,
+              double beta1 = 0.9, double beta2 = 0.999, double eps = 1e-8,
+              double weight_decay = 0.01);
+
+        /** @brief Performs one AdamW update step over all parameters with
+         *         grads.
+         */
+        void step() override;
+
+        /** @brief Returns the learning rate. */
+        [[nodiscard]] double lr() const noexcept { return lr_; }
+        /** @brief Returns the first-moment decay factor. */
+        [[nodiscard]] double beta1() const noexcept { return beta1_; }
+        /** @brief Returns the second-moment decay factor. */
+        [[nodiscard]] double beta2() const noexcept { return beta2_; }
+        /** @brief Returns the numerical stability epsilon. */
+        [[nodiscard]] double eps() const noexcept { return eps_; }
+        /** @brief Returns the decoupled weight decay factor. */
+        [[nodiscard]] double weight_decay() const noexcept
+        {
+            return weight_decay_;
+        }
+
+    private:
+        double lr_;
+        double beta1_;
+        double beta2_;
+        double eps_;
+        double weight_decay_;
+        std::size_t step_count_ = 0;
+        std::vector<std::optional<Tensor>> m_;
+        std::vector<std::optional<Tensor>> v_;
+    };
 } // namespace lighter::nn
