@@ -14,15 +14,15 @@ This project follows a low AI code philosophy. AI has only been used for project
 - [x] Tensor support for both CPU and GPU
 - [x] Autograd engine
 - [x] Arithmetic operations and common mathematical functions
-- [ ] Basic Linear layer, common loss functions, and optimizers *(work in progress)*
-- [ ] Datasets and DataLoaders
+- [x] Basic Linear layer, common loss functions, and optimizers
+- [ ] Datasets and DataLoaders *(work in progress)*
 - [ ] **XOR and MNIST training using the complete framework**
   - Benchmark comparisons between Lighter++ and PyTorch.
 
 ### Future extensions
 
-- [ ] Switch to asynchronous CUDA memory management and add multi-device support
 - [ ] Convolutional layers (with pooling and batch normalization)
+- [ ] Switch to asynchronous CUDA memory management and add multi-device support
 - [ ] Image recognition benchmark comparison
 - [ ] Recurrent layers
 - [ ] Attention layers
