@@ -33,10 +33,13 @@ namespace lighter::nn
     {
     public:
         Module() = default;
+
         Module(const Module&) = delete;
         Module& operator=(const Module&) = delete;
-        Module(Module&&) = delete;
-        Module& operator=(Module&&) = delete;
+
+        Module(Module&&) = default;
+        Module& operator=(Module&&) = default;
+
         virtual ~Module() = default;
 
         /**
