@@ -149,6 +149,7 @@ add_library(lighter_nn OBJECT
     src/nn/linear.cpp
     src/nn/module.cpp
     src/nn/optimizers.cpp
+    src/nn/sequential.cpp
 )
 
 target_include_directories(lighter_nn
