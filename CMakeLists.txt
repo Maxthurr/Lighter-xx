@@ -165,6 +165,7 @@ target_link_libraries(lighter_nn
 
 add_library(lighter_data OBJECT
     src/data/mnist.cpp
+    src/data/dataloader.cpp
 )
 
 target_link_libraries(lighter_data
