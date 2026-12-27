@@ -12,7 +12,7 @@ BATCH_SIZE = 64
 LR = 1e-3
 HIDDEN_SIZE = 128
 HIDDEN_LAYERS = 2
-DATA_DIR = "./data"
+DATA_DIR = "./data/mnist/"
 
 
 class MLP(nn.Module):

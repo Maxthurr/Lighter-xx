@@ -1,12 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# -ne 1 ]]; then
-    echo "Usage: $0 <target_dir>" >&2
+if [[ $# -gt 1 ]]; then
+    echo "Usage: $0 [target_dir]" >&2
     exit 1
 fi
 
-TARGET_DIR="$1"
+TARGET_DIR="${1:-data/mnist}"
 BASE_URL="https://ossci-datasets.s3.amazonaws.com/mnist"
 FILES=(
     "train-images-idx3-ubyte"

@@ -31,7 +31,7 @@ namespace
     constexpr double LR = 1e-3;
     constexpr std::size_t HIDDEN_SIZE = 128;
     constexpr std::size_t HIDDEN_LAYERS = 2;
-    constexpr const char* DATA_DIR = "./data";
+    constexpr const char* DATA_DIR = "./data/mnist/";
 
     // Same MLP class as in the Pytorch file
     class MLP : public nn::Module

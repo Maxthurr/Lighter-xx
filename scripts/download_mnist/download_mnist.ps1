@@ -1,6 +1,6 @@
 param(
-    [Parameter(Mandatory = $true, Position = 0)]
-    [string]$TargetDir
+    [Parameter(Mandatory = $false, Position = 0)]
+    [string]$TargetDir = "data/mnist"
 )
 
 $ErrorActionPreference = "Stop"
