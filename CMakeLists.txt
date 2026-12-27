@@ -163,6 +163,16 @@ target_link_libraries(lighter_nn
         lighter_project_warnings
 )
 
+add_library(lighter_data OBJECT
+    src/data/mnist.cpp
+)
+
+target_link_libraries(lighter_data
+    PRIVATE
+        lighter_core
+        lighter_project_warnings
+)
+
 # ============================================================
 # CPU backend
 # ============================================================
@@ -308,6 +318,7 @@ set(LIGHTER_COMPONENT_TARGETS
     lighter_core
     lighter_operations
     lighter_nn
+    lighter_data
     lighter_cpu
     lighter_runtime
 )
