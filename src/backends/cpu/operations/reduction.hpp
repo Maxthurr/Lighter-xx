@@ -103,9 +103,10 @@ namespace lighter::cpu
                               reduce_offset_calc, out_numel, reduce_numel, op);
     }
 
-    /** @brief Single-dimension CPU extremum reduction writing both values and
-     *         first-occurrence `int64` indices. */
-    template <typename T, typename Op>
+    /** @brief Single-dimension CPU extremum reduction writing
+     *         first-occurrence `int64` indices and, when @p WriteValues is
+     *         `true`, the extremum values. */
+    template <typename T, typename Op, bool WriteValues = true>
     void reduce_with_index(const T* input, T* values, std::int64_t* indices,
                            detail::OffsetCalculator<2> out_offset_calc,
                            detail::OffsetCalculator<1> reduce_offset_calc,
@@ -137,7 +138,8 @@ namespace lighter::cpu
                     }
                 }
 
-                values[out_offset] = best_val;
+                if constexpr (WriteValues)
+                    values[out_offset] = best_val;
                 indices[out_offset] = best_idx;
             }
         });

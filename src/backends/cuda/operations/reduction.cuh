@@ -302,7 +302,7 @@ namespace lighter::cuda
                 warp_reduce_with_index(val, idx, op);
         }
 
-        template <typename T, typename Op>
+        template <typename T, typename Op, bool WriteValues = true>
         __global__ void reduce_with_index_block_per_output_kernel(
             const T* input, T* values, std::int64_t* indices,
             lighter::detail::OffsetCalculator<2> out_offset_calc,
@@ -333,12 +333,13 @@ namespace lighter::cuda
             block_reduce_with_index(best_val, best_idx, op);
             if (threadIdx.x == 0)
             {
-                values[out_offset] = best_val;
+                if constexpr (WriteValues)
+                    values[out_offset] = best_val;
                 indices[out_offset] = best_idx;
             }
         }
 
-        template <typename T, typename Op>
+        template <typename T, typename Op, bool WriteValues = true>
         __global__ void reduce_with_index_thread_per_output_kernel(
             const T* input, T* values, std::int64_t* indices,
             lighter::detail::OffsetCalculator<2> out_offset_calc,
@@ -366,7 +367,8 @@ namespace lighter::cuda
                     }
                 }
 
-                values[out_offset] = best_val;
+                if constexpr (WriteValues)
+                    values[out_offset] = best_val;
                 indices[out_offset] = best_idx;
             }
         }
@@ -429,9 +431,10 @@ namespace lighter::cuda
         }
     }
 
-    /** @brief Single-dimension CUDA extremum reduction writing both values and
-     *         first-occurrence `int64` indices. */
-    template <typename T, typename Op>
+    /** @brief Single-dimension CUDA extremum reduction writing
+     *         first-occurrence `int64` indices and, when @p WriteValues is
+     *         `true`, the extremum values. */
+    template <typename T, typename Op, bool WriteValues = true>
     void
     reduce_with_index(const T* input, T* values, std::int64_t* indices,
                       lighter::detail::OffsetCalculator<2> out_offset_calc,
@@ -442,18 +445,20 @@ namespace lighter::cuda
 
         if (reduce_numel >= detail::block_reduce_min_reduce_numel)
         {
-            detail::reduce_with_index_block_per_output_kernel<<<out_numel,
-                                                                threads>>>(
-                input, values, indices, out_offset_calc, reduce_offset_calc,
-                out_numel, reduce_numel, op);
+            detail::reduce_with_index_block_per_output_kernel<T, Op,
+                                                              WriteValues>
+                <<<out_numel, threads>>>(input, values, indices,
+                                         out_offset_calc, reduce_offset_calc,
+                                         out_numel, reduce_numel, op);
         }
         else
         {
             const auto block_count = get_block_count(out_numel, threads);
-            detail::reduce_with_index_thread_per_output_kernel<<<block_count,
-                                                                 threads>>>(
-                input, values, indices, out_offset_calc, reduce_offset_calc,
-                out_numel, reduce_numel, op);
+            detail::reduce_with_index_thread_per_output_kernel<T, Op,
+                                                               WriteValues>
+                <<<block_count, threads>>>(input, values, indices,
+                                           out_offset_calc, reduce_offset_calc,
+                                           out_numel, reduce_numel, op);
         }
     }
 

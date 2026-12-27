@@ -22,6 +22,7 @@
 #include <memory>
 #include <numeric>
 #include <stdexcept>
+#include <type_traits>
 #include <utility>
 #include <vector>
 
@@ -250,40 +251,41 @@ namespace lighter
         }
 
         // Computes offset calculators and launches CPU/CUDA single-dim
-        // extremum reduction that writes both values and first-occurrence
-        // INT64 indices.
-        template <typename Op>
-        void dispatch_reduce_with_index(const Tensor& input, Tensor& values,
+        // extremum reduction writing first-occurrence INT64 indices and,
+        // when WriteValues is true, the extremum values.
+        template <typename Op, bool WriteValues = true>
+        void dispatch_reduce_with_index(const Tensor& input, Tensor* values,
                                         Tensor& indices,
                                         const std::vector<bool>& is_reduced,
                                         const ReductionPlan& plan, bool keepdim,
                                         Op op)
         {
             const std::vector<std::ptrdiff_t> kept_out_strides =
-                collect_kept_out_strides(values.strides(), is_reduced, keepdim);
+                collect_kept_out_strides(indices.strides(), is_reduced,
+                                         keepdim);
 
             detail::OffsetCalculator<2> out_offset_calc(
                 plan.kept_shape, {kept_out_strides, plan.kept_in_strides},
-                {values.storage_offset(), input.storage_offset()});
+                {indices.storage_offset(), input.storage_offset()});
             detail::OffsetCalculator<1> reduce_offset_calc(
                 plan.reduce_shape, {plan.reduce_in_strides}, {0});
 
-            dtype::dispatch(values.dtype(), [&]<typename T>() {
-                if (values.device() == Device::CPU)
-                    cpu::reduce_with_index<T>(
-                        static_cast<const T*>(input.data()),
-                        static_cast<T*>(values.data()),
+            dtype::dispatch(input.dtype(), [&]<typename T>() {
+                T* values_ptr =
+                    WriteValues ? static_cast<T*>(values->data()) : nullptr;
+                if (indices.device() == Device::CPU)
+                    cpu::reduce_with_index<T, Op, WriteValues>(
+                        static_cast<const T*>(input.data()), values_ptr,
                         static_cast<std::int64_t*>(indices.data()),
-                        out_offset_calc, reduce_offset_calc, values.size(),
+                        out_offset_calc, reduce_offset_calc, indices.size(),
                         plan.reduce_numel, op);
-                else if (values.device() == Device::CUDA)
+                else if (indices.device() == Device::CUDA)
                 {
 #if defined(LIGHTER_ENABLE_CUDA)
-                    cuda::reduce_with_index<T>(
-                        static_cast<const T*>(input.data()),
-                        static_cast<T*>(values.data()),
+                    cuda::reduce_with_index<T, Op, WriteValues>(
+                        static_cast<const T*>(input.data()), values_ptr,
                         static_cast<std::int64_t*>(indices.data()),
-                        out_offset_calc, reduce_offset_calc, values.size(),
+                        out_offset_calc, reduce_offset_calc, indices.size(),
                         plan.reduce_numel, op);
 #else
                     throw std::logic_error("CUDA is not enabled");
@@ -325,12 +327,14 @@ namespace lighter
             return output;
         }
 
-        // Shared forward path for single-dim max and min (returns values and
-        // first-occurrence indices, scatter backward).
-        template <typename Op, typename BackwardNode>
-        ExtremumResult reduce_extremum_with_index(const Tensor& input,
-                                                  std::ptrdiff_t raw_dim,
-                                                  bool keepdim, Op op)
+        // Shared forward path for single-dim max/min (WriteValues = true,
+        // returns {values, indices} with scatter backward) and argmax/argmin
+        // (WriteValues = false, allocates/returns only INT64 indices).
+        template <typename Op, typename BackwardNode = void,
+                  bool WriteValues = true>
+        std::conditional_t<WriteValues, ExtremumResult, Tensor>
+        reduce_extremum_with_index(const Tensor& input, std::ptrdiff_t raw_dim,
+                                   bool keepdim, Op op)
         {
             const std::size_t dim = normalize_single_dim(input.ndim(), raw_dim);
             std::vector<bool> is_reduced(input.ndim(), false);
@@ -342,18 +346,28 @@ namespace lighter
                 throw std::invalid_argument(
                     "Cannot compute extremum of empty reduction");
 
-            Tensor values =
-                Tensor::empty(plan.out_shape, input.dtype(), input.device());
             Tensor indices =
                 Tensor::empty(plan.out_shape, DType::INT64, input.device());
 
-            if (values.size() > 0)
-                dispatch_reduce_with_index(input, values, indices, is_reduced,
-                                           plan, keepdim, op);
+            if constexpr (WriteValues)
+            {
+                Tensor values = Tensor::empty(plan.out_shape, input.dtype(),
+                                              input.device());
+                if (indices.size() > 0)
+                    dispatch_reduce_with_index<Op, true>(
+                        input, &values, indices, is_reduced, plan, keepdim, op);
 
-            attach_extremum_dim_grad_fn<BackwardNode>(values, input, indices,
-                                                      dim, keepdim);
-            return {std::move(values), std::move(indices)};
+                attach_extremum_dim_grad_fn<BackwardNode>(
+                    values, input, indices, dim, keepdim);
+                return ExtremumResult{std::move(values), std::move(indices)};
+            }
+            else
+            {
+                if (indices.size() > 0)
+                    dispatch_reduce_with_index<Op, false>(
+                        input, nullptr, indices, is_reduced, plan, keepdim, op);
+                return indices;
+            }
         }
 
         // Scatters grad into a zero tensor of input_shape at the saved winning
@@ -641,19 +655,14 @@ namespace lighter
             return Tensor::zeros({}, DType::INT64, input.device());
 
         NoGrad no_grad;
-        return reduce_extremum_with_index<ops::detail::ReduceMax,
-                                          autograd::detail::MaxDimBackward>(
-                   flatten(input), 0, false, ops::detail::ReduceMax{})
-            .indices;
+        return reduce_extremum_with_index<ops::detail::ReduceMax, void, false>(
+            flatten(input), 0, false, ops::detail::ReduceMax{});
     }
 
     Tensor argmax(const Tensor& input, std::ptrdiff_t dim, bool keepdim)
     {
-        NoGrad no_grad;
-        return reduce_extremum_with_index<ops::detail::ReduceMax,
-                                          autograd::detail::MaxDimBackward>(
-                   input, dim, keepdim, ops::detail::ReduceMax{})
-            .indices;
+        return reduce_extremum_with_index<ops::detail::ReduceMax, void, false>(
+            input, dim, keepdim, ops::detail::ReduceMax{});
     }
 
     Tensor argmin(const Tensor& input)
@@ -666,19 +675,14 @@ namespace lighter
             return Tensor::zeros({}, DType::INT64, input.device());
 
         NoGrad no_grad;
-        return reduce_extremum_with_index<ops::detail::ReduceMin,
-                                          autograd::detail::MinDimBackward>(
-                   flatten(input), 0, false, ops::detail::ReduceMin{})
-            .indices;
+        return reduce_extremum_with_index<ops::detail::ReduceMin, void, false>(
+            flatten(input), 0, false, ops::detail::ReduceMin{});
     }
 
     Tensor argmin(const Tensor& input, std::ptrdiff_t dim, bool keepdim)
     {
-        NoGrad no_grad;
-        return reduce_extremum_with_index<ops::detail::ReduceMin,
-                                          autograd::detail::MinDimBackward>(
-                   input, dim, keepdim, ops::detail::ReduceMin{})
-            .indices;
+        return reduce_extremum_with_index<ops::detail::ReduceMin, void, false>(
+            input, dim, keepdim, ops::detail::ReduceMin{});
     }
 
     Tensor Tensor::sum() const
