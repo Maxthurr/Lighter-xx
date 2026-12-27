@@ -1,11 +1,11 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <lighter/core/device.hpp>
 #include <lighter/core/dtype.hpp>
 #include <lighter/core/tensor.hpp>
 #include <lighter/data/dataloader.hpp>
+#include <lighter/operations/combine.hpp>
 #include <lighter/operations/random.hpp>
 #include <numeric>
 #include <stdexcept>
@@ -13,48 +13,6 @@
 
 namespace lighter::data
 {
-    namespace
-    {
-        Tensor stack_cpu_tensors(const std::vector<Tensor>& samples)
-        {
-            const Tensor& first = samples.front();
-            const DType dtype = first.dtype();
-            const auto& sample_shape = first.shape();
-            const std::size_t sample_bytes = first.size() * dtype::size(dtype);
-
-            std::vector<std::size_t> batch_shape;
-            batch_shape.reserve(sample_shape.size() + 1);
-            batch_shape.push_back(samples.size());
-            batch_shape.insert(batch_shape.end(), sample_shape.begin(),
-                               sample_shape.end());
-
-            Tensor out = Tensor::empty(batch_shape, dtype, Device::CPU);
-            auto* dst = static_cast<std::byte*>(out.data());
-
-            for (std::size_t i = 0; i < samples.size(); ++i)
-            {
-                const Tensor& sample = samples[i];
-                if (sample.shape() != sample_shape)
-                    throw std::invalid_argument(
-                        "DataLoader samples must all share the same shape");
-                if (sample.dtype() != dtype)
-                    throw std::invalid_argument(
-                        "DataLoader samples must all share the same dtype");
-                if (sample.device() != Device::CPU)
-                    throw std::invalid_argument(
-                        "DataLoader expects dataset samples on CPU");
-
-                const Tensor contiguous =
-                    sample.is_contiguous() ? sample : sample.copy();
-                if (sample_bytes > 0)
-                    std::memcpy(dst + i * sample_bytes, contiguous.data(),
-                                sample_bytes);
-            }
-
-            return out;
-        }
-    } // namespace
-
     DataLoader::Iterator::Iterator(const DataLoader* loader,
                                    std::size_t batch_index)
         : loader_(loader)
@@ -80,9 +38,8 @@ namespace lighter::data
             targets.push_back(std::move(sample.target));
         }
 
-        // TODO Move stack operation to the Tensor class
-        Tensor batch_inputs = stack_cpu_tensors(inputs);
-        Tensor batch_targets = stack_cpu_tensors(targets);
+        Tensor batch_inputs = lighter::stack(inputs);
+        Tensor batch_targets = lighter::stack(targets);
 
         if (loader_->device_ != Device::CPU)
         {
