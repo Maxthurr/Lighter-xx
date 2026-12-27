@@ -3,7 +3,7 @@ from conan import ConanFile
 
 class LighterConan(ConanFile):
     name = "lighter"
-    version = "0.4.1"
+    version = "0.4.2"
 
     settings = "os", "compiler", "build_type", "arch"
 
