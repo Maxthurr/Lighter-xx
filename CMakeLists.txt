@@ -12,6 +12,7 @@ project(Lighter
 
 option(LIGHTER_ENABLE_CUDA "Enable the CUDA backend" ON)
 option(LIGHTER_BUILD_TESTS "Build unit tests" ON)
+option(LIGHTER_BUILD_EXAMPLES "Build example programs" OFF)
 option(LIGHTER_ENABLE_NATIVE_ARCH
     "Compile CPU code with -march=native to use the widest available SIMD instructions"
     ON
@@ -266,7 +267,7 @@ if (LIGHTER_ENABLE_CUDA)
             CUDA::cudart
     )
 
-    set_target_properties(lighter_cuda PROPERTIES
+    set_target_properties(lighter_cuda lighter_operations PROPERTIES
         CUDA_ARCHITECTURES "${LIGHTER_CUDA_ARCHITECTURES}"
     )
 
@@ -412,4 +413,20 @@ if (LIGHTER_BUILD_TESTS)
         message(STATUS "No test sources found. Skipping test target.")
     endif()
 
+endif()
+
+# ============================================================
+# Examples
+# ============================================================
+
+if (LIGHTER_BUILD_EXAMPLES)
+    add_executable(lighter_mnist
+        examples/mnist/mnist.cpp
+    )
+
+    target_link_libraries(lighter_mnist
+        PRIVATE
+            Lighter::Lighter
+            lighter_project_warnings
+    )
 endif()

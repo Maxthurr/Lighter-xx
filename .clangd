@@ -34,7 +34,7 @@ Hover:
 ---
 # Files compiled with CUDA (or headers that include CUDA kernel launches)
 If:
-  PathMatch: 'src/(backends/cuda/.*\.(cu|cuh)|operations/(activations|binary_operations|linalg|reductions|unary_operations)\.cpp|operations/detail/(binary|unary)_elementwise\.(hpp|hxx))$'
+  PathMatch: 'src/(backends/cuda/.*\.(cu|cuh)|operations/(activations|binary_operations|combine|linalg|reductions|unary_operations)\.cpp|operations/detail/(binary|unary)_elementwise\.(hpp|hxx))$'
 CompileFlags:
   Add:
     - --cuda-path=/usr/local/cuda-13.5
