@@ -1,11 +1,13 @@
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <gtest/gtest.h>
 #include <lighter/autograd/no_grad.hpp>
 #include <lighter/core/tensor.hpp>
 #include <lighter/operations/arithmetic.hpp>
 #include <lighter/operations/reductions.hpp>
 #include <lighter/operations/views.hpp>
+#include <limits>
 #include <stdexcept>
 #include <vector>
 
@@ -39,6 +41,16 @@ namespace
 #endif
         for (std::size_t i = 0; i < expected.size(); ++i)
             EXPECT_FLOAT_EQ(actual[i], expected[i]) << "index " << i;
+    }
+
+    void expect_indices(const lighter::Tensor& result,
+                        const std::vector<std::int64_t>& expected)
+    {
+        EXPECT_EQ(result.dtype(), lighter::DType::INT64);
+        ASSERT_EQ(result.size(), expected.size());
+        const auto actual = result.to_vector<std::int64_t>();
+        for (std::size_t i = 0; i < expected.size(); ++i)
+            EXPECT_EQ(actual[i], expected[i]) << "index " << i;
     }
 
     bool cuda_available()
@@ -349,6 +361,196 @@ namespace
             EXPECT_TRUE(untracked.is_leaf());
         }
     }
+
+    void test_argmax_all(lighter::Device device)
+    {
+        const lighter::Tensor matrix(
+            std::vector<float>{1.0f, 5.0f, 3.0f, 5.0f, 2.0f, 4.0f}, {2, 3},
+            device);
+        const lighter::Tensor idx = lighter::argmax(matrix);
+        EXPECT_EQ(idx.shape(), (std::vector<std::size_t>{}));
+        EXPECT_EQ(idx.device(), device);
+        expect_indices(idx, {1}); // first occurrence of 5.0f
+
+        // Member method
+        expect_indices(matrix.argmax(), {1});
+
+        // 0-D scalar
+        const lighter::Tensor scalar(std::vector<float>{7.5f}, {}, device);
+        const lighter::Tensor scalar_idx = lighter::argmax(scalar);
+        EXPECT_EQ(scalar_idx.shape(), (std::vector<std::size_t>{}));
+        expect_indices(scalar_idx, {0});
+
+        // Non-contiguous (transposed): logical order is {1, 5, 5, 2, 3, 4}
+        const lighter::Tensor transposed = lighter::T(matrix);
+        expect_indices(lighter::argmax(transposed), {1});
+
+        // NaN propagation (returns first NaN)
+        const float nan = std::numeric_limits<float>::quiet_NaN();
+        const lighter::Tensor with_nan(
+            std::vector<float>{1.0f, 9.0f, nan, 2.0f, nan}, {5}, device);
+        expect_indices(lighter::argmax(with_nan), {2});
+
+        // Large tensor (exercises CUDA block-reduce path)
+        std::vector<float> large_data(200, 1.0f);
+        large_data[137] = 42.0f;
+        const lighter::Tensor large(large_data, {200}, device);
+        expect_indices(lighter::argmax(large), {137});
+
+        // Not differentiable
+        lighter::Tensor req(std::vector<float>{1.0f, 3.0f, 2.0f}, {3}, device);
+        req.requires_grad_(true);
+        const lighter::Tensor req_idx = lighter::argmax(req);
+        EXPECT_FALSE(req_idx.requires_grad());
+
+        // Empty tensor throws
+        const lighter::Tensor empty(std::vector<float>{}, {0, 3}, device);
+        EXPECT_THROW(lighter::argmax(empty), std::invalid_argument);
+    }
+
+    void test_argmax_dim(lighter::Device device)
+    {
+        const lighter::Tensor matrix(
+            std::vector<float>{1.0f, 5.0f, 3.0f, 5.0f, 2.0f, 5.0f}, {2, 3},
+            device);
+
+        const lighter::Tensor idx0 = lighter::argmax(matrix, 0);
+        EXPECT_EQ(idx0.shape(), (std::vector<std::size_t>{3}));
+        EXPECT_EQ(idx0.device(), device);
+        expect_indices(idx0, {1, 0, 1});
+
+        // Negative dim, keepdim = true, member method
+        const lighter::Tensor idx1 = matrix.argmax(-1, true);
+        EXPECT_EQ(idx1.shape(), (std::vector<std::size_t>{2, 1}));
+        expect_indices(idx1, {1, 0}); // row 1 ties at index 0 and 2 -> first
+
+        // Non-contiguous (transposed) {3, 2}: {{1,5}, {5,2}, {3,5}}
+        const lighter::Tensor transposed = lighter::T(matrix);
+        expect_indices(lighter::argmax(transposed, 1), {1, 0, 1});
+
+        // NaN propagation
+        const float nan = std::numeric_limits<float>::quiet_NaN();
+        const lighter::Tensor with_nan(
+            std::vector<float>{1.0f, 9.0f, nan, 2.0f, 3.0f, 4.0f}, {2, 3},
+            device);
+        expect_indices(lighter::argmax(with_nan, 1), {2, 2});
+
+        // Large reduce_numel (>= 64) exercises CUDA block-per-output kernel
+        std::vector<float> large_data(3 * 128, 0.0f);
+        large_data[0 * 128 + 10] = 5.0f;
+        large_data[1 * 128 + 99] = 5.0f;
+        large_data[1 * 128 + 120] = 5.0f; // tie, should pick 99
+        large_data[2 * 128 + 127] = 5.0f;
+        const lighter::Tensor large(large_data, {3, 128}, device);
+        expect_indices(lighter::argmax(large, 1), {10, 99, 127});
+
+        // Not differentiable
+        lighter::Tensor req(std::vector<float>{1.0f, 3.0f, 2.0f, 4.0f}, {2, 2},
+                            device);
+        req.requires_grad_(true);
+        EXPECT_FALSE(lighter::argmax(req, 1).requires_grad());
+
+        // Errors
+        const lighter::Tensor empty(std::vector<float>{}, {0, 3}, device);
+        EXPECT_THROW(lighter::argmax(empty, 0), std::invalid_argument);
+        EXPECT_THROW(lighter::argmax(matrix, 2), std::invalid_argument);
+        EXPECT_THROW(lighter::argmax(matrix, -3), std::invalid_argument);
+    }
+
+    void test_argmin_all(lighter::Device device)
+    {
+        const lighter::Tensor matrix(
+            std::vector<float>{5.0f, -2.0f, 3.0f, -2.0f, 2.0f, 4.0f}, {2, 3},
+            device);
+        const lighter::Tensor idx = lighter::argmin(matrix);
+        EXPECT_EQ(idx.shape(), (std::vector<std::size_t>{}));
+        EXPECT_EQ(idx.device(), device);
+        expect_indices(idx, {1}); // first occurrence of -2.0f
+
+        // Member method
+        expect_indices(matrix.argmin(), {1});
+
+        // 0-D scalar
+        const lighter::Tensor scalar(std::vector<float>{7.5f}, {}, device);
+        const lighter::Tensor scalar_idx = lighter::argmin(scalar);
+        EXPECT_EQ(scalar_idx.shape(), (std::vector<std::size_t>{}));
+        expect_indices(scalar_idx, {0});
+
+        // Non-contiguous (transposed): logical order is {5, -2, -2, 2, 3, 4}
+        const lighter::Tensor transposed = lighter::T(matrix);
+        expect_indices(lighter::argmin(transposed), {1});
+
+        // NaN propagation (returns first NaN)
+        const float nan = std::numeric_limits<float>::quiet_NaN();
+        const lighter::Tensor with_nan(
+            std::vector<float>{1.0f, -9.0f, nan, 2.0f, nan}, {5}, device);
+        expect_indices(lighter::argmin(with_nan), {2});
+
+        // Large tensor (exercises CUDA block-reduce path)
+        std::vector<float> large_data(200, 1.0f);
+        large_data[63] = -42.0f;
+        const lighter::Tensor large(large_data, {200}, device);
+        expect_indices(lighter::argmin(large), {63});
+
+        // Not differentiable
+        lighter::Tensor req(std::vector<float>{1.0f, 3.0f, 2.0f}, {3}, device);
+        req.requires_grad_(true);
+        const lighter::Tensor req_idx = lighter::argmin(req);
+        EXPECT_FALSE(req_idx.requires_grad());
+
+        // Empty tensor throws
+        const lighter::Tensor empty(std::vector<float>{}, {0, 3}, device);
+        EXPECT_THROW(lighter::argmin(empty), std::invalid_argument);
+    }
+
+    void test_argmin_dim(lighter::Device device)
+    {
+        const lighter::Tensor matrix(
+            std::vector<float>{5.0f, 1.0f, 3.0f, 1.0f, 2.0f, 1.0f}, {2, 3},
+            device);
+
+        const lighter::Tensor idx0 = lighter::argmin(matrix, 0);
+        EXPECT_EQ(idx0.shape(), (std::vector<std::size_t>{3}));
+        EXPECT_EQ(idx0.device(), device);
+        expect_indices(idx0, {1, 0, 1});
+
+        // Negative dim, keepdim = true, member method
+        const lighter::Tensor idx1 = matrix.argmin(-1, true);
+        EXPECT_EQ(idx1.shape(), (std::vector<std::size_t>{2, 1}));
+        expect_indices(idx1, {1, 0}); // row 1 ties at index 0 and 2 -> first
+
+        // Non-contiguous (transposed) {3, 2}: {{5,1}, {1,2}, {3,1}}
+        const lighter::Tensor transposed = lighter::T(matrix);
+        expect_indices(lighter::argmin(transposed, 1), {1, 0, 1});
+
+        // NaN propagation
+        const float nan = std::numeric_limits<float>::quiet_NaN();
+        const lighter::Tensor with_nan(
+            std::vector<float>{1.0f, -9.0f, nan, 2.0f, 3.0f, 4.0f}, {2, 3},
+            device);
+        expect_indices(lighter::argmin(with_nan, 1), {2, 0});
+
+        // Large reduce_numel (>= 64) exercises CUDA block-per-output kernel
+        std::vector<float> large_data(3 * 128, 0.0f);
+        large_data[0 * 128 + 10] = -5.0f;
+        large_data[1 * 128 + 99] = -5.0f;
+        large_data[1 * 128 + 120] = -5.0f; // tie, should pick 99
+        large_data[2 * 128 + 127] = -5.0f;
+        const lighter::Tensor large(large_data, {3, 128}, device);
+        expect_indices(lighter::argmin(large, 1), {10, 99, 127});
+
+        // Not differentiable
+        lighter::Tensor req(std::vector<float>{1.0f, 3.0f, 2.0f, 4.0f}, {2, 2},
+                            device);
+        req.requires_grad_(true);
+        EXPECT_FALSE(lighter::argmin(req, 1).requires_grad());
+
+        // Errors
+        const lighter::Tensor empty(std::vector<float>{}, {0, 3}, device);
+        EXPECT_THROW(lighter::argmin(empty, 0), std::invalid_argument);
+        EXPECT_THROW(lighter::argmin(matrix, 2), std::invalid_argument);
+        EXPECT_THROW(lighter::argmin(matrix, -3), std::invalid_argument);
+    }
 } // namespace
 
 TEST(ReductionsTest, CPUSumAll)
@@ -433,4 +635,52 @@ TEST(ReductionsTest, CUDAMeanAutograd)
     if (!cuda_available())
         GTEST_SKIP() << "No CUDA device available or CUDA support is disabled";
     test_mean_autograd(lighter::Device::CUDA);
+}
+
+TEST(ReductionsTest, CPUArgmaxAll)
+{
+    test_argmax_all(lighter::Device::CPU);
+}
+
+TEST(ReductionsTest, CPUArgmaxDim)
+{
+    test_argmax_dim(lighter::Device::CPU);
+}
+
+TEST(ReductionsTest, CPUArgminAll)
+{
+    test_argmin_all(lighter::Device::CPU);
+}
+
+TEST(ReductionsTest, CPUArgminDim)
+{
+    test_argmin_dim(lighter::Device::CPU);
+}
+
+TEST(ReductionsTest, CUDAArgmaxAll)
+{
+    if (!cuda_available())
+        GTEST_SKIP() << "No CUDA device available or CUDA support is disabled";
+    test_argmax_all(lighter::Device::CUDA);
+}
+
+TEST(ReductionsTest, CUDAArgmaxDim)
+{
+    if (!cuda_available())
+        GTEST_SKIP() << "No CUDA device available or CUDA support is disabled";
+    test_argmax_dim(lighter::Device::CUDA);
+}
+
+TEST(ReductionsTest, CUDAArgminAll)
+{
+    if (!cuda_available())
+        GTEST_SKIP() << "No CUDA device available or CUDA support is disabled";
+    test_argmin_all(lighter::Device::CUDA);
+}
+
+TEST(ReductionsTest, CUDAArgminDim)
+{
+    if (!cuda_available())
+        GTEST_SKIP() << "No CUDA device available or CUDA support is disabled";
+    test_argmin_dim(lighter::Device::CUDA);
 }

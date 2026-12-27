@@ -468,6 +468,18 @@ namespace lighter
         /** @brief Returns `{values, indices}` along a single dimension. */
         ExtremumResult min(std::ptrdiff_t dim, bool keepdim = false) const;
 
+        /** @brief Returns flattened `INT64` index of the maximum value. */
+        Tensor argmax() const;
+        /** @brief Returns `INT64` indices of maximum values along a single
+         * dimension. */
+        Tensor argmax(std::ptrdiff_t dim, bool keepdim = false) const;
+
+        /** @brief Returns flattened `INT64` index of the minimum value. */
+        Tensor argmin() const;
+        /** @brief Returns `INT64` indices of minimum values along a single
+         * dimension. */
+        Tensor argmin(std::ptrdiff_t dim, bool keepdim = false) const;
+
         /** @brief Returns element-wise absolute value. */
         Tensor abs() const;
         /** @brief Returns element-wise sign (`-1`, `0`, `1`). */

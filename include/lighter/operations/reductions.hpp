@@ -238,4 +238,64 @@ namespace lighter
      */
     ExtremumResult min(const Tensor& input, std::ptrdiff_t dim,
                        bool keepdim = false);
+
+    /**
+     * @brief Returns the flattened index of the maximum value across all
+     *        elements of a tensor.
+     * @param input Input tensor.
+     * @return A newly allocated 0-D `DType::INT64` tensor on @p input's device
+     *         containing the first-occurrence flattened index of the maximum.
+     * @throws std::invalid_argument If @p input is empty.
+     *
+     * Propagates `NaN` for floating-point tensors (returns the index of the
+     * first `NaN`). Not differentiable.
+     */
+    Tensor argmax(const Tensor& input);
+
+    /**
+     * @brief Returns the indices of the maximum values along a single
+     *        dimension.
+     * @param input Input tensor.
+     * @param dim Dimension to reduce (supports negative indexing).
+     * @param keepdim Whether to retain the reduced dimension with size 1.
+     * @return A newly allocated `DType::INT64` tensor on @p input's device
+     *         containing the first-occurrence indices along @p dim.
+     * @throws std::invalid_argument If @p dim is out of range or the reduced
+     *         dimension has size 0.
+     *
+     * Propagates `NaN` for floating-point tensors (returns the index of the
+     * first `NaN`). Not differentiable.
+     */
+    Tensor argmax(const Tensor& input, std::ptrdiff_t dim,
+                  bool keepdim = false);
+
+    /**
+     * @brief Returns the flattened index of the minimum value across all
+     *        elements of a tensor.
+     * @param input Input tensor.
+     * @return A newly allocated 0-D `DType::INT64` tensor on @p input's device
+     *         containing the first-occurrence flattened index of the minimum.
+     * @throws std::invalid_argument If @p input is empty.
+     *
+     * Propagates `NaN` for floating-point tensors (returns the index of the
+     * first `NaN`). Not differentiable.
+     */
+    Tensor argmin(const Tensor& input);
+
+    /**
+     * @brief Returns the indices of the minimum values along a single
+     *        dimension.
+     * @param input Input tensor.
+     * @param dim Dimension to reduce (supports negative indexing).
+     * @param keepdim Whether to retain the reduced dimension with size 1.
+     * @return A newly allocated `DType::INT64` tensor on @p input's device
+     *         containing the first-occurrence indices along @p dim.
+     * @throws std::invalid_argument If @p dim is out of range or the reduced
+     *         dimension has size 0.
+     *
+     * Propagates `NaN` for floating-point tensors (returns the index of the
+     * first `NaN`). Not differentiable.
+     */
+    Tensor argmin(const Tensor& input, std::ptrdiff_t dim,
+                  bool keepdim = false);
 } // namespace lighter

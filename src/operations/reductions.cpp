@@ -631,6 +631,56 @@ namespace lighter
             input, dim, keepdim, ops::detail::ReduceMin{});
     }
 
+    Tensor argmax(const Tensor& input)
+    {
+        if (input.size() == 0)
+            throw std::invalid_argument(
+                "Cannot compute extremum of empty reduction");
+
+        if (input.ndim() == 0)
+            return Tensor::zeros({}, DType::INT64, input.device());
+
+        NoGrad no_grad;
+        return reduce_extremum_with_index<ops::detail::ReduceMax,
+                                          autograd::detail::MaxDimBackward>(
+                   flatten(input), 0, false, ops::detail::ReduceMax{})
+            .indices;
+    }
+
+    Tensor argmax(const Tensor& input, std::ptrdiff_t dim, bool keepdim)
+    {
+        NoGrad no_grad;
+        return reduce_extremum_with_index<ops::detail::ReduceMax,
+                                          autograd::detail::MaxDimBackward>(
+                   input, dim, keepdim, ops::detail::ReduceMax{})
+            .indices;
+    }
+
+    Tensor argmin(const Tensor& input)
+    {
+        if (input.size() == 0)
+            throw std::invalid_argument(
+                "Cannot compute extremum of empty reduction");
+
+        if (input.ndim() == 0)
+            return Tensor::zeros({}, DType::INT64, input.device());
+
+        NoGrad no_grad;
+        return reduce_extremum_with_index<ops::detail::ReduceMin,
+                                          autograd::detail::MinDimBackward>(
+                   flatten(input), 0, false, ops::detail::ReduceMin{})
+            .indices;
+    }
+
+    Tensor argmin(const Tensor& input, std::ptrdiff_t dim, bool keepdim)
+    {
+        NoGrad no_grad;
+        return reduce_extremum_with_index<ops::detail::ReduceMin,
+                                          autograd::detail::MinDimBackward>(
+                   input, dim, keepdim, ops::detail::ReduceMin{})
+            .indices;
+    }
+
     Tensor Tensor::sum() const
     {
         return lighter::sum(*this);
@@ -713,5 +763,25 @@ namespace lighter
     ExtremumResult Tensor::min(std::ptrdiff_t dim, bool keepdim) const
     {
         return lighter::min(*this, dim, keepdim);
+    }
+
+    Tensor Tensor::argmax() const
+    {
+        return lighter::argmax(*this);
+    }
+
+    Tensor Tensor::argmax(std::ptrdiff_t dim, bool keepdim) const
+    {
+        return lighter::argmax(*this, dim, keepdim);
+    }
+
+    Tensor Tensor::argmin() const
+    {
+        return lighter::argmin(*this);
+    }
+
+    Tensor Tensor::argmin(std::ptrdiff_t dim, bool keepdim) const
+    {
+        return lighter::argmin(*this, dim, keepdim);
     }
 } // namespace lighter
