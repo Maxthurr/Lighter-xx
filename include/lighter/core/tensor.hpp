@@ -567,6 +567,17 @@ namespace lighter
         ItemType item() const
             requires requires { dtype::dtype_of_v<ItemType>; };
 
+        /**
+         * @brief Copies all elements of this tensor into a host `std::vector`.
+         * @tparam ItemType Host type corresponding to the tensor's dtype.
+         * @return Flat vector of length @ref size() in logical row-major order.
+         * @throws std::invalid_argument If @p ItemType does not match this
+         *         tensor's dtype.
+         */
+        template <typename ItemType>
+        [[nodiscard]] std::vector<ItemType> to_vector() const
+            requires requires { dtype::dtype_of_v<ItemType>; };
+
         [[nodiscard]] std::size_t size() const noexcept
         {
             return metadata_.size;

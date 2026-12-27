@@ -229,4 +229,36 @@ namespace lighter
         get_item(&i, dtype::size(dtype_));
         return i;
     }
+
+    /**
+     * @tparam ItemType Host scalar type with a defined `dtype::dtype_of_v`.
+     * @return Vector containing all tensor elements in logical row-major order.
+     * @throws std::invalid_argument If `ItemType` does not match this tensor's
+     *                               runtime @ref dtype().
+     *
+     * @note Exact dtype matching is enforced. Automatically transfers CUDA
+     *       tensors to CPU and materializes non-contiguous views before
+     *       copying.
+     */
+    template <typename ItemType>
+    std::vector<ItemType> Tensor::to_vector() const
+        requires requires { dtype::dtype_of_v<ItemType>; }
+    {
+        if (dtype_ != dtype::dtype_of_v<ItemType>)
+            throw std::invalid_argument(std::format(
+                "Requested type '{}' does not match the tensor's "
+                "dtype '{}'",
+                dtype::name(dtype_), dtype::name(dtype::dtype_of_v<ItemType>)));
+
+        if (metadata_.size == 0)
+            return {};
+
+        Tensor host = device() == Device::CPU ? *this : to(Device::CPU);
+        if (!host.is_contiguous())
+            host = host.copy();
+
+        const auto* ptr =
+            static_cast<const ItemType*>(host.data()) + host.storage_offset();
+        return std::vector<ItemType>(ptr, ptr + host.size());
+    }
 } // namespace lighter
