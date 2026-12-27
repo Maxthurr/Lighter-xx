@@ -273,6 +273,19 @@ namespace lighter
                             bool requires_grad = false);
 
         /**
+         * @brief Concatenates tensors along an existing dimension.
+         * @return Result of @ref lighter::cat.
+         */
+        static Tensor cat(const std::vector<Tensor>& tensors,
+                          std::ptrdiff_t dim = 0);
+        /**
+         * @brief Concatenates tensors along a new dimension.
+         * @return Result of @ref lighter::stack.
+         */
+        static Tensor stack(const std::vector<Tensor>& tensors,
+                            std::ptrdiff_t dim = 0);
+
+        /**
          * @brief Creates an uninitialized tensor matching another tensor's
          *        shape.
          * @param tensor Supplies the shape and default dtype and device.
