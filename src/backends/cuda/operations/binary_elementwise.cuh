@@ -11,9 +11,9 @@ namespace lighter::cuda
 {
     namespace detail
     {
-        template <typename T, typename Op>
+        template <typename T, typename Op, typename OutT = T>
         __global__ void
-        binary_kernel(const T* lhs, const T* rhs, T* output,
+        binary_kernel(const T* lhs, const T* rhs, OutT* output,
                       lighter::detail::OffsetCalculator<3> offset_calculator,
                       std::size_t numel, Op op)
         {
@@ -28,9 +28,9 @@ namespace lighter::cuda
             }
         }
 
-        template <typename T, typename Op>
+        template <typename T, typename Op, typename OutT = T>
         void launch_binary_kernel(
-            const T* lhs, const T* rhs, T* output,
+            const T* lhs, const T* rhs, OutT* output,
             lighter::detail::OffsetCalculator<3> offset_calculator,
             std::size_t numel, Op op)
         {
@@ -42,9 +42,9 @@ namespace lighter::cuda
         }
     } // namespace detail
 
-    template <typename T, typename Op>
+    template <typename T, typename Op, typename OutT = T>
     void
-    binary_elementwise(const T* lhs, const T* rhs, T* output,
+    binary_elementwise(const T* lhs, const T* rhs, OutT* output,
                        lighter::detail::OffsetCalculator<3> offset_calculator,
                        std::size_t numel, Op op)
     {

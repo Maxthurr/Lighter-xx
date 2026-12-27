@@ -6,8 +6,8 @@
 
 namespace lighter::cpu
 {
-    template <typename T, typename Op>
-    void binary_elementwise(const T* lhs, const T* rhs, T* output,
+    template <typename T, typename Op, typename OutT = T>
+    void binary_elementwise(const T* lhs, const T* rhs, OutT* output,
                             detail::OffsetCalculator<3> offset_calculator,
                             std::size_t numel, Op op);
 } // namespace lighter::cpu

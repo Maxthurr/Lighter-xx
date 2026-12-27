@@ -10,10 +10,11 @@
 #include "operations/detail/pre_op.hpp"
 
 #include <stdexcept>
+#include <type_traits>
 
 namespace lighter::detail
 {
-    template <typename Op>
+    template <typename Op, typename OutT = void>
     void binary_elementwise_into(const Tensor& lhs, const Tensor& rhs,
                                  Tensor& result,
                                  const BroadcastMetadata& broadcast, Op op)
@@ -27,20 +28,21 @@ namespace lighter::detail
             {result.storage_offset(), lhs.storage_offset(),
              rhs.storage_offset()});
 
-        dtype::dispatch(result.dtype(), [&]<typename T>() {
+        dtype::dispatch(lhs.dtype(), [&]<typename T>() {
+            using ResultT = std::conditional_t<std::is_void_v<OutT>, T, OutT>;
             if (result.device() == Device::CPU)
-                lighter::cpu::binary_elementwise<T>(
+                lighter::cpu::binary_elementwise<T, Op, ResultT>(
                     static_cast<const T*>(lhs.data()),
                     static_cast<const T*>(rhs.data()),
-                    static_cast<T*>(result.data()), offset_calculator,
+                    static_cast<ResultT*>(result.data()), offset_calculator,
                     result.size(), op);
             else if (result.device() == Device::CUDA)
             {
 #if defined(LIGHTER_ENABLE_CUDA)
-                lighter::cuda::binary_elementwise<T>(
+                lighter::cuda::binary_elementwise<T, Op, ResultT>(
                     static_cast<const T*>(lhs.data()),
                     static_cast<const T*>(rhs.data()),
-                    static_cast<T*>(result.data()), offset_calculator,
+                    static_cast<ResultT*>(result.data()), offset_calculator,
                     result.size(), op);
 #else
                 throw std::logic_error("CUDA is not enabled");
@@ -49,17 +51,21 @@ namespace lighter::detail
         });
     }
 
-    template <typename Op>
+    template <typename Op, typename OutT>
     Tensor binary_elementwise(const Tensor& lhs, const Tensor& rhs, Op op)
     {
         check_device_dtype(lhs, rhs);
 
         auto broadcast = detail::make_broadcast_meta(
             lhs.shape(), lhs.strides(), rhs.shape(), rhs.strides());
-        Tensor result =
-            Tensor::empty(broadcast.output_shape, lhs.dtype(), lhs.device());
+        DType out_dtype = lhs.dtype();
+        if constexpr (!std::is_void_v<OutT>)
+            out_dtype = dtype::dtype_of_v<OutT>;
 
-        binary_elementwise_into(lhs, rhs, result, broadcast, op);
+        Tensor result =
+            Tensor::empty(broadcast.output_shape, out_dtype, lhs.device());
+
+        binary_elementwise_into<Op, OutT>(lhs, rhs, result, broadcast, op);
 
         return result;
     }
