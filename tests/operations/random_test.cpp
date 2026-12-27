@@ -1,5 +1,7 @@
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <gtest/gtest.h>
 #include <lighter/autograd/no_grad.hpp>
 #include <lighter/backend/cuda/availability.hpp>
@@ -279,4 +281,33 @@ TEST(RandomOpsTest, TensorStaticWrappersMatchFreeFunctions)
         lighter::Tensor::randn({12}, lighter::DType::FLOAT64);
     expect_vec_eq(to_host_vec<double>(free_randn),
                   to_host_vec<double>(static_randn));
+}
+
+TEST(RandomOpsTest, RandpermProducesValidDeterministicPermutation)
+{
+    EXPECT_THROW(
+        static_cast<void>(lighter::randperm(5, lighter::DType::FLOAT32)),
+        std::invalid_argument);
+    EXPECT_EQ(lighter::randperm(0).size(), 0u);
+
+    lighter::manual_seed(42);
+    const auto p1 = lighter::randperm(25);
+    lighter::manual_seed(42);
+    const auto p2 = lighter::randperm(25);
+
+    const auto v1 = to_host_vec<std::int64_t>(p1);
+    const auto v2 = to_host_vec<std::int64_t>(p2);
+    expect_vec_eq(v1, v2);
+
+    auto sorted = v1;
+    std::sort(sorted.begin(), sorted.end());
+    for (std::size_t i = 0; i < sorted.size(); ++i)
+        EXPECT_EQ(sorted[i], static_cast<std::int64_t>(i));
+
+    const auto p3 = lighter::randperm(25);
+    EXPECT_NE(v1, to_host_vec<std::int64_t>(p3));
+
+    const auto p32 = lighter::randperm(10, lighter::DType::INT32);
+    EXPECT_EQ(p32.dtype(), lighter::DType::INT32);
+    EXPECT_EQ(p32.size(), 10u);
 }

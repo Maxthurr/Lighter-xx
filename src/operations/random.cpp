@@ -1,6 +1,7 @@
+#include "backends/cpu/operations/random.hpp"
+
 #include "autograd/autograd_tensor_access.hpp"
 #include "autograd/grad_mode.hpp"
-#include "backends/cpu/operations/random.hpp"
 #if defined(LIGHTER_ENABLE_CUDA)
 #include "backends/cuda/operations/random.cuh"
 #endif
@@ -15,6 +16,7 @@
 #include <lighter/operations/random.hpp>
 #include <mutex>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 namespace lighter
@@ -205,5 +207,99 @@ namespace lighter
                          Device device, bool requires_grad)
     {
         return lighter::randn(shape, dtype, device, requires_grad);
+    }
+
+    namespace
+    {
+        struct PhiloxStream
+        {
+            random::Uint32x2 key;
+            std::uint64_t next_block;
+            random::Uint32x4 buffer{};
+            std::size_t pos = 4;
+
+            std::uint32_t next_u32() noexcept
+            {
+                if (pos == 4)
+                {
+                    buffer = random::philox4x32_10(
+                        random::make_counter(next_block++), key);
+                    pos = 0;
+                }
+                const std::size_t idx = pos++;
+                switch (idx)
+                {
+                case 0:
+                    return buffer.x;
+                case 1:
+                    return buffer.y;
+                case 2:
+                    return buffer.z;
+                default:
+                    return buffer.w;
+                }
+            }
+
+            std::uint64_t next_u64() noexcept
+            {
+                const std::uint64_t lo = next_u32();
+                const std::uint64_t hi = next_u32();
+                return lo | (hi << 32);
+            }
+
+            // Unbiased uniform integer in [0, bound) via rejection sampling.
+            std::size_t next_index(std::size_t bound) noexcept
+            {
+                const std::uint64_t limit = static_cast<std::uint64_t>(bound);
+                const std::uint64_t threshold = (0ull - limit) % limit;
+                while (true)
+                {
+                    const std::uint64_t r = next_u64();
+                    if (r >= threshold)
+                        return static_cast<std::size_t>(r % limit);
+                }
+            }
+        };
+
+        template <typename T> void fill_randperm(T* data, std::size_t n)
+        {
+            for (std::size_t i = 0; i < n; ++i)
+                data[i] = static_cast<T>(i);
+
+            if (n <= 1)
+                return;
+
+            // Reserve a block range large enough for Fisher-Yates draws.
+            // Each step takes 2 u32s on average; reserve n blocks (4*n u32s).
+            const RngState state = reserve_blocks(n);
+            PhiloxStream rng{random::make_key(state.seed), state.offset};
+
+            for (std::size_t i = n - 1; i > 0; --i)
+            {
+                const std::size_t j = rng.next_index(i + 1);
+                std::swap(data[i], data[j]);
+            }
+        }
+    } // namespace
+
+    Tensor randperm(std::size_t n, DType dtype, Device device)
+    {
+        if (dtype != DType::INT64 && dtype != DType::INT32)
+            throw std::invalid_argument(
+                "randperm only supports INT64 and INT32 tensors");
+
+        Tensor out = Tensor::empty({n}, dtype, Device::CPU);
+        if (n > 0)
+        {
+            if (dtype == DType::INT64)
+                fill_randperm(static_cast<std::int64_t*>(out.data()), n);
+            else
+                fill_randperm(static_cast<std::int32_t*>(out.data()), n);
+        }
+
+        if (device != Device::CPU)
+            out = out.to(device);
+
+        return out;
     }
 } // namespace lighter

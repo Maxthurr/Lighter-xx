@@ -78,4 +78,17 @@ namespace lighter
     Tensor randn(const std::vector<std::size_t>& shape,
                  DType dtype = DType::FLOAT32, Device device = Device::CPU,
                  bool requires_grad = false);
+
+    /**
+     * @brief Returns a random permutation of integers from `0` to `n - 1`.
+     * @param n Number of elements in the permutation.
+     * @param dtype Integer element type (`INT64` or `INT32`; defaults to
+     *              `INT64`).
+     * @param device Target storage device.
+     * @return 1-D tensor of shape `{n}` containing each integer in `[0, n)`
+     *         exactly once.
+     * @throws std::invalid_argument If @p dtype is not `INT64` or `INT32`.
+     */
+    Tensor randperm(std::size_t n, DType dtype = DType::INT64,
+                    Device device = Device::CPU);
 } // namespace lighter
