@@ -1,0 +1,6 @@
+Epoch 1/5 | train_loss=0.3181 | val_loss=0.1516 | val_acc=95.55% | time=4.98s
+Epoch 2/5 | train_loss=0.1281 | val_loss=0.1004 | val_acc=96.76% | time=5.86s
+Epoch 3/5 | train_loss=0.0849 | val_loss=0.0879 | val_acc=97.38% | time=6.59s
+Epoch 4/5 | train_loss=0.0645 | val_loss=0.0873 | val_acc=97.36% | time=6.58s
+Epoch 5/5 | train_loss=0.0502 | val_loss=0.0768 | val_acc=97.63% | time=6.81s
+Total training time: 30.81s
