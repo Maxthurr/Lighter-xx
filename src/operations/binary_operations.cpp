@@ -7,6 +7,7 @@
 
 #include <format>
 #include <lighter/operations/arithmetic.hpp>
+#include <lighter/operations/comparison.hpp>
 #include <memory>
 #include <stdexcept>
 #include <utility>
@@ -284,6 +285,102 @@ namespace lighter
     Tensor min(double lhs, const Tensor& rhs)
     {
         return min(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
+    }
+
+    Tensor eq(const Tensor& lhs, const Tensor& rhs)
+    {
+        return detail::binary_elementwise<ops::detail::Eq, bool>(
+            lhs, rhs, ops::detail::Eq{});
+    }
+
+    Tensor eq(const Tensor& lhs, double rhs)
+    {
+        return eq(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
+    }
+
+    Tensor eq(double lhs, const Tensor& rhs)
+    {
+        return eq(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
+    }
+
+    Tensor ne(const Tensor& lhs, const Tensor& rhs)
+    {
+        return detail::binary_elementwise<ops::detail::Ne, bool>(
+            lhs, rhs, ops::detail::Ne{});
+    }
+
+    Tensor ne(const Tensor& lhs, double rhs)
+    {
+        return ne(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
+    }
+
+    Tensor ne(double lhs, const Tensor& rhs)
+    {
+        return ne(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
+    }
+
+    Tensor lt(const Tensor& lhs, const Tensor& rhs)
+    {
+        return detail::binary_elementwise<ops::detail::Lt, bool>(
+            lhs, rhs, ops::detail::Lt{});
+    }
+
+    Tensor lt(const Tensor& lhs, double rhs)
+    {
+        return lt(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
+    }
+
+    Tensor lt(double lhs, const Tensor& rhs)
+    {
+        return lt(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
+    }
+
+    Tensor le(const Tensor& lhs, const Tensor& rhs)
+    {
+        return detail::binary_elementwise<ops::detail::Le, bool>(
+            lhs, rhs, ops::detail::Le{});
+    }
+
+    Tensor le(const Tensor& lhs, double rhs)
+    {
+        return le(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
+    }
+
+    Tensor le(double lhs, const Tensor& rhs)
+    {
+        return le(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
+    }
+
+    Tensor gt(const Tensor& lhs, const Tensor& rhs)
+    {
+        return detail::binary_elementwise<ops::detail::Gt, bool>(
+            lhs, rhs, ops::detail::Gt{});
+    }
+
+    Tensor gt(const Tensor& lhs, double rhs)
+    {
+        return gt(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
+    }
+
+    Tensor gt(double lhs, const Tensor& rhs)
+    {
+        return gt(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
+    }
+
+    Tensor ge(const Tensor& lhs, const Tensor& rhs)
+    {
+        return detail::binary_elementwise<ops::detail::Ge, bool>(
+            lhs, rhs, ops::detail::Ge{});
+    }
+
+    Tensor ge(const Tensor& lhs, double rhs)
+    {
+        return ge(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
+    }
+
+    Tensor ge(double lhs, const Tensor& rhs)
+    {
+        return ge(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
     }
 
     namespace autograd::detail

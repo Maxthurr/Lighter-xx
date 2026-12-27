@@ -8,7 +8,7 @@
     struct name                                                                \
     {                                                                          \
         template <typename T>                                                  \
-        LIGHTER_HOST_DEVICE T operator()(const T lhs, const T rhs)             \
+        LIGHTER_HOST_DEVICE T operator()(const T lhs, const T rhs) const       \
         {                                                                      \
             return lhs op rhs;                                                 \
         }                                                                      \
@@ -21,7 +21,7 @@ namespace lighter::ops::detail
     struct Mul
     {
         template <typename T>
-        LIGHTER_HOST_DEVICE T operator()(const T lhs, const T rhs)
+        LIGHTER_HOST_DEVICE T operator()(const T lhs, const T rhs) const
         {
             if constexpr (std::is_same_v<T, bool>)
                 return lhs && rhs;
@@ -143,4 +143,11 @@ namespace lighter::ops::detail
             return lhs == rhs ? static_cast<T>(1) : static_cast<T>(0);
         }
     };
+
+    LIGHTER_MAKE_BINARY_FUNCTOR(Eq, ==);
+    LIGHTER_MAKE_BINARY_FUNCTOR(Ne, !=);
+    LIGHTER_MAKE_BINARY_FUNCTOR(Lt, <);
+    LIGHTER_MAKE_BINARY_FUNCTOR(Le, <=);
+    LIGHTER_MAKE_BINARY_FUNCTOR(Gt, >);
+    LIGHTER_MAKE_BINARY_FUNCTOR(Ge, >=);
 } // namespace lighter::ops::detail

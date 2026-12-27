@@ -1,10 +1,12 @@
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <gtest/gtest.h>
 #include <lighter/autograd/no_grad.hpp>
 #include <lighter/core/tensor.hpp>
 #include <lighter/operations/arithmetic.hpp>
+#include <lighter/operations/comparison.hpp>
 #include <lighter/operations/views.hpp>
 #include <limits>
 #include <stdexcept>
@@ -61,6 +63,100 @@ namespace
 #endif
         for (std::size_t i = 0; i < expected.size(); ++i)
             EXPECT_NEAR(actual[i], expected[i], tol) << "index " << i;
+    }
+
+    void expect_bools(const lighter::Tensor& result,
+                      const std::vector<bool>& expected)
+    {
+        EXPECT_EQ(result.dtype(), lighter::DType::BOOL);
+        ASSERT_EQ(result.size(), expected.size());
+        const auto actual = result.to_vector<bool>();
+        for (std::size_t i = 0; i < expected.size(); ++i)
+            EXPECT_EQ(actual[i], expected[i]) << "index " << i;
+    }
+
+    void test_comparisons(lighter::Device device)
+    {
+        const lighter::Tensor lhs(std::vector<float>{1.0f, 2.0f, 3.0f, 4.0f},
+                                  {4}, device);
+        const lighter::Tensor rhs(std::vector<float>{4.0f, 2.0f, 1.0f, 4.0f},
+                                  {4}, device);
+
+        // Named functions and operators
+        expect_bools(lighter::eq(lhs, rhs), {false, true, false, true});
+        expect_bools(lhs == rhs, {false, true, false, true});
+        expect_bools(lighter::ne(lhs, rhs), {true, false, true, false});
+        expect_bools(lhs != rhs, {true, false, true, false});
+        expect_bools(lighter::lt(lhs, rhs), {true, false, false, false});
+        expect_bools(lhs < rhs, {true, false, false, false});
+        expect_bools(lighter::le(lhs, rhs), {true, true, false, true});
+        expect_bools(lhs <= rhs, {true, true, false, true});
+        expect_bools(lighter::gt(lhs, rhs), {false, false, true, false});
+        expect_bools(lhs > rhs, {false, false, true, false});
+        expect_bools(lighter::ge(lhs, rhs), {false, true, true, true});
+        expect_bools(lhs >= rhs, {false, true, true, true});
+
+        // Scalar overloads (both lhs and rhs)
+        expect_bools(lhs == 2.0, {false, true, false, false});
+        expect_bools(2.0 == lhs, {false, true, false, false});
+        expect_bools(lhs != 2.0, {true, false, true, true});
+        expect_bools(2.0 != lhs, {true, false, true, true});
+        expect_bools(lhs < 3.0, {true, true, false, false});
+        expect_bools(3.0 < lhs, {false, false, false, true});
+        expect_bools(lhs <= 3.0, {true, true, true, false});
+        expect_bools(3.0 <= lhs, {false, false, true, true});
+        expect_bools(lhs > 2.0, {false, false, true, true});
+        expect_bools(2.0 > lhs, {true, false, false, false});
+        expect_bools(lhs >= 2.0, {false, true, true, true});
+        expect_bools(2.0 >= lhs, {true, true, false, false});
+
+        // Broadcasting
+        const lighter::Tensor matrix(
+            std::vector<float>{1.0f, 2.0f, 3.0f, 4.0f, 5.0f, 6.0f}, {2, 3},
+            device);
+        const lighter::Tensor row(std::vector<float>{1.0f, 5.0f, 3.0f}, {3},
+                                  device);
+        const lighter::Tensor eq_bcast = matrix == row;
+        EXPECT_EQ(eq_bcast.shape(), (std::vector<std::size_t>{2, 3}));
+        expect_bools(eq_bcast, {true, false, true, false, true, false});
+
+        // Non-contiguous (transposed)
+        const lighter::Tensor t = lighter::T(matrix); // {3, 2}: {{1,4},{2,5},{3,6}}
+        expect_bools(t > 3.0, {false, true, false, true, false, true});
+
+        // INT64 dtype
+        const lighter::Tensor i_lhs(std::vector<std::int64_t>{1, 2, 3}, {3},
+                                    device);
+        const lighter::Tensor i_rhs(std::vector<std::int64_t>{1, 0, 5}, {3},
+                                    device);
+        expect_bools(i_lhs == i_rhs, {true, false, false});
+        expect_bools(i_lhs < i_rhs, {false, false, true});
+
+        // NaN IEEE 754 semantics
+        const float nan = std::numeric_limits<float>::quiet_NaN();
+        const lighter::Tensor a_nan(std::vector<float>{nan, 1.0f}, {2}, device);
+        const lighter::Tensor b_nan(std::vector<float>{nan, 1.0f}, {2}, device);
+        expect_bools(a_nan == b_nan, {false, true});
+        expect_bools(a_nan != b_nan, {true, false});
+        expect_bools(a_nan < b_nan, {false, false});
+        expect_bools(a_nan <= b_nan, {false, true});
+        expect_bools(a_nan > b_nan, {false, false});
+        expect_bools(a_nan >= b_nan, {false, true});
+
+        // Not differentiable
+        lighter::Tensor req(std::vector<float>{1.0f, 2.0f}, {2}, device);
+        req.requires_grad_(true);
+        EXPECT_FALSE((req == req).requires_grad());
+
+        // Empty tensor
+        const lighter::Tensor empty(std::vector<float>{}, {0, 3}, device);
+        const lighter::Tensor empty_out = empty == 0.0;
+        EXPECT_EQ(empty_out.shape(), (std::vector<std::size_t>{0, 3}));
+        EXPECT_EQ(empty_out.dtype(), lighter::DType::BOOL);
+        EXPECT_EQ(empty_out.size(), 0);
+
+        // Dtype mismatch throws
+        EXPECT_THROW(lhs == i_lhs, std::invalid_argument);
     }
 
     bool cuda_available()
@@ -822,4 +918,16 @@ TEST(BinaryOperationsTest, CUDAPowAutograd)
     if (!cuda_available())
         GTEST_SKIP() << "No CUDA device available or CUDA support is disabled";
     test_pow_autograd(lighter::Device::CUDA);
+}
+
+TEST(BinaryOperationsTest, CPUComparisons)
+{
+    test_comparisons(lighter::Device::CPU);
+}
+
+TEST(BinaryOperationsTest, CUDAComparisons)
+{
+    if (!cuda_available())
+        GTEST_SKIP() << "No CUDA device available or CUDA support is disabled";
+    test_comparisons(lighter::Device::CUDA);
 }
