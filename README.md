@@ -16,6 +16,7 @@ This project follows a low AI code philosophy. AI has only been used for project
 - [x] Arithmetic operations and common mathematical functions
 - [x] Basic Linear layer, common loss functions, and optimizers
 - [x] Datasets and DataLoaders
+- [ ] Better type handling and project refactor *(work in progress)*
 - [ ] **XOR and MNIST training using the complete framework** *(work in progress)*
   - Benchmark comparisons between Lighter++ and PyTorch.
 
