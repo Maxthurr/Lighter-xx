@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <lighter/macros.hpp>
@@ -218,7 +219,21 @@ namespace lighter
          */
         [[nodiscard]] constexpr bool is_numeric(DType type)
         {
-            return is_integral(type) || is_floating_point(type);
+            switch (type)
+            {
+            case DType::INT8:
+            case DType::UINT8:
+            case DType::INT32:
+            case DType::INT64:
+            case DType::FLOAT16:
+            case DType::FLOAT32:
+            case DType::FLOAT64:
+                return true;
+            case DType::BOOL:
+                return false;
+            default:
+                throw std::invalid_argument("Invalid data type");
+            }
         }
 
         /**
@@ -247,6 +262,17 @@ namespace lighter
             }
         }
 
+        namespace detail
+        {
+            [[nodiscard]] constexpr std::size_t to_index(DType type)
+            {
+                const auto index = static_cast<std::size_t>(type);
+                if (index > static_cast<std::size_t>(DType::FLOAT64))
+                    throw std::invalid_argument("Invalid data type");
+                return index;
+            }
+        } // namespace detail
+
         /**
          * @brief Returns the common promoted @ref DType for two operand types.
          *
@@ -265,31 +291,31 @@ namespace lighter
          */
         [[nodiscard]] constexpr DType promote_types(DType lhs, DType rhs)
         {
-            // Check for bool first to throw if a type is invalid
-            const bool lhs_bool = is_boolean(lhs);
-            const bool rhs_bool = is_boolean(rhs);
+            using enum DType;
+            // Order: BOOL, INT8, UINT8, INT32, INT64, FLOAT16, FLOAT32, FLOAT64
+            static constexpr std::array<std::array<DType, 8>, 8> kTable{{
+                // BOOL
+                {BOOL, INT8, UINT8, INT32, INT64, FLOAT16, FLOAT32, FLOAT64},
+                // INT8
+                {INT8, INT8, INT32, INT32, INT64, FLOAT16, FLOAT32, FLOAT64},
+                // UINT8
+                {UINT8, INT32, UINT8, INT32, INT64, FLOAT16, FLOAT32, FLOAT64},
+                // INT32
+                {INT32, INT32, INT32, INT32, INT64, FLOAT16, FLOAT32, FLOAT64},
+                // INT64
+                {INT64, INT64, INT64, INT64, INT64, FLOAT16, FLOAT32, FLOAT64},
+                // FLOAT16
+                {FLOAT16, FLOAT16, FLOAT16, FLOAT16, FLOAT16, FLOAT16, FLOAT32,
+                 FLOAT64},
+                // FLOAT32
+                {FLOAT32, FLOAT32, FLOAT32, FLOAT32, FLOAT32, FLOAT32, FLOAT32,
+                 FLOAT64},
+                // FLOAT64
+                {FLOAT64, FLOAT64, FLOAT64, FLOAT64, FLOAT64, FLOAT64, FLOAT64,
+                 FLOAT64},
+            }};
 
-            if (lhs == rhs)
-                return lhs;
-            if (lhs_bool)
-                return rhs;
-            if (rhs_bool)
-                return lhs;
-
-            const bool lhs_float = is_floating_point(lhs);
-            const bool rhs_float = is_floating_point(rhs);
-            if (lhs_float && rhs_float)
-                return size(lhs) >= size(rhs) ? lhs : rhs;
-            if (lhs_float)
-                return lhs;
-            if (rhs_float)
-                return rhs;
-
-            if ((lhs == DType::UINT8 && rhs == DType::INT8) ||
-                (lhs == DType::INT8 && rhs == DType::UINT8))
-                return DType::INT32;
-
-            return size(lhs) >= size(rhs) ? lhs : rhs;
+            return kTable[detail::to_index(lhs)][detail::to_index(rhs)];
         }
 
         /**
@@ -323,35 +349,27 @@ namespace lighter
          */
         [[nodiscard]] constexpr bool is_safe_cast(DType from, DType to)
         {
-            const bool from_bool = is_boolean(from);
-            const bool to_bool = is_boolean(to);
+            // Order: BOOL, INT8, UINT8, INT32, INT64, FLOAT16, FLOAT32, FLOAT64
+            static constexpr std::array<std::array<bool, 8>, 8> kTable{{
+                // BOOL
+                {true, true, true, true, true, true, true, true},
+                // INT8
+                {false, true, false, true, true, true, true, true},
+                // UINT8
+                {false, false, true, true, true, true, true, true},
+                // INT32
+                {false, false, false, true, true, false, false, true},
+                // INT64
+                {false, false, false, false, true, false, false, false},
+                // FLOAT16
+                {false, false, false, false, false, true, true, true},
+                // FLOAT32
+                {false, false, false, false, false, false, true, true},
+                // FLOAT64
+                {false, false, false, false, false, false, false, true},
+            }};
 
-            if (from == to)
-                return true;
-            if (from_bool)
-                return true;
-            if (to_bool)
-                return false;
-
-            const bool from_float = is_floating_point(from);
-            const bool to_float = is_floating_point(to);
-            if (from_float)
-                return to_float && size(from) <= size(to);
-            if (to_float)
-            {
-                if (from == DType::INT32)
-                    return to == DType::FLOAT64;
-                if (from == DType::INT64)
-                    return false;
-                return true;
-            }
-
-            if (from == DType::UINT8)
-                return to == DType::INT32 || to == DType::INT64;
-            if (to == DType::UINT8)
-                return false;
-
-            return size(from) <= size(to);
+            return kTable[detail::to_index(from)][detail::to_index(to)];
         }
 
         /**
