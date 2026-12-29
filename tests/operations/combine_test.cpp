@@ -117,3 +117,32 @@ TEST(CombineOpsTest, CatAndStackWorkOnCuda)
               (std::vector<float>{1, 2, 3, 4, 5, 6, 7, 8}));
 }
 #endif
+
+TEST(CombineTest, MixedDTypePromotionCPU)
+{
+    const lighter::Tensor ints(std::vector<std::int32_t>{1, 2, 3, 4}, {2, 2},
+                               lighter::Device::CPU);
+    lighter::Tensor floats(std::vector<float>{0.5f, 1.5f, 2.5f, 3.5f}, {2, 2},
+                           lighter::Device::CPU, true);
+
+    const auto c = lighter::cat({ints, floats}, 0);
+    EXPECT_EQ(c.dtype(), lighter::DType::FLOAT32);
+    EXPECT_EQ(c.to_vector<float>(),
+              (std::vector<float>{1, 2, 3, 4, 0.5f, 1.5f, 2.5f, 3.5f}));
+
+    const auto s = lighter::stack({ints, floats}, 0);
+    EXPECT_EQ(s.dtype(), lighter::DType::FLOAT32);
+    EXPECT_EQ(s.shape(), (std::vector<std::size_t>{2, 2, 2}));
+
+    // Mixed INT32 + FLOAT64 -> FLOAT64, autograd casts back to FLOAT32
+    lighter::Tensor f64(std::vector<double>{2.0, 4.0, 6.0, 8.0}, {2, 2},
+                        lighter::Device::CPU, true);
+    auto loss = lighter::cat({floats, f64}, 0).sum();
+    EXPECT_EQ(loss.dtype(), lighter::DType::FLOAT64);
+    loss.backward();
+
+    ASSERT_TRUE(floats.grad().has_value());
+    EXPECT_EQ(floats.grad()->dtype(), lighter::DType::FLOAT32);
+    EXPECT_EQ(floats.grad()->to_vector<float>(),
+              (std::vector<float>{1, 1, 1, 1}));
+}

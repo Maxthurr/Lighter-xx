@@ -13,6 +13,7 @@
 #include <lighter/core/dtype.hpp>
 #include <lighter/core/tensor.hpp>
 #include <lighter/operations/combine.hpp>
+#include <lighter/operations/transfer.hpp>
 #include <memory>
 #include <stdexcept>
 #include <utility>
@@ -31,6 +32,7 @@ namespace lighter
             std::vector<std::size_t> out_shape;
             std::vector<std::size_t> dim_sizes;
             bool any_requires_grad;
+            bool any_dtype_mismatch;
         };
 
         using ops::detail::normalize_dim;
@@ -56,20 +58,24 @@ namespace lighter
                 .out_shape = first.shape(),
                 .dim_sizes = {},
                 .any_requires_grad = false,
+                .any_dtype_mismatch = false,
             };
             plan.dim_sizes.reserve(tensors.size());
 
             for (const auto& t : tensors)
             {
-                if (t.dtype() != plan.dtype)
-                    throw std::invalid_argument(
-                        "cat requires all tensors to share the same dtype");
                 if (t.device() != plan.device)
                     throw std::invalid_argument(
                         "cat requires all tensors to share the same device");
                 if (t.ndim() != rank)
                     throw std::invalid_argument(
                         "cat requires all tensors to have the same rank");
+
+                if (t.dtype() != plan.dtype)
+                {
+                    plan.dtype = dtype::promote_types(plan.dtype, t.dtype());
+                    plan.any_dtype_mismatch = true;
+                }
 
                 for (std::size_t d = 0; d < rank; ++d)
                 {
@@ -164,9 +170,20 @@ namespace lighter
     Tensor cat(const std::vector<Tensor>& tensors, std::ptrdiff_t dim)
     {
         CatPlan plan = make_cat_plan(tensors, dim);
+        std::vector<Tensor> promoted_tensors;
+        const std::vector<Tensor>* inputs = &tensors;
+        if (plan.any_dtype_mismatch)
+        {
+            promoted_tensors.reserve(tensors.size());
+            for (const auto& t : tensors)
+                promoted_tensors.push_back(
+                    t.dtype() == plan.dtype ? t : t.to(plan.dtype));
+            inputs = &promoted_tensors;
+        }
+
         Tensor result = Tensor::empty(plan.out_shape, plan.dtype, plan.device);
-        copy_cat_inputs(tensors, result, plan);
-        attach_cat_grad_fn(result, tensors, plan);
+        copy_cat_inputs(*inputs, result, plan);
+        attach_cat_grad_fn(result, *inputs, plan);
         return result;
     }
 

@@ -316,11 +316,14 @@ TEST(LinalgTest, RejectsInvalidInputs)
     EXPECT_THROW(lighter::matmul(v, v), std::invalid_argument);
 
     const lighter::Tensor ai(std::vector<std::int32_t>{1, 2, 3, 4}, {2, 2});
-    EXPECT_THROW(lighter::matmul(a, ai), std::invalid_argument);
+    const lighter::Tensor promoted = lighter::matmul(a, ai);
+    EXPECT_EQ(promoted.dtype(), lighter::DType::FLOAT32);
+    expect_near(promoted, {7.0f, 10.0f, 15.0f, 22.0f});
 
     const lighter::Tensor ab(std::vector<bool>{true, false, false, true},
                              {2, 2});
     EXPECT_THROW(lighter::matmul(ab, ab), std::invalid_argument);
+    EXPECT_THROW(lighter::matmul(a, ab), std::invalid_argument);
 }
 
 #ifdef LIGHTER_ENABLE_CUDA

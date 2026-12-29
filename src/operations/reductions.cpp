@@ -17,9 +17,11 @@
 #include <lighter/core/dtype.hpp>
 #include <lighter/operations/arithmetic.hpp>
 #include <lighter/operations/reductions.hpp>
+#include <lighter/operations/transfer.hpp>
 #include <lighter/operations/views.hpp>
 #include <memory>
 #include <numeric>
+#include <optional>
 #include <stdexcept>
 #include <type_traits>
 #include <utility>
@@ -420,24 +422,31 @@ namespace lighter
     Tensor sum(const Tensor& input, const std::vector<std::ptrdiff_t>& dims,
                bool keepdim)
     {
+        const DType accum_dtype =
+            dtype::detail::accumulation_type(input.dtype());
+        std::optional<Tensor> cast_input;
+        if (input.dtype() != accum_dtype)
+            cast_input.emplace(input.to(accum_dtype));
+        const Tensor& src = cast_input ? *cast_input : input;
+
         if (dims.empty())
         {
-            Tensor result = input.copy();
-            attach_sum_grad_fn(result, input, {});
+            Tensor result = src.copy();
+            attach_sum_grad_fn(result, src, {});
             return result;
         }
 
         const std::vector<bool> is_reduced =
-            normalize_reduce_dims(input.ndim(), dims);
-        ReductionPlan plan = make_reduction_plan(input, is_reduced, keepdim);
+            normalize_reduce_dims(src.ndim(), dims);
+        ReductionPlan plan = make_reduction_plan(src, is_reduced, keepdim);
 
         Tensor output =
-            Tensor::zeros(plan.out_shape, input.dtype(), input.device());
-        if (input.size() > 0 && output.size() > 0)
-            dispatch_reduce(input, output, is_reduced, plan, keepdim,
+            Tensor::zeros(plan.out_shape, accum_dtype, src.device());
+        if (src.size() > 0 && output.size() > 0)
+            dispatch_reduce(src, output, is_reduced, plan, keepdim,
                             ops::detail::ReduceSum{});
 
-        attach_sum_grad_fn(output, input, std::move(plan.unsqueeze_dims));
+        attach_sum_grad_fn(output, src, std::move(plan.unsqueeze_dims));
         return output;
     }
 
@@ -454,8 +463,11 @@ namespace lighter
     Tensor mean(const Tensor& input, const std::vector<std::ptrdiff_t>& dims,
                 bool keepdim)
     {
+        if (dtype::is_boolean(input.dtype()))
+            throw std::invalid_argument("mean does not support bool tensors");
+
         if (dims.empty())
-            return sum(input, dims, keepdim);
+            return input.to(dtype::detail::float_result_type(input.dtype()));
 
         const std::vector<bool> is_reduced =
             normalize_reduce_dims(input.ndim(), dims);
@@ -468,7 +480,12 @@ namespace lighter
             throw std::invalid_argument(
                 "Cannot compute mean of empty reduction");
 
-        return sum(input, dims, keepdim) / static_cast<double>(reduce_numel);
+        Tensor total = sum(input, dims, keepdim);
+        const DType out_dtype = dtype::detail::float_result_type(total.dtype());
+        if (total.dtype() != out_dtype)
+            total = total.to(out_dtype);
+
+        return total / static_cast<double>(reduce_numel);
     }
 
     Tensor sum_to(const Tensor& input,

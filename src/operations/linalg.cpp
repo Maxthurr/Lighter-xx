@@ -36,16 +36,18 @@ namespace lighter
             ShapeType out_shape;
         };
 
-        void validate_matmul_inputs(const Tensor& lhs, const Tensor& rhs)
+        DType validate_matmul_inputs(const Tensor& lhs, const Tensor& rhs)
         {
-            detail::check_device_dtype(lhs, rhs);
-            if (lhs.dtype() == DType::BOOL)
+            const DType common = detail::resolve_common_dtype(lhs, rhs);
+            if (dtype::is_boolean(lhs.dtype()) ||
+                dtype::is_boolean(rhs.dtype()))
                 throw std::invalid_argument(
                     "matmul does not support bool tensors");
             if (lhs.ndim() < 2 || rhs.ndim() < 2)
                 throw std::invalid_argument(std::format(
                     "matmul currently requires rank >= 2 (got {}-D and {}-D)",
                     lhs.ndim(), rhs.ndim()));
+            return common;
         }
 
         MatmulPlan make_matmul_plan(const Tensor& lhs, const Tensor& rhs)
@@ -127,27 +129,31 @@ namespace lighter
 
     Tensor matmul(const Tensor& lhs, const Tensor& rhs)
     {
-        validate_matmul_inputs(lhs, rhs);
+        const DType common = validate_matmul_inputs(lhs, rhs);
 
-        // Copy tensors into contiguous memory if they are not already
-        const auto [lhs_c, rhs_c] = [&] {
-            NoGrad guard;
-            return std::pair<Tensor, Tensor>{
-                lhs.is_contiguous() ? lhs : lhs.copy(),
-                rhs.is_contiguous() ? rhs : rhs.copy()};
-        }();
+        return ops::detail::with_promoted_binary(
+            lhs, rhs, common, [](const Tensor& lhs_p, const Tensor& rhs_p) {
+                // Copy tensors into contiguous memory if they are not already
+                const auto [lhs_c, rhs_c] = [&] {
+                    NoGrad guard;
+                    return std::pair<Tensor, Tensor>{
+                        lhs_p.is_contiguous() ? lhs_p : lhs_p.copy(),
+                        rhs_p.is_contiguous() ? rhs_p : rhs_p.copy()};
+                }();
 
-        const MatmulPlan plan = make_matmul_plan(lhs_c, rhs_c);
+                const MatmulPlan plan = make_matmul_plan(lhs_c, rhs_c);
 
-        Tensor result =
-            Tensor::empty(plan.out_shape, lhs.dtype(), lhs.device());
-        dispatch_batched_matmul(lhs_c, rhs_c, result, plan);
+                Tensor result = Tensor::empty(plan.out_shape, lhs_p.dtype(),
+                                              lhs_p.device());
+                dispatch_batched_matmul(lhs_c, rhs_c, result, plan);
 
-        ops::detail::attach_binary_grad_fn(result, lhs, rhs, [&] {
-            return std::make_shared<autograd::detail::MatmulBackward>(lhs, rhs);
-        });
+                ops::detail::attach_binary_grad_fn(result, lhs_p, rhs_p, [&] {
+                    return std::make_shared<autograd::detail::MatmulBackward>(
+                        lhs_p, rhs_p);
+                });
 
-        return result;
+                return result;
+            });
     }
 
     Tensor Tensor::matmul(const Tensor& other) const

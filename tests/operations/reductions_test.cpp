@@ -684,3 +684,27 @@ TEST(ReductionsTest, CUDAArgminDim)
         GTEST_SKIP() << "No CUDA device available or CUDA support is disabled";
     test_argmin_dim(lighter::Device::CUDA);
 }
+
+TEST(ReductionsTest, DTypePromotionAndBoolMeanRejection)
+{
+    // sum widens bool/int inputs to INT64
+    const lighter::Tensor bools(std::vector<bool>{true, false, true, true}, {4},
+                                lighter::Device::CPU);
+    const lighter::Tensor bool_sum = lighter::sum(bools);
+    EXPECT_EQ(bool_sum.dtype(), lighter::DType::INT64);
+    EXPECT_EQ(bool_sum.item<std::int64_t>(), 3);
+
+    const lighter::Tensor ints(std::vector<std::int8_t>{100, 100, 100}, {3},
+                               lighter::Device::CPU);
+    const lighter::Tensor int_sum = lighter::sum(ints);
+    EXPECT_EQ(int_sum.dtype(), lighter::DType::INT64);
+    EXPECT_EQ(int_sum.item<std::int64_t>(), 300);
+
+    // mean rejects bool, promotes integers to FLOAT32
+    EXPECT_THROW((void)lighter::mean(bools), std::invalid_argument);
+
+    const lighter::Tensor int_mean = lighter::mean(lighter::Tensor(
+        std::vector<std::int32_t>{1, 2, 3, 4}, {4}, lighter::Device::CPU));
+    EXPECT_EQ(int_mean.dtype(), lighter::DType::FLOAT32);
+    EXPECT_FLOAT_EQ(int_mean.item<float>(), 2.5f);
+}
