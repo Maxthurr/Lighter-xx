@@ -13,7 +13,16 @@
 #include <memory>
 #include <optional>
 #include <stdexcept>
-#include <utility>
+
+#define LIGHTER_DEFINE_SCALAR_OVERLOADS(name)                                  \
+    Tensor name(const Tensor& lhs, double rhs)                                 \
+    {                                                                          \
+        return name(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));    \
+    }                                                                          \
+    Tensor name(double lhs, const Tensor& rhs)                                 \
+    {                                                                          \
+        return name(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);    \
+    }
 
 namespace lighter
 {
@@ -285,16 +294,7 @@ namespace lighter
                 return std::make_shared<autograd::detail::MaxBackward>(l, r);
             });
     }
-
-    Tensor max(const Tensor& lhs, double rhs)
-    {
-        return max(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
-    }
-
-    Tensor max(double lhs, const Tensor& rhs)
-    {
-        return max(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
-    }
+    LIGHTER_DEFINE_SCALAR_OVERLOADS(max)
 
     Tensor min(const Tensor& lhs, const Tensor& rhs)
     {
@@ -304,106 +304,45 @@ namespace lighter
                 return std::make_shared<autograd::detail::MinBackward>(l, r);
             });
     }
-
-    Tensor min(const Tensor& lhs, double rhs)
-    {
-        return min(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
-    }
-
-    Tensor min(double lhs, const Tensor& rhs)
-    {
-        return min(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
-    }
+    LIGHTER_DEFINE_SCALAR_OVERLOADS(min)
 
     Tensor eq(const Tensor& lhs, const Tensor& rhs)
     {
         return binary_comparison(lhs, rhs, ops::detail::Eq{});
     }
-
-    Tensor eq(const Tensor& lhs, double rhs)
-    {
-        return eq(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
-    }
-
-    Tensor eq(double lhs, const Tensor& rhs)
-    {
-        return eq(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
-    }
+    LIGHTER_DEFINE_SCALAR_OVERLOADS(eq)
 
     Tensor ne(const Tensor& lhs, const Tensor& rhs)
     {
         return binary_comparison(lhs, rhs, ops::detail::Ne{});
     }
-
-    Tensor ne(const Tensor& lhs, double rhs)
-    {
-        return ne(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
-    }
-
-    Tensor ne(double lhs, const Tensor& rhs)
-    {
-        return ne(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
-    }
+    LIGHTER_DEFINE_SCALAR_OVERLOADS(ne)
 
     Tensor lt(const Tensor& lhs, const Tensor& rhs)
     {
         return binary_comparison(lhs, rhs, ops::detail::Lt{});
     }
-
-    Tensor lt(const Tensor& lhs, double rhs)
-    {
-        return lt(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
-    }
-
-    Tensor lt(double lhs, const Tensor& rhs)
-    {
-        return lt(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
-    }
+    LIGHTER_DEFINE_SCALAR_OVERLOADS(lt)
 
     Tensor le(const Tensor& lhs, const Tensor& rhs)
     {
         return binary_comparison(lhs, rhs, ops::detail::Le{});
     }
-
-    Tensor le(const Tensor& lhs, double rhs)
-    {
-        return le(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
-    }
-
-    Tensor le(double lhs, const Tensor& rhs)
-    {
-        return le(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
-    }
+    LIGHTER_DEFINE_SCALAR_OVERLOADS(le)
 
     Tensor gt(const Tensor& lhs, const Tensor& rhs)
     {
         return binary_comparison(lhs, rhs, ops::detail::Gt{});
     }
-
-    Tensor gt(const Tensor& lhs, double rhs)
-    {
-        return gt(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
-    }
-
-    Tensor gt(double lhs, const Tensor& rhs)
-    {
-        return gt(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
-    }
+    LIGHTER_DEFINE_SCALAR_OVERLOADS(gt)
 
     Tensor ge(const Tensor& lhs, const Tensor& rhs)
     {
         return binary_comparison(lhs, rhs, ops::detail::Ge{});
     }
+    LIGHTER_DEFINE_SCALAR_OVERLOADS(ge)
 
-    Tensor ge(const Tensor& lhs, double rhs)
-    {
-        return ge(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
-    }
-
-    Tensor ge(double lhs, const Tensor& rhs)
-    {
-        return ge(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
-    }
+#undef LIGHTER_DEFINE_SCALAR_OVERLOADS
 
     namespace autograd::detail
     {
