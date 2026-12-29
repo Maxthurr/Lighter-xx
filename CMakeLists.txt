@@ -130,6 +130,7 @@ add_library(lighter_operations OBJECT
     src/operations/reductions.cpp
     src/operations/transfer.cpp
     src/operations/unary_operations.cpp
+    src/operations/utils.cpp
     src/operations/views.cpp
     src/operations/detail/pre_op.cpp
 )
