@@ -4,8 +4,11 @@
 #include "operations/detail/unary_elementwise.hpp"
 #include "operations/functors/unary_functors.hpp"
 
+#include <lighter/core/dtype.hpp>
 #include <lighter/operations/arithmetic.hpp>
+#include <lighter/operations/transfer.hpp>
 #include <memory>
+#include <optional>
 #include <utility>
 
 namespace lighter
@@ -24,6 +27,17 @@ namespace lighter
                 autograd::detail::AutogradTensorAccess::make_edge(input));
             autograd::detail::AutogradTensorAccess::prepare_operation_result(
                 result, input, false, std::move(grad_fn));
+        }
+        template <typename Fn>
+        Tensor with_float_input(const Tensor& input, Fn&& fn)
+        {
+            const DType target =
+                dtype::detail::float_result_type(input.dtype());
+            std::optional<Tensor> cast_input;
+            if (input.dtype() != target)
+                cast_input.emplace(input.to(target));
+            const Tensor& promoted = cast_input ? *cast_input : input;
+            return std::forward<Fn>(fn)(promoted);
         }
     } // namespace
 
@@ -103,58 +117,79 @@ namespace lighter
 
     Tensor log(const Tensor& input)
     {
-        Tensor result = detail::unary_elementwise(input, ops::detail::Log{});
-        attach_unary_grad_fn(result, input, [&input] {
-            return std::make_shared<autograd::detail::LogBackward>(input);
+        return with_float_input(input, [](const Tensor& promoted) {
+            Tensor result =
+                detail::unary_elementwise(promoted, ops::detail::Log{});
+            attach_unary_grad_fn(result, promoted, [&promoted] {
+                return std::make_shared<autograd::detail::LogBackward>(
+                    promoted);
+            });
+            return result;
         });
-        return result;
     }
 
     Tensor exp(const Tensor& input)
     {
-        Tensor result = detail::unary_elementwise(input, ops::detail::Exp{});
-        attach_unary_grad_fn(result, input, [&result] {
-            return std::make_shared<autograd::detail::ExpBackward>(result);
+        return with_float_input(input, [](const Tensor& promoted) {
+            Tensor result =
+                detail::unary_elementwise(promoted, ops::detail::Exp{});
+            attach_unary_grad_fn(result, promoted, [&result] {
+                return std::make_shared<autograd::detail::ExpBackward>(result);
+            });
+            return result;
         });
-        return result;
     }
 
     Tensor sqrt(const Tensor& input)
     {
-        Tensor result = detail::unary_elementwise(input, ops::detail::Sqrt{});
-        attach_unary_grad_fn(result, input, [&result] {
-            return std::make_shared<autograd::detail::SqrtBackward>(result);
+        return with_float_input(input, [](const Tensor& promoted) {
+            Tensor result =
+                detail::unary_elementwise(promoted, ops::detail::Sqrt{});
+            attach_unary_grad_fn(result, promoted, [&result] {
+                return std::make_shared<autograd::detail::SqrtBackward>(result);
+            });
+            return result;
         });
-        return result;
     }
 
     // --- Trigonometric and hyperbolic ---
 
     Tensor sin(const Tensor& input)
     {
-        Tensor result = detail::unary_elementwise(input, ops::detail::Sin{});
-        attach_unary_grad_fn(result, input, [&input] {
-            return std::make_shared<autograd::detail::SinBackward>(input);
+        return with_float_input(input, [](const Tensor& promoted) {
+            Tensor result =
+                detail::unary_elementwise(promoted, ops::detail::Sin{});
+            attach_unary_grad_fn(result, promoted, [&promoted] {
+                return std::make_shared<autograd::detail::SinBackward>(
+                    promoted);
+            });
+            return result;
         });
-        return result;
     }
 
     Tensor cos(const Tensor& input)
     {
-        Tensor result = detail::unary_elementwise(input, ops::detail::Cos{});
-        attach_unary_grad_fn(result, input, [&input] {
-            return std::make_shared<autograd::detail::CosBackward>(input);
+        return with_float_input(input, [](const Tensor& promoted) {
+            Tensor result =
+                detail::unary_elementwise(promoted, ops::detail::Cos{});
+            attach_unary_grad_fn(result, promoted, [&promoted] {
+                return std::make_shared<autograd::detail::CosBackward>(
+                    promoted);
+            });
+            return result;
         });
-        return result;
     }
 
     Tensor tanh(const Tensor& input)
     {
-        Tensor result = detail::unary_elementwise(input, ops::detail::Tanh{});
-        attach_unary_grad_fn(result, input, [&result] {
-            return std::make_shared<autograd::detail::TanhBackward>(result);
+        return with_float_input(input, [](const Tensor& promoted) {
+            Tensor result =
+                detail::unary_elementwise(promoted, ops::detail::Tanh{});
+            attach_unary_grad_fn(result, promoted, [&result] {
+                return std::make_shared<autograd::detail::TanhBackward>(result);
+            });
+            return result;
         });
-        return result;
     }
 
     // --- Tensor member wrappers ---

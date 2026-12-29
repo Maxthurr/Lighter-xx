@@ -5,14 +5,25 @@
 
 namespace lighter::detail
 {
-    void check_device_dtype(const Tensor& lhs, const Tensor& rhs)
+    void check_device(const Tensor& lhs, const Tensor& rhs)
     {
         if (lhs.device() != rhs.device())
             throw std::invalid_argument(
                 "Input Tensors are not on the same device");
+    }
+
+    void check_device_dtype(const Tensor& lhs, const Tensor& rhs)
+    {
+        check_device(lhs, rhs);
         if (lhs.dtype() != rhs.dtype())
             throw std::invalid_argument(
                 "Input Tensors do not share the same dtype");
+    }
+
+    DType resolve_common_dtype(const Tensor& lhs, const Tensor& rhs)
+    {
+        check_device(lhs, rhs);
+        return dtype::promote_types(lhs.dtype(), rhs.dtype());
     }
 
     void check_same_shape(const Tensor& lhs, const Tensor& rhs)

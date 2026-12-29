@@ -6,9 +6,13 @@
 #include "operations/functors/binary_functors.hpp"
 
 #include <format>
+#include <lighter/autograd/no_grad.hpp>
+#include <lighter/core/dtype.hpp>
 #include <lighter/operations/arithmetic.hpp>
 #include <lighter/operations/comparison.hpp>
+#include <lighter/operations/transfer.hpp>
 #include <memory>
+#include <optional>
 #include <stdexcept>
 #include <utility>
 
@@ -35,6 +39,36 @@ namespace lighter
                 result, tracked_input, false, std::move(grad_fn));
         }
 
+        template <typename Fn>
+        Tensor with_promoted_binary(const Tensor& lhs, const Tensor& rhs,
+                                    DType target_dtype, Fn&& fn)
+        {
+            std::optional<Tensor> lhs_cast;
+            std::optional<Tensor> rhs_cast;
+            if (lhs.dtype() != target_dtype)
+                lhs_cast.emplace(lhs.to(target_dtype));
+            if (rhs.dtype() != target_dtype)
+                rhs_cast.emplace(rhs.to(target_dtype));
+
+            const Tensor& lhs_p = lhs_cast ? *lhs_cast : lhs;
+            const Tensor& rhs_p = rhs_cast ? *rhs_cast : rhs;
+            return std::forward<Fn>(fn)(lhs_p, rhs_p);
+        }
+
+        template <typename Op>
+        Tensor binary_comparison(const Tensor& lhs, const Tensor& rhs, Op op)
+        {
+            const DType target = detail::resolve_common_dtype(lhs, rhs);
+            if (lhs.dtype() == target && rhs.dtype() == target)
+                return detail::binary_elementwise<Op, bool>(lhs, rhs, op);
+
+            NoGrad guard;
+            return with_promoted_binary(
+                lhs, rhs, target, [&](const Tensor& l, const Tensor& r) {
+                    return detail::binary_elementwise<Op, bool>(l, r, op);
+                });
+        }
+
         template <typename Op>
         Tensor& binary_inplace(Tensor& self, const Tensor& other,
                                const char* op_name, Op op)
@@ -45,19 +79,31 @@ namespace lighter
                                          "gradients cannot be modified in "
                                          "place");
 
-            detail::check_device_dtype(self, other);
+            detail::check_device(self, other);
             if (!self.is_contiguous())
                 throw std::logic_error(std::format(
                     "In-place {} requires a contiguous tensor", op_name));
 
+            std::optional<Tensor> cast_rhs;
+            if (other.dtype() != self.dtype())
+            {
+                if (!dtype::is_safe_cast(other.dtype(), self.dtype()))
+                    throw std::invalid_argument(std::format(
+                        "In-place {} cannot safely cast '{}' to '{}'", op_name,
+                        dtype::name(other.dtype()), dtype::name(self.dtype())));
+                NoGrad guard;
+                cast_rhs.emplace(other.to(self.dtype()));
+            }
+            const Tensor& rhs = cast_rhs ? *cast_rhs : other;
+
             auto broadcast = detail::make_broadcast_meta(
-                self.shape(), self.strides(), other.shape(), other.strides());
+                self.shape(), self.strides(), rhs.shape(), rhs.strides());
             if (broadcast.output_shape != self.shape())
                 throw std::invalid_argument(std::format(
                     "In-place {} output shape does not match tensor shape",
                     op_name));
 
-            detail::binary_elementwise_into(self, other, self, broadcast, op);
+            detail::binary_elementwise_into(self, rhs, self, broadcast, op);
             autograd::detail::AutogradTensorAccess::bump_version(self);
             return self;
         }
@@ -106,13 +152,17 @@ namespace lighter
 
     Tensor add(const Tensor& lhs, const Tensor& rhs)
     {
-        Tensor result =
-            detail::binary_elementwise(lhs, rhs, ops::detail::Add{});
-        attach_binary_grad_fn(result, lhs, rhs, [&] {
-            return std::make_shared<autograd::detail::AddBackward>(lhs.shape(),
-                                                                   rhs.shape());
-        });
-        return result;
+        const DType target = detail::resolve_common_dtype(lhs, rhs);
+        return with_promoted_binary(
+            lhs, rhs, target, [](const Tensor& lhs_p, const Tensor& rhs_p) {
+                Tensor result = detail::binary_elementwise(lhs_p, rhs_p,
+                                                           ops::detail::Add{});
+                attach_binary_grad_fn(result, lhs_p, rhs_p, [&] {
+                    return std::make_shared<autograd::detail::AddBackward>(
+                        lhs_p.shape(), rhs_p.shape());
+                });
+                return result;
+            });
     }
 
     Tensor add(const Tensor& lhs, double rhs)
@@ -131,13 +181,17 @@ namespace lighter
 
     Tensor sub(const Tensor& lhs, const Tensor& rhs)
     {
-        Tensor result =
-            detail::binary_elementwise(lhs, rhs, ops::detail::Sub{});
-        attach_binary_grad_fn(result, lhs, rhs, [&] {
-            return std::make_shared<autograd::detail::SubBackward>(lhs.shape(),
-                                                                   rhs.shape());
-        });
-        return result;
+        const DType target = detail::resolve_common_dtype(lhs, rhs);
+        return with_promoted_binary(
+            lhs, rhs, target, [](const Tensor& lhs_p, const Tensor& rhs_p) {
+                Tensor result = detail::binary_elementwise(lhs_p, rhs_p,
+                                                           ops::detail::Sub{});
+                attach_binary_grad_fn(result, lhs_p, rhs_p, [&] {
+                    return std::make_shared<autograd::detail::SubBackward>(
+                        lhs_p.shape(), rhs_p.shape());
+                });
+                return result;
+            });
     }
 
     Tensor sub(const Tensor& lhs, double rhs)
@@ -156,12 +210,17 @@ namespace lighter
 
     Tensor mul(const Tensor& lhs, const Tensor& rhs)
     {
-        Tensor result =
-            detail::binary_elementwise(lhs, rhs, ops::detail::Mul{});
-        attach_binary_grad_fn(result, lhs, rhs, [&] {
-            return std::make_shared<autograd::detail::MulBackward>(lhs, rhs);
-        });
-        return result;
+        const DType target = detail::resolve_common_dtype(lhs, rhs);
+        return with_promoted_binary(
+            lhs, rhs, target, [](const Tensor& lhs_p, const Tensor& rhs_p) {
+                Tensor result = detail::binary_elementwise(lhs_p, rhs_p,
+                                                           ops::detail::Mul{});
+                attach_binary_grad_fn(result, lhs_p, rhs_p, [&] {
+                    return std::make_shared<autograd::detail::MulBackward>(
+                        lhs_p, rhs_p);
+                });
+                return result;
+            });
     }
 
     Tensor mul(const Tensor& lhs, double rhs)
@@ -184,15 +243,23 @@ namespace lighter
 
     Tensor div(const Tensor& lhs, const Tensor& rhs)
     {
-        Tensor result =
-            detail::binary_elementwise(lhs, rhs, ops::detail::Div{});
-        attach_binary_grad_fn(result, lhs, rhs, [&] {
-            return std::make_shared<autograd::detail::DivBackward>(lhs, rhs);
-        });
-        return result;
+        const DType target = dtype::detail::float_result_type(
+            detail::resolve_common_dtype(lhs, rhs));
+        return with_promoted_binary(
+            lhs, rhs, target, [](const Tensor& lhs_p, const Tensor& rhs_p) {
+                Tensor result = detail::binary_elementwise(lhs_p, rhs_p,
+                                                           ops::detail::Div{});
+                attach_binary_grad_fn(result, lhs_p, rhs_p, [&] {
+                    return std::make_shared<autograd::detail::DivBackward>(
+                        lhs_p, rhs_p);
+                });
+                return result;
+            });
     }
     Tensor div(const Tensor& lhs, double rhs)
     {
+        // TODO Promote integer/bool inputs to float for +/-1.0 and
+        // TODO non-integer scalar values once the Scalar type replaces double.
         if (rhs == 1.0)
             return lhs.copy();
         if (rhs == -1.0)
@@ -207,13 +274,17 @@ namespace lighter
 
     Tensor pow(const Tensor& lhs, const Tensor& rhs)
     {
-        Tensor result =
-            detail::binary_elementwise(lhs, rhs, ops::detail::Pow{});
-        attach_binary_grad_fn(result, lhs, rhs, [&] {
-            return std::make_shared<autograd::detail::PowBackward>(lhs, rhs,
-                                                                   result);
-        });
-        return result;
+        const DType target = detail::resolve_common_dtype(lhs, rhs);
+        return with_promoted_binary(
+            lhs, rhs, target, [](const Tensor& lhs_p, const Tensor& rhs_p) {
+                Tensor result = detail::binary_elementwise(lhs_p, rhs_p,
+                                                           ops::detail::Pow{});
+                attach_binary_grad_fn(result, lhs_p, rhs_p, [&] {
+                    return std::make_shared<autograd::detail::PowBackward>(
+                        lhs_p, rhs_p, result);
+                });
+                return result;
+            });
     }
     Tensor pow(const Tensor& lhs, double rhs)
     {
@@ -249,12 +320,17 @@ namespace lighter
 
     Tensor max(const Tensor& lhs, const Tensor& rhs)
     {
-        Tensor result =
-            detail::binary_elementwise(lhs, rhs, ops::detail::Max{});
-        attach_binary_grad_fn(result, lhs, rhs, [&] {
-            return std::make_shared<autograd::detail::MaxBackward>(lhs, rhs);
-        });
-        return result;
+        const DType target = detail::resolve_common_dtype(lhs, rhs);
+        return with_promoted_binary(
+            lhs, rhs, target, [](const Tensor& lhs_p, const Tensor& rhs_p) {
+                Tensor result = detail::binary_elementwise(lhs_p, rhs_p,
+                                                           ops::detail::Max{});
+                attach_binary_grad_fn(result, lhs_p, rhs_p, [&] {
+                    return std::make_shared<autograd::detail::MaxBackward>(
+                        lhs_p, rhs_p);
+                });
+                return result;
+            });
     }
 
     Tensor max(const Tensor& lhs, double rhs)
@@ -269,12 +345,17 @@ namespace lighter
 
     Tensor min(const Tensor& lhs, const Tensor& rhs)
     {
-        Tensor result =
-            detail::binary_elementwise(lhs, rhs, ops::detail::Min{});
-        attach_binary_grad_fn(result, lhs, rhs, [&] {
-            return std::make_shared<autograd::detail::MinBackward>(lhs, rhs);
-        });
-        return result;
+        const DType target = detail::resolve_common_dtype(lhs, rhs);
+        return with_promoted_binary(
+            lhs, rhs, target, [](const Tensor& lhs_p, const Tensor& rhs_p) {
+                Tensor result = detail::binary_elementwise(lhs_p, rhs_p,
+                                                           ops::detail::Min{});
+                attach_binary_grad_fn(result, lhs_p, rhs_p, [&] {
+                    return std::make_shared<autograd::detail::MinBackward>(
+                        lhs_p, rhs_p);
+                });
+                return result;
+            });
     }
 
     Tensor min(const Tensor& lhs, double rhs)
@@ -289,8 +370,7 @@ namespace lighter
 
     Tensor eq(const Tensor& lhs, const Tensor& rhs)
     {
-        return detail::binary_elementwise<ops::detail::Eq, bool>(
-            lhs, rhs, ops::detail::Eq{});
+        return binary_comparison(lhs, rhs, ops::detail::Eq{});
     }
 
     Tensor eq(const Tensor& lhs, double rhs)
@@ -305,8 +385,7 @@ namespace lighter
 
     Tensor ne(const Tensor& lhs, const Tensor& rhs)
     {
-        return detail::binary_elementwise<ops::detail::Ne, bool>(
-            lhs, rhs, ops::detail::Ne{});
+        return binary_comparison(lhs, rhs, ops::detail::Ne{});
     }
 
     Tensor ne(const Tensor& lhs, double rhs)
@@ -321,8 +400,7 @@ namespace lighter
 
     Tensor lt(const Tensor& lhs, const Tensor& rhs)
     {
-        return detail::binary_elementwise<ops::detail::Lt, bool>(
-            lhs, rhs, ops::detail::Lt{});
+        return binary_comparison(lhs, rhs, ops::detail::Lt{});
     }
 
     Tensor lt(const Tensor& lhs, double rhs)
@@ -337,8 +415,7 @@ namespace lighter
 
     Tensor le(const Tensor& lhs, const Tensor& rhs)
     {
-        return detail::binary_elementwise<ops::detail::Le, bool>(
-            lhs, rhs, ops::detail::Le{});
+        return binary_comparison(lhs, rhs, ops::detail::Le{});
     }
 
     Tensor le(const Tensor& lhs, double rhs)
@@ -353,8 +430,7 @@ namespace lighter
 
     Tensor gt(const Tensor& lhs, const Tensor& rhs)
     {
-        return detail::binary_elementwise<ops::detail::Gt, bool>(
-            lhs, rhs, ops::detail::Gt{});
+        return binary_comparison(lhs, rhs, ops::detail::Gt{});
     }
 
     Tensor gt(const Tensor& lhs, double rhs)
@@ -369,8 +445,7 @@ namespace lighter
 
     Tensor ge(const Tensor& lhs, const Tensor& rhs)
     {
-        return detail::binary_elementwise<ops::detail::Ge, bool>(
-            lhs, rhs, ops::detail::Ge{});
+        return binary_comparison(lhs, rhs, ops::detail::Ge{});
     }
 
     Tensor ge(const Tensor& lhs, double rhs)
