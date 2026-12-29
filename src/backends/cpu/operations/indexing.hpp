@@ -41,13 +41,21 @@ namespace lighter::cpu
     }
 
     template <typename T>
-    void gather_backward(const T* grad, const std::int64_t* index,
-                         T* grad_input, detail::OffsetCalculator<3> offset_calc,
-                         std::ptrdiff_t dim_stride, std::size_t dim_size,
-                         std::size_t numel, bool unique_indices)
+    void scatter_add(const T* src, const std::int64_t* index, T* dst,
+                     detail::OffsetCalculator<3> offset_calc,
+                     std::ptrdiff_t dim_stride, std::size_t dim_size,
+                     std::size_t numel, bool unique_indices)
     {
         if constexpr (!std::is_same_v<T, bool>)
         {
+            for (std::size_t i = 0; i < numel; ++i)
+            {
+                const auto offsets = offset_calc(i);
+                const std::int64_t idx = index[offsets[1]];
+                if (idx < 0 || static_cast<std::size_t>(idx) >= dim_size)
+                    throw std::out_of_range("scatter_add index out of range");
+            }
+
             const tbb::blocked_range<std::size_t> range(
                 0, numel, constants::unary_elementwise_grain_size);
 
@@ -58,12 +66,10 @@ namespace lighter::cpu
                         for (auto i = r.begin(); i != r.end(); ++i)
                         {
                             const auto offsets = offset_calc(i);
-                            const std::int64_t idx = index[offsets[1]];
-                            if (idx >= 0 &&
-                                static_cast<std::size_t>(idx) < dim_size)
-                                grad_input[offsets[2] +
-                                           static_cast<std::ptrdiff_t>(idx) *
-                                               dim_stride] = grad[offsets[0]];
+                            const auto idx =
+                                static_cast<std::ptrdiff_t>(index[offsets[1]]);
+                            dst[offsets[2] + idx * dim_stride] +=
+                                src[offsets[0]];
                         }
                     });
             }
@@ -74,18 +80,11 @@ namespace lighter::cpu
                         for (auto i = r.begin(); i != r.end(); ++i)
                         {
                             const auto offsets = offset_calc(i);
-                            const std::int64_t idx = index[offsets[1]];
-                            if (idx >= 0 &&
-                                static_cast<std::size_t>(idx) < dim_size)
-                            {
-                                T& dst = grad_input[offsets[2] +
-                                                    static_cast<std::ptrdiff_t>(
-                                                        idx) *
-                                                        dim_stride];
-                                std::atomic_ref<T>(dst).fetch_add(
-                                    grad[offsets[0]],
-                                    std::memory_order_relaxed);
-                            }
+                            const auto idx =
+                                static_cast<std::ptrdiff_t>(index[offsets[1]]);
+                            T& slot = dst[offsets[2] + idx * dim_stride];
+                            std::atomic_ref<T>(slot).fetch_add(
+                                src[offsets[0]], std::memory_order_relaxed);
                         }
                     });
             }

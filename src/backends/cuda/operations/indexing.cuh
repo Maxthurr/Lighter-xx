@@ -41,10 +41,11 @@ namespace lighter::cuda
         }
 
         template <typename T, bool UniqueIndices>
-        __global__ void gather_backward_kernel(
-            const T* grad, const std::int64_t* index, T* grad_input,
-            lighter::detail::OffsetCalculator<3> offset_calc,
-            std::ptrdiff_t dim_stride, std::size_t dim_size, std::size_t numel)
+        __global__ void
+        scatter_add_kernel(const T* src, const std::int64_t* index, T* dst,
+                           lighter::detail::OffsetCalculator<3> offset_calc,
+                           std::ptrdiff_t dim_stride, std::size_t dim_size,
+                           std::size_t numel)
         {
             std::size_t i = blockIdx.x * blockDim.x + threadIdx.x;
             const std::size_t stride = blockDim.x * gridDim.x;
@@ -55,13 +56,13 @@ namespace lighter::cuda
                 const std::int64_t idx = index[offsets[1]];
                 if (idx >= 0 && static_cast<std::size_t>(idx) < dim_size)
                 {
-                    T* dst = &grad_input[offsets[2] +
-                                         static_cast<std::ptrdiff_t>(idx) *
-                                             dim_stride];
+                    T* slot =
+                        &dst[offsets[2] +
+                             static_cast<std::ptrdiff_t>(idx) * dim_stride];
                     if constexpr (UniqueIndices)
-                        *dst = grad[offsets[0]];
+                        *slot += src[offsets[0]];
                     else
-                        scatter_add(dst, grad[offsets[0]]);
+                        scatter_add(slot, src[offsets[0]]);
                 }
             }
         }
@@ -100,24 +101,21 @@ namespace lighter::cuda
     }
 
     template <typename T>
-    void gather_backward(const T* grad, const std::int64_t* index,
-                         T* grad_input,
-                         lighter::detail::OffsetCalculator<3> offset_calc,
-                         std::ptrdiff_t dim_stride, std::size_t dim_size,
-                         std::size_t numel, bool unique_indices)
+    void scatter_add(const T* src, const std::int64_t* index, T* dst,
+                     lighter::detail::OffsetCalculator<3> offset_calc,
+                     std::ptrdiff_t dim_stride, std::size_t dim_size,
+                     std::size_t numel, bool unique_indices)
     {
         const auto block_count =
             get_block_count(numel, constants::operation_threads_per_block);
         if (unique_indices)
-            detail::gather_backward_kernel<T, true>
+            detail::scatter_add_kernel<T, true>
                 <<<block_count, constants::operation_threads_per_block>>>(
-                    grad, index, grad_input, offset_calc, dim_stride, dim_size,
-                    numel);
+                    src, index, dst, offset_calc, dim_stride, dim_size, numel);
         else
-            detail::gather_backward_kernel<T, false>
+            detail::scatter_add_kernel<T, false>
                 <<<block_count, constants::operation_threads_per_block>>>(
-                    grad, index, grad_input, offset_calc, dim_stride, dim_size,
-                    numel);
+                    src, index, dst, offset_calc, dim_stride, dim_size, numel);
     }
 
     template <typename T>
