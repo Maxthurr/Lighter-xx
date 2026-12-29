@@ -66,6 +66,65 @@ namespace lighter
                 throw std::logic_error(std::format(
                     "In-place {} requires a contiguous tensor", op_name));
         }
+        template <typename FillCpu, typename FillCuda>
+        Tensor& fill_random_inplace(Tensor& tensor, const char* op_name,
+                                    double p1, double p2, FillCpu&& fill_cpu,
+                                    FillCuda&& fill_cuda)
+        {
+            const std::size_t elems_per_block =
+                elements_per_block_for(tensor.dtype(), op_name);
+            const std::size_t count = tensor.size();
+            if (count == 0)
+            {
+                autograd::detail::AutogradTensorAccess::bump_version(tensor);
+                return tensor;
+            }
+
+            const std::size_t num_blocks =
+                (count + elems_per_block - 1) / elems_per_block;
+            const RngState state = reserve_blocks(num_blocks);
+
+            switch (tensor.device())
+            {
+            case Device::CPU:
+                fill_cpu(tensor.data(), tensor.dtype(), count, p1, p2,
+                         state.seed, state.offset);
+                break;
+            case Device::CUDA:
+#if defined(LIGHTER_ENABLE_CUDA)
+                fill_cuda(tensor.data(), tensor.dtype(), count, p1, p2,
+                          state.seed, state.offset);
+                break;
+#else
+                throw std::invalid_argument(
+                    "CUDA is not available in this Lighter++ version");
+#endif
+            default:
+                throw std::invalid_argument("Invalid device");
+            }
+
+            autograd::detail::AutogradTensorAccess::bump_version(tensor);
+            return tensor;
+        }
+
+        template <typename FillFn>
+        Tensor make_random(const std::vector<std::size_t>& shape, DType dtype,
+                           Device device, bool requires_grad,
+                           const char* op_name, FillFn&& fill)
+        {
+            elements_per_block_for(dtype, op_name);
+
+            Tensor out = Tensor::empty(shape, dtype, device);
+            {
+                NoGrad guard;
+                fill(out);
+            }
+
+            if (requires_grad)
+                out.requires_grad_(true);
+
+            return out;
+        }
     } // namespace
 
     void manual_seed(std::uint64_t seed)
@@ -78,123 +137,51 @@ namespace lighter
     Tensor& uniform_(Tensor& tensor, double low, double high)
     {
         validate_inplace_random(tensor, "uniform_");
-
         if (low > high)
             throw std::invalid_argument(
                 "uniform_ requires low to be less than or equal to high");
 
-        const std::size_t elems_per_block =
-            elements_per_block_for(tensor.dtype(), "uniform_");
-        const std::size_t count = tensor.size();
-        if (count == 0)
-        {
-            autograd::detail::AutogradTensorAccess::bump_version(tensor);
-            return tensor;
-        }
-
-        const std::size_t num_blocks =
-            (count + elems_per_block - 1) / elems_per_block;
-        const RngState state = reserve_blocks(num_blocks);
-
-        switch (tensor.device())
-        {
-        case Device::CPU:
-            random::cpu::fill_uniform(tensor.data(), tensor.dtype(), count, low,
-                                      high, state.seed, state.offset);
-            break;
-        case Device::CUDA:
+        return fill_random_inplace(
+            tensor, "uniform_", low, high, random::cpu::fill_uniform,
 #if defined(LIGHTER_ENABLE_CUDA)
-            random::cuda::fill_uniform(tensor.data(), tensor.dtype(), count,
-                                       low, high, state.seed, state.offset);
-            break;
+            random::cuda::fill_uniform
 #else
-            throw std::invalid_argument(
-                "CUDA is not available in this Lighter++ version");
+            [](void*, DType, std::size_t, double, double, std::uint64_t,
+               std::uint64_t) {}
 #endif
-        default:
-            throw std::invalid_argument("Invalid device");
-        }
-
-        autograd::detail::AutogradTensorAccess::bump_version(tensor);
-        return tensor;
+        );
     }
 
     Tensor& normal_(Tensor& tensor, double mean, double std)
     {
         validate_inplace_random(tensor, "normal_");
-
         if (std < 0.0)
             throw std::invalid_argument(
                 "normal_ requires std to be non-negative");
 
-        const std::size_t elems_per_block =
-            elements_per_block_for(tensor.dtype(), "normal_");
-        const std::size_t count = tensor.size();
-        if (count == 0)
-        {
-            autograd::detail::AutogradTensorAccess::bump_version(tensor);
-            return tensor;
-        }
-
-        const std::size_t num_blocks =
-            (count + elems_per_block - 1) / elems_per_block;
-        const RngState state = reserve_blocks(num_blocks);
-
-        switch (tensor.device())
-        {
-        case Device::CPU:
-            random::cpu::fill_normal(tensor.data(), tensor.dtype(), count, mean,
-                                     std, state.seed, state.offset);
-            break;
-        case Device::CUDA:
+        return fill_random_inplace(
+            tensor, "normal_", mean, std, random::cpu::fill_normal,
 #if defined(LIGHTER_ENABLE_CUDA)
-            random::cuda::fill_normal(tensor.data(), tensor.dtype(), count,
-                                      mean, std, state.seed, state.offset);
-            break;
+            random::cuda::fill_normal
 #else
-            throw std::invalid_argument(
-                "CUDA is not available in this Lighter++ version");
+            [](void*, DType, std::size_t, double, double, std::uint64_t,
+               std::uint64_t) {}
 #endif
-        default:
-            throw std::invalid_argument("Invalid device");
-        }
-
-        autograd::detail::AutogradTensorAccess::bump_version(tensor);
-        return tensor;
+        );
     }
 
     Tensor rand(const std::vector<std::size_t>& shape, DType dtype,
                 Device device, bool requires_grad)
     {
-        elements_per_block_for(dtype, "rand");
-
-        Tensor out = Tensor::empty(shape, dtype, device);
-        {
-            NoGrad guard;
-            uniform_(out, 0.0, 1.0);
-        }
-
-        if (requires_grad)
-            out.requires_grad_(true);
-
-        return out;
+        return make_random(shape, dtype, device, requires_grad, "rand",
+                           [](Tensor& out) { uniform_(out, 0.0, 1.0); });
     }
 
     Tensor randn(const std::vector<std::size_t>& shape, DType dtype,
                  Device device, bool requires_grad)
     {
-        elements_per_block_for(dtype, "randn");
-
-        Tensor out = Tensor::empty(shape, dtype, device);
-        {
-            NoGrad guard;
-            normal_(out, 0.0, 1.0);
-        }
-
-        if (requires_grad)
-            out.requires_grad_(true);
-
-        return out;
+        return make_random(shape, dtype, device, requires_grad, "randn",
+                           [](Tensor& out) { normal_(out, 0.0, 1.0); });
     }
 
     Tensor Tensor::rand(std::vector<std::size_t> shape, DType dtype,

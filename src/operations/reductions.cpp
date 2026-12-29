@@ -29,6 +29,13 @@ namespace lighter
 {
     namespace
     {
+        std::vector<std::ptrdiff_t> all_dims_vector(std::size_t ndim)
+        {
+            std::vector<std::ptrdiff_t> all_dims(ndim);
+            std::iota(all_dims.begin(), all_dims.end(), std::ptrdiff_t{0});
+            return all_dims;
+        }
+
         std::vector<bool>
         normalize_reduce_dims(std::size_t ndim,
                               const std::vector<std::ptrdiff_t>& dims)
@@ -402,11 +409,7 @@ namespace lighter
 
     Tensor sum(const Tensor& input)
     {
-        // Reduce all dimensions
-        std::vector<std::ptrdiff_t> all_dims(input.ndim());
-        std::iota(all_dims.begin(), all_dims.end(), std::ptrdiff_t{0});
-
-        return sum(input, all_dims, false);
+        return sum(input, all_dims_vector(input.ndim()), false);
     }
 
     Tensor sum(const Tensor& input, std::ptrdiff_t dim, bool keepdim)
@@ -440,11 +443,7 @@ namespace lighter
 
     Tensor mean(const Tensor& input)
     {
-        // Reduce all dimensions
-        std::vector<std::ptrdiff_t> all_dims(input.ndim());
-        std::iota(all_dims.begin(), all_dims.end(), std::ptrdiff_t{0});
-
-        return mean(input, all_dims, false);
+        return mean(input, all_dims_vector(input.ndim()), false);
     }
 
     Tensor mean(const Tensor& input, std::ptrdiff_t dim, bool keepdim)
@@ -555,9 +554,7 @@ namespace lighter
 
     Tensor amax(const Tensor& input)
     {
-        std::vector<std::ptrdiff_t> all_dims(input.ndim());
-        std::iota(all_dims.begin(), all_dims.end(), std::ptrdiff_t{0});
-        return amax(input, all_dims, false);
+        return amax(input, all_dims_vector(input.ndim()), false);
     }
 
     Tensor amax(const Tensor& input, std::ptrdiff_t dim, bool keepdim)
@@ -575,9 +572,7 @@ namespace lighter
 
     Tensor amin(const Tensor& input)
     {
-        std::vector<std::ptrdiff_t> all_dims(input.ndim());
-        std::iota(all_dims.begin(), all_dims.end(), std::ptrdiff_t{0});
-        return amin(input, all_dims, false);
+        return amin(input, all_dims_vector(input.ndim()), false);
     }
 
     Tensor amin(const Tensor& input, std::ptrdiff_t dim, bool keepdim)

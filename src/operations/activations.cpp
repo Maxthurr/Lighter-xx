@@ -14,55 +14,45 @@
 
 namespace lighter
 {
+    using detail::unary_op;
     using ops::detail::attach_unary_grad_fn;
     using ops::detail::with_float_input;
 
     Tensor relu(const Tensor& input)
     {
-        Tensor result = detail::unary_elementwise(input, ops::detail::ReLU{});
-        attach_unary_grad_fn(result, input, [&result] {
-            return std::make_shared<autograd::detail::ReLUBackward>(result);
-        });
-        return result;
+        return unary_op(
+            input, ops::detail::ReLU{}, [](const Tensor&, const Tensor& res) {
+                return std::make_shared<autograd::detail::ReLUBackward>(res);
+            });
     }
 
     Tensor leaky_relu(const Tensor& input, double alpha)
     {
-        return with_float_input(input, [alpha](const Tensor& promoted) {
-            Tensor result = detail::unary_elementwise(
-                promoted, ops::detail::LeakyReLU{alpha});
-            attach_unary_grad_fn(result, promoted, [&promoted, alpha] {
+        return unary_op<ops::detail::LeakyReLU, true>(
+            input, ops::detail::LeakyReLU{alpha},
+            [alpha](const Tensor& x, const Tensor&) {
                 return std::make_shared<autograd::detail::LeakyReLUBackward>(
-                    promoted, alpha);
+                    x, alpha);
             });
-            return result;
-        });
     }
 
     Tensor elu(const Tensor& input, double alpha)
     {
-        return with_float_input(input, [alpha](const Tensor& promoted) {
-            Tensor result =
-                detail::unary_elementwise(promoted, ops::detail::ELU{alpha});
-            attach_unary_grad_fn(result, promoted, [&promoted, alpha] {
-                return std::make_shared<autograd::detail::ELUBackward>(promoted,
+        return unary_op<ops::detail::ELU, true>(
+            input, ops::detail::ELU{alpha},
+            [alpha](const Tensor& x, const Tensor&) {
+                return std::make_shared<autograd::detail::ELUBackward>(x,
                                                                        alpha);
             });
-            return result;
-        });
     }
 
     Tensor sigmoid(const Tensor& input)
     {
-        return with_float_input(input, [](const Tensor& promoted) {
-            Tensor result =
-                detail::unary_elementwise(promoted, ops::detail::Sigmoid{});
-            attach_unary_grad_fn(result, promoted, [&result] {
-                return std::make_shared<autograd::detail::SigmoidBackward>(
-                    result);
+        return unary_op<ops::detail::Sigmoid, true>(
+            input, ops::detail::Sigmoid{},
+            [](const Tensor&, const Tensor& res) {
+                return std::make_shared<autograd::detail::SigmoidBackward>(res);
             });
-            return result;
-        });
     }
 
     Tensor softmax(const Tensor& input, std::ptrdiff_t dim)
