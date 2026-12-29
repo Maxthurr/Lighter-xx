@@ -5,6 +5,7 @@
 #include <gtest/gtest.h>
 #include <lighter/autograd/no_grad.hpp>
 #include <lighter/core/tensor.hpp>
+#include <lighter/operations/activations.hpp>
 #include <lighter/operations/arithmetic.hpp>
 #include <lighter/operations/comparison.hpp>
 #include <lighter/operations/views.hpp>
@@ -121,7 +122,8 @@ namespace
         expect_bools(eq_bcast, {true, false, true, false, true, false});
 
         // Non-contiguous (transposed)
-        const lighter::Tensor t = lighter::T(matrix); // {3, 2}: {{1,4},{2,5},{3,6}}
+        const lighter::Tensor t =
+            lighter::T(matrix); // {3, 2}: {{1,4},{2,5},{3,6}}
         expect_bools(t > 3.0, {false, true, false, true, false, true});
 
         // INT64 dtype
@@ -155,8 +157,10 @@ namespace
         EXPECT_EQ(empty_out.dtype(), lighter::DType::BOOL);
         EXPECT_EQ(empty_out.size(), 0);
 
-        // Dtype mismatch throws
-        EXPECT_THROW(lhs == i_lhs, std::invalid_argument);
+        // Mixed dtype promotes to common type (INT64 + FLOAT32 -> FLOAT32)
+        const lighter::Tensor f_same(std::vector<float>{1.0f, 5.0f, 3.0f}, {3},
+                                     device);
+        expect_bools(f_same == i_lhs, {true, false, true});
     }
 
     bool cuda_available()
@@ -930,4 +934,63 @@ TEST(BinaryOperationsTest, CUDAComparisons)
     if (!cuda_available())
         GTEST_SKIP() << "No CUDA device available or CUDA support is disabled";
     test_comparisons(lighter::Device::CUDA);
+}
+
+TEST(BinaryOperationsTest, MixedDTypePromotionCPUAndAutograd)
+{
+    lighter::Tensor ints(std::vector<std::int32_t>{1, 2, 3}, {3},
+                         lighter::Device::CPU);
+    lighter::Tensor floats(std::vector<float>{0.5f, 1.5f, 2.5f}, {3},
+                           lighter::Device::CPU, true);
+
+    lighter::Tensor sum = ints + floats;
+    EXPECT_EQ(sum.dtype(), lighter::DType::FLOAT32);
+    EXPECT_EQ(sum.to_vector<float>(), (std::vector<float>{1.5f, 3.5f, 5.5f}));
+
+    // Integer division promotes to FLOAT32
+    lighter::Tensor denom(std::vector<std::int32_t>{2, 4, 2}, {3},
+                          lighter::Device::CPU);
+    lighter::Tensor quot = ints / denom;
+    EXPECT_EQ(quot.dtype(), lighter::DType::FLOAT32);
+    EXPECT_EQ(quot.to_vector<float>(), (std::vector<float>{0.5f, 0.5f, 1.5f}));
+
+    // In-place safe cast succeeds (INT8 -> FLOAT32)
+    lighter::Tensor dst(std::vector<float>{1.0f, 2.0f, 3.0f}, {3},
+                        lighter::Device::CPU);
+    lighter::Tensor safe_src(std::vector<std::int8_t>{10, 20, 30}, {3},
+                             lighter::Device::CPU);
+    dst += safe_src;
+    EXPECT_EQ(dst.dtype(), lighter::DType::FLOAT32);
+    EXPECT_EQ(dst.to_vector<float>(),
+              (std::vector<float>{11.0f, 22.0f, 33.0f}));
+
+    // Autograd through promoted float32 + float64 -> float64 casts grad back
+    lighter::Tensor f64(std::vector<double>{2.0, 3.0, 4.0}, {3},
+                        lighter::Device::CPU, true);
+    lighter::Tensor prod = (floats * f64).sum();
+    EXPECT_EQ(prod.dtype(), lighter::DType::FLOAT64);
+    prod.backward();
+
+    ASSERT_TRUE(floats.grad().has_value());
+    EXPECT_EQ(floats.grad()->dtype(), lighter::DType::FLOAT32);
+    EXPECT_EQ(floats.grad()->to_vector<float>(),
+              (std::vector<float>{2.0f, 3.0f, 4.0f}));
+    ASSERT_TRUE(f64.grad().has_value());
+    EXPECT_EQ(f64.grad()->dtype(), lighter::DType::FLOAT64);
+    EXPECT_EQ(f64.grad()->to_vector<double>(),
+              (std::vector<double>{0.5, 1.5, 2.5}));
+
+    // Unary float-math ops and sigmoid promote integer inputs to FLOAT32
+    EXPECT_EQ(ints.log().dtype(), lighter::DType::FLOAT32);
+    EXPECT_EQ(ints.exp().dtype(), lighter::DType::FLOAT32);
+    EXPECT_EQ(ints.sqrt().dtype(), lighter::DType::FLOAT32);
+    EXPECT_EQ(ints.sin().dtype(), lighter::DType::FLOAT32);
+    EXPECT_EQ(ints.cos().dtype(), lighter::DType::FLOAT32);
+    EXPECT_EQ(ints.tanh().dtype(), lighter::DType::FLOAT32);
+    EXPECT_EQ(lighter::leaky_relu(ints).dtype(), lighter::DType::FLOAT32);
+    EXPECT_EQ(lighter::elu(ints).dtype(), lighter::DType::FLOAT32);
+    EXPECT_EQ(lighter::sigmoid(ints).dtype(), lighter::DType::FLOAT32);
+    EXPECT_EQ(lighter::softmax(ints, -1).dtype(), lighter::DType::FLOAT32);
+    EXPECT_EQ(lighter::log_softmax(ints, -1).dtype(), lighter::DType::FLOAT32);
+    EXPECT_EQ(lighter::relu(ints).dtype(), lighter::DType::INT32);
 }

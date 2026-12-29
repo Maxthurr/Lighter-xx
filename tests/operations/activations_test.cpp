@@ -125,16 +125,14 @@ namespace
         ASSERT_TRUE(xn.grad().has_value());
         expect_values_near(*xn.grad(), {-0.5f, -0.5f, 1.0f});
 
-        // Integer dtype does not truncate alpha to 0
+        // Integer input promotes to FLOAT32 instead of truncating alpha
         if (device == lighter::Device::CPU)
         {
             const lighter::Tensor xi(std::vector<std::int32_t>{-10, 0, 5}, {3},
                                      device);
             const lighter::Tensor yi = lighter::leaky_relu(xi, 0.5);
-            const auto* data = static_cast<const std::int32_t*>(yi.data());
-            EXPECT_EQ(data[0], -5);
-            EXPECT_EQ(data[1], 0);
-            EXPECT_EQ(data[2], 5);
+            EXPECT_EQ(yi.dtype(), lighter::DType::FLOAT32);
+            expect_values_near(yi, {-5.0f, 0.0f, 5.0f});
         }
     }
 
