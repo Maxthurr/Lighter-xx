@@ -109,5 +109,45 @@ TEST(IndexingTest, GatherAndOneHotCUDA)
     EXPECT_EQ(oh.device(), Device::CUDA);
     EXPECT_EQ(oh.to_vector<float>(),
               (std::vector<float>{0, 0, 1, 1, 0, 0, 0, 1, 0}));
+
+    // scatter_add on CUDA (accumulates into existing values, including dupes)
+    const Tensor base(std::vector<float>{1, 1, 1, 2, 2, 2}, {2, 3},
+                      Device::CUDA);
+    const Tensor src(std::vector<float>{10, 20, 30, 40}, {2, 2}, Device::CUDA);
+    const Tensor out_sa = lighter::scatter_add(base, 1, index, src);
+    EXPECT_EQ(out_sa.device(), Device::CUDA);
+    EXPECT_EQ(out_sa.to_vector<float>(),
+              (std::vector<float>{21, 1, 11, 2, 72, 2}));
 }
 #endif
+
+TEST(IndexingTest, ScatterAddCPUAndValidation)
+{
+    Tensor base(std::vector<float>{1, 1, 1, 2, 2, 2}, {2, 3}, Device::CPU);
+    const Tensor index(std::vector<std::int64_t>{2, 0, 1, 1}, {2, 2},
+                       Device::CPU);
+    const Tensor src(std::vector<float>{10, 20, 30, 40}, {2, 2}, Device::CPU);
+
+    const Tensor out = lighter::scatter_add(base, 1, index, src);
+    EXPECT_EQ(out.to_vector<float>(),
+              (std::vector<float>{21, 1, 11, 2, 72, 2}));
+    // base unchanged for out-of-place scatter_add
+    EXPECT_EQ(base.to_vector<float>(), (std::vector<float>{1, 1, 1, 2, 2, 2}));
+
+    // In-place unique-indices fast path (index.shape()[dim] == 1)
+    const Tensor idx_u(std::vector<std::int64_t>{0, 2}, {2, 1}, Device::CPU);
+    const Tensor src_u(std::vector<float>{5, 6}, {2, 1}, Device::CPU);
+    lighter::scatter_add_(base, 1, idx_u, src_u);
+    EXPECT_EQ(base.to_vector<float>(), (std::vector<float>{6, 1, 1, 2, 2, 8}));
+
+    const Tensor bad_index(std::vector<std::int64_t>{0, 3}, {2, 1},
+                           Device::CPU);
+    EXPECT_THROW((void)lighter::scatter_add_(base, 1, bad_index, src_u),
+                 std::out_of_range);
+
+    Tensor leaf(std::vector<float>{1, 2, 3}, {1, 3}, Device::CPU, true);
+    const Tensor idx1(std::vector<std::int64_t>{0}, {1, 1}, Device::CPU);
+    const Tensor src1(std::vector<float>{1}, {1, 1}, Device::CPU);
+    EXPECT_THROW((void)lighter::scatter_add_(leaf, 1, idx1, src1),
+                 std::runtime_error);
+}
