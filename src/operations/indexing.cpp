@@ -261,4 +261,21 @@ namespace lighter
         return output;
     }
 
+    Tensor Tensor::gather(std::ptrdiff_t dim, const Tensor& index) const
+    {
+        return lighter::gather(*this, dim, index);
+    }
+
+    Tensor& Tensor::scatter_add_(std::ptrdiff_t dim, const Tensor& index,
+                                 const Tensor& src)
+    {
+        return lighter::scatter_add_(*this, dim, index, src);
+    }
+
+    Tensor Tensor::scatter_add(std::ptrdiff_t dim, const Tensor& index,
+                               const Tensor& src) const
+    {
+        return lighter::scatter_add(*this, dim, index, src);
+    }
+
 } // namespace lighter

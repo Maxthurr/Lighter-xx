@@ -598,6 +598,25 @@ namespace lighter
          */
         Tensor mm(const Tensor& other) const;
 
+        /**
+         * @brief Gathers values along @p dim using integer indices.
+         * @return Result of @ref lighter::gather.
+         */
+        Tensor gather(std::ptrdiff_t dim, const Tensor& index) const;
+        /**
+         * @brief Adds values from @p src into this tensor in place along @p dim
+         *        at @p index.
+         * @return Result of @ref lighter::scatter_add_.
+         */
+        Tensor& scatter_add_(std::ptrdiff_t dim, const Tensor& index,
+                             const Tensor& src);
+        /**
+         * @brief Out-of-place version of @ref scatter_add_.
+         * @return Result of @ref lighter::scatter_add.
+         */
+        Tensor scatter_add(std::ptrdiff_t dim, const Tensor& index,
+                           const Tensor& src) const;
+
         template <typename... Indices>
         Tensor operator[](Indices&&... indices) const
             requires(sizeof...(Indices) > 0);
