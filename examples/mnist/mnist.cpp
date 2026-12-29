@@ -92,16 +92,11 @@ namespace
                 total_loss += static_cast<double>(loss.item<float>()) *
                               static_cast<double>(batch_size);
 
-                // This will be changed to argmax and Tensor comparisons when
-                // they are supported
-                const auto pred_idx =
-                    logits.max(1).indices.to_vector<std::int64_t>();
-                const auto target_idx =
-                    targets.max(1).indices.to_vector<std::int64_t>();
-                for (std::size_t i = 0; i < pred_idx.size(); ++i)
-                    if (pred_idx[i] == target_idx[i])
-                        ++correct;
-
+                // When CrossEntropyLoss will support class index, the
+                // targets.argmax(1) operation will be removed
+                correct += (logits.argmax(1) == targets.argmax(1))
+                               .sum()
+                               .item<std::int64_t>();
                 total_samples += batch_size;
             }
         }
