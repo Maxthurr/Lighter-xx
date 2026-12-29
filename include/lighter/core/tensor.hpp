@@ -340,6 +340,22 @@ namespace lighter
          * lighter::Tensor&,lighter::Device).
          */
         Tensor to(Device device) const;
+        /**
+         * @brief Converts the tensor to a target dtype on the same device.
+         * @param dtype Target dtype.
+         * @return Result of @ref lighter::to(const
+         * lighter::Tensor&,lighter::DType).
+         */
+        Tensor to(DType dtype) const;
+        /**
+         * @brief Transfers and converts the tensor to a target device and
+         *        dtype.
+         * @param device Target device.
+         * @param dtype Target dtype.
+         * @return Result of @ref lighter::to(const
+         * lighter::Tensor&,lighter::Device,lighter::DType).
+         */
+        Tensor to(Device device, DType dtype) const;
 
         /**
          * @brief Flattens this tensor to one dimension.

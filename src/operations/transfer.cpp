@@ -2,12 +2,20 @@
 
 #include "autograd/autograd_tensor_access.hpp"
 #include "autograd/grad_mode.hpp"
+#include "backends/cpu/operations/cast.hpp"
+#if defined(LIGHTER_ENABLE_CUDA)
+#include "backends/cuda/operations/cast.cuh"
+#endif
+#include "core/offset_calculator/offset_calculator.hpp"
 #include "memory/data_transfer.hpp"
 #include "memory/strided_copy.hpp"
 
 #include <cstddef>
+#include <lighter/autograd/no_grad.hpp>
+#include <lighter/core/dtype.hpp>
 #include <lighter/operations/transfer.hpp>
 #include <memory>
+#include <stdexcept>
 #include <utility>
 
 namespace lighter
@@ -92,6 +100,91 @@ namespace lighter
         return result;
     }
 
+    namespace
+    {
+        void dispatch_cast(const Tensor& input, Tensor& result)
+        {
+            if (result.size() == 0)
+                return;
+
+            const detail::OffsetCalculator<2> offset_calculator(
+                result.shape(), {result.strides(), input.strides()},
+                {result.storage_offset(), input.storage_offset()});
+
+            dtype::dispatch_pair(
+                input.dtype(), result.dtype(),
+                [&]<typename SrcT, typename DstT>() {
+                    const auto* src = static_cast<const SrcT*>(input.data());
+                    auto* dst = static_cast<DstT*>(result.data());
+
+                    if (result.device() == Device::CPU)
+                        cpu::cast_copy<SrcT, DstT>(src, dst, offset_calculator,
+                                                   result.size());
+                    else if (result.device() == Device::CUDA)
+                    {
+#if defined(LIGHTER_ENABLE_CUDA)
+                        cuda::cast_copy<SrcT, DstT>(src, dst, offset_calculator,
+                                                    result.size());
+#else
+                        throw std::logic_error("CUDA is not enabled");
+#endif
+                    }
+                    else
+                    {
+                        throw std::invalid_argument("Invalid device");
+                    }
+                });
+        }
+    } // namespace
+
+    Tensor to(const Tensor& input, DType dtype)
+    {
+        if (!dtype::can_cast(input.dtype(), dtype))
+            throw std::invalid_argument(
+                "Unsupported dtype conversion requested");
+
+        if (dtype == input.dtype())
+            return input;
+
+        Tensor result = Tensor::empty(input.shape(), dtype, input.device());
+        dispatch_cast(input, result);
+
+        attach_transfer_grad_fn(result, input, [&] {
+            return std::make_shared<autograd::detail::ToDTypeBackward>(
+                input.dtype());
+        });
+        return result;
+    }
+
+    Tensor to(const Tensor& input, Device device, DType dtype)
+    {
+        if (!dtype::can_cast(input.dtype(), dtype))
+            throw std::invalid_argument(
+                "Unsupported dtype conversion requested");
+
+        if (device == input.device() && dtype == input.dtype())
+            return input;
+        if (device == input.device())
+            return to(input, dtype);
+        if (dtype == input.dtype())
+            return to(input, device);
+
+        Tensor result = [&] {
+            NoGrad guard;
+            // Transfer to device before casting if the target datatype is
+            // bigger
+            if (dtype::size(dtype) <= dtype::size(input.dtype()))
+                return to(to(input, dtype), device);
+            return to(to(input, device), dtype);
+        }();
+
+        attach_transfer_grad_fn(result, input, [&] {
+            return std::make_shared<autograd::detail::ToDeviceDTypeBackward>(
+                input.device(), input.dtype());
+        });
+        return result;
+    }
+
     Tensor Tensor::copy() const
     {
         return lighter::copy(*this);
@@ -100,5 +193,15 @@ namespace lighter
     Tensor Tensor::to(Device device) const
     {
         return lighter::to(*this, device);
+    }
+
+    Tensor Tensor::to(DType dtype) const
+    {
+        return lighter::to(*this, dtype);
+    }
+
+    Tensor Tensor::to(Device device, DType dtype) const
+    {
+        return lighter::to(*this, device, dtype);
     }
 } // namespace lighter

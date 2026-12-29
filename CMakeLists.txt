@@ -229,6 +229,7 @@ if (LIGHTER_ENABLE_CUDA)
         src/operations/combine.cpp
         src/operations/linalg.cpp
         src/operations/reductions.cpp
+        src/operations/transfer.cpp
         src/operations/unary_operations.cpp
         PROPERTIES LANGUAGE CUDA
     )
