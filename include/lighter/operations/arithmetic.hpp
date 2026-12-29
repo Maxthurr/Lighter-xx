@@ -13,10 +13,11 @@ namespace lighter
      * @brief Adds corresponding elements of two tensors.
      * @param lhs Left operand.
      * @param rhs Right operand.
-     * @return A newly allocated tensor with the broadcasted shape and the
-     *         operands' dtype and device.
-     * @throws std::invalid_argument If the operands have different dtypes or
-     *         devices, or their shapes cannot be broadcast together.
+     * @return A newly allocated tensor with the broadcasted shape, the
+     *         promoted dtype (@ref dtype::promote_types), and the operands'
+     *         device.
+     * @throws std::invalid_argument If the operands are on different devices,
+     *         or their shapes cannot be broadcast together.
      *
      * Shapes are broadcast by aligning their trailing dimensions. Each pair
      * of dimensions must be equal or one; missing leading dimensions are
@@ -89,12 +90,12 @@ namespace lighter
      * @param lhs Left operand.
      * @param rhs Right operand.
      * @return A newly allocated tensor containing the element-wise difference.
-     * @throws std::invalid_argument If the operands have different dtypes or
-     *         devices, or their shapes cannot be broadcast together.
+     * @throws std::invalid_argument If the operands are on different devices,
+     *         or their shapes cannot be broadcast together.
      *
      * The operands use the same broadcasting rules as
-     * @ref lighter::add(const lighter::Tensor&,const lighter::Tensor&). The
-     * result keeps their dtype and device.
+     * @ref lighter::add(const lighter::Tensor&,const lighter::Tensor&). Mixed
+     * dtypes are promoted via @ref dtype::promote_types.
      */
     Tensor sub(const Tensor& lhs, const Tensor& rhs);
 
@@ -201,18 +202,18 @@ namespace lighter
     /** @brief Element-wise truncation toward zero. */
     Tensor trunc(const Tensor& input);
 
-    /** @brief Element-wise natural logarithm. */
+    /** @brief Element-wise natural logarithm (promotes non-floating inputs to `FLOAT32`). */
     Tensor log(const Tensor& input);
-    /** @brief Element-wise exponential (`e^x`). */
+    /** @brief Element-wise exponential (`e^x`; promotes non-floating inputs to `FLOAT32`). */
     Tensor exp(const Tensor& input);
-    /** @brief Element-wise square root. */
+    /** @brief Element-wise square root (promotes non-floating inputs to `FLOAT32`). */
     Tensor sqrt(const Tensor& input);
 
-    /** @brief Element-wise sine. */
+    /** @brief Element-wise sine (promotes non-floating inputs to `FLOAT32`). */
     Tensor sin(const Tensor& input);
-    /** @brief Element-wise cosine. */
+    /** @brief Element-wise cosine (promotes non-floating inputs to `FLOAT32`). */
     Tensor cos(const Tensor& input);
-    /** @brief Element-wise hyperbolic tangent. */
+    /** @brief Element-wise hyperbolic tangent (promotes non-floating inputs to `FLOAT32`). */
     Tensor tanh(const Tensor& input);
 
     /**
@@ -220,12 +221,12 @@ namespace lighter
      * @param lhs Left operand.
      * @param rhs Right operand.
      * @return A newly allocated tensor containing the element-wise product.
-     * @throws std::invalid_argument If the operands have different dtypes or
-     *         devices, or their shapes cannot be broadcast together.
+     * @throws std::invalid_argument If the operands are on different devices,
+     *         or their shapes cannot be broadcast together.
      *
      * The operands use the same broadcasting rules as
-     * @ref lighter::add(const lighter::Tensor&,const lighter::Tensor&). The
-     * result keeps their dtype and device.
+     * @ref lighter::add(const lighter::Tensor&,const lighter::Tensor&). Mixed
+     * dtypes are promoted via @ref dtype::promote_types.
      */
     Tensor mul(const Tensor& lhs, const Tensor& rhs);
 
@@ -288,13 +289,13 @@ namespace lighter
      * @param lhs Numerator tensor.
      * @param rhs Denominator tensor.
      * @return A newly allocated tensor containing the element-wise quotient.
-     * @throws std::invalid_argument If the operands have different dtypes or
-     *         devices, or their shapes cannot be broadcast together.
+     * @throws std::invalid_argument If the operands are on different devices,
+     *         or their shapes cannot be broadcast together.
      *
      * The operands use the same broadcasting rules as
-     * @ref lighter::add(const lighter::Tensor&,const lighter::Tensor&). The
-     * result keeps their dtype and device. For integer dtypes, division
-     * follows C++ integer division semantics and truncates toward zero.
+     * @ref lighter::add(const lighter::Tensor&,const lighter::Tensor&). Mixed
+     * dtypes are promoted via @ref dtype::promote_types, and non-floating
+     * results are promoted to `FLOAT32` for true floating-point division.
      */
     Tensor div(const Tensor& lhs, const Tensor& rhs);
 
@@ -364,12 +365,12 @@ namespace lighter
      * @param lhs Base tensor.
      * @param rhs Exponent tensor.
      * @return A newly allocated tensor containing the element-wise power.
-     * @throws std::invalid_argument If the operands have different dtypes or
-     *         devices, or their shapes cannot be broadcast together.
+     * @throws std::invalid_argument If the operands are on different devices,
+     *         or their shapes cannot be broadcast together.
      *
      * The operands use the same broadcasting rules as
-     * @ref lighter::add(const lighter::Tensor&,const lighter::Tensor&). The
-     * result keeps their dtype and device.
+     * @ref lighter::add(const lighter::Tensor&,const lighter::Tensor&). Mixed
+     * dtypes are promoted via @ref dtype::promote_types.
      *
      * Floating-point dtypes evaluate `std::pow(lhs, rhs)`. Non-floating dtypes
      * are converted to `double`, evaluated with `std::pow`, and cast back to
@@ -409,10 +410,11 @@ namespace lighter
      * @brief Computes the element-wise maximum of two tensors.
      * @param lhs Left operand.
      * @param rhs Right operand.
-     * @return A newly allocated tensor with the broadcasted shape and the
-     *         operands' dtype and device.
-     * @throws std::invalid_argument If the operands have different dtypes or
-     *         devices, or their shapes cannot be broadcast together.
+     * @return A newly allocated tensor with the broadcasted shape, the
+     *         promoted dtype (@ref dtype::promote_types), and the operands'
+     *         device.
+     * @throws std::invalid_argument If the operands are on different devices,
+     *         or their shapes cannot be broadcast together.
      *
      * Uses the same broadcasting rules as
      * @ref lighter::add(const lighter::Tensor&,const lighter::Tensor&).
@@ -449,10 +451,11 @@ namespace lighter
      * @brief Computes the element-wise minimum of two tensors.
      * @param lhs Left operand.
      * @param rhs Right operand.
-     * @return A newly allocated tensor with the broadcasted shape and the
-     *         operands' dtype and device.
-     * @throws std::invalid_argument If the operands have different dtypes or
-     *         devices, or their shapes cannot be broadcast together.
+     * @return A newly allocated tensor with the broadcasted shape, the
+     *         promoted dtype (@ref dtype::promote_types), and the operands'
+     *         device.
+     * @throws std::invalid_argument If the operands are on different devices,
+     *         or their shapes cannot be broadcast together.
      *
      * Uses the same broadcasting rules as
      * @ref lighter::add(const lighter::Tensor&,const lighter::Tensor&).

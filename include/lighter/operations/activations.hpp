@@ -29,8 +29,8 @@ namespace lighter
      * @brief Element-wise Leaky Rectified Linear Unit.
      * @param input Input tensor.
      * @param alpha Slope applied to negative inputs (defaults to `0.01`).
-     * @return A newly allocated tensor with the same shape, dtype, and device
-     *         as @p input.
+     * @return A newly allocated tensor with the same shape and device as
+     *         @p input. Non-floating inputs are promoted to `FLOAT32`.
      *
      * \f[
      *   \mathrm{LeakyReLU}(x) = \begin{cases}
@@ -39,8 +39,7 @@ namespace lighter
      *   \end{cases}
      * \f]
      *
-     * Propagates `NaN` for floating-point operands. Returns elements unchanged
-     * for `bool` and unsigned integer dtypes.
+     * Propagates `NaN` for floating-point operands.
      */
     Tensor leaky_relu(const Tensor& input, double alpha = 0.01);
 
@@ -48,8 +47,8 @@ namespace lighter
      * @brief Element-wise Exponential Linear Unit.
      * @param input Input tensor.
      * @param alpha Scale applied to negative inputs (defaults to `1.0`).
-     * @return A newly allocated tensor with the same shape, dtype, and device
-     *         as @p input.
+     * @return A newly allocated tensor with the same shape and device as
+     *         @p input. Non-floating inputs are promoted to `FLOAT32`.
      *
      * \f[
      *   \mathrm{ELU}(x) = \begin{cases}
@@ -59,24 +58,21 @@ namespace lighter
      * \f]
      *
      * Uses `std::expm1` for accuracy near zero and propagates `NaN` for
-     * floating-point operands. Returns elements unchanged for `bool` and
-     * unsigned integer dtypes.
+     * floating-point operands.
      */
     Tensor elu(const Tensor& input, double alpha = 1.0);
 
     /**
      * @brief Element-wise logistic sigmoid.
      * @param input Input tensor.
-     * @return A newly allocated tensor with the same shape, dtype, and device
-     *         as @p input.
+     * @return A newly allocated tensor with the same shape and device as
+     *         @p input. Non-floating inputs are promoted to `FLOAT32`.
      *
      * \f[
      *   \sigma(x) = \frac{1}{1 + e^{-x}}
      * \f]
      *
      * Numerically stable across large positive and negative inputs.
-     * Non-floating dtypes are evaluated via `double` and cast back to @p
-     * input's dtype.
      */
     Tensor sigmoid(const Tensor& input);
 
@@ -86,8 +82,8 @@ namespace lighter
      * @param input Input tensor.
      * @param dim Dimension along which softmax is computed (supports negative
      *            indexing; defaults to `-1`).
-     * @return A newly allocated tensor with the same shape, dtype, and device
-     *         as @p input.
+     * @return A newly allocated tensor with the same shape and device as
+     *         @p input. Non-floating inputs are promoted to `FLOAT32`.
      * @throws std::invalid_argument If @p dim is out of range.
      *
      * \f[
@@ -106,8 +102,8 @@ namespace lighter
      * @param input Input tensor.
      * @param dim Dimension along which log-softmax is computed (supports
      *            negative indexing; defaults to `-1`).
-     * @return A newly allocated tensor with the same shape, dtype, and device
-     *         as @p input.
+     * @return A newly allocated tensor with the same shape and device as
+     *         @p input. Non-floating inputs are promoted to `FLOAT32`.
      * @throws std::invalid_argument If @p dim is out of range.
      *
      * \f[

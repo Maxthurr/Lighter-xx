@@ -134,8 +134,9 @@ namespace lighter
          * @throws std::runtime_error If this tensor is a leaf requiring
          *         gradients while gradient tracking is enabled.
          * @throws std::logic_error If this tensor is not contiguous.
-         * @throws std::invalid_argument If devices or dtypes differ, or the
-         *         broadcast output shape does not match this tensor's shape.
+         * @throws std::invalid_argument If devices differ, @p other cannot be
+         *         safely cast to this tensor's dtype, or the broadcast output
+         *         shape does not match this tensor's shape.
          */
         Tensor& operator+=(const Tensor& other);
         /**
@@ -157,8 +158,9 @@ namespace lighter
          * @throws std::runtime_error If this tensor is a leaf requiring
          *         gradients while gradient tracking is enabled.
          * @throws std::logic_error If this tensor is not contiguous.
-         * @throws std::invalid_argument If devices or dtypes differ, or the
-         *         broadcast output shape does not match this tensor's shape.
+         * @throws std::invalid_argument If devices differ, @p other cannot be
+         *         safely cast to this tensor's dtype, or the broadcast output
+         *         shape does not match this tensor's shape.
          */
         Tensor& operator-=(const Tensor& other);
         /**
@@ -180,8 +182,9 @@ namespace lighter
          * @throws std::runtime_error If this tensor is a leaf requiring
          *         gradients while gradient tracking is enabled.
          * @throws std::logic_error If this tensor is not contiguous.
-         * @throws std::invalid_argument If devices or dtypes differ, or the
-         *         broadcast output shape does not match this tensor's shape.
+         * @throws std::invalid_argument If devices differ, @p other cannot be
+         *         safely cast to this tensor's dtype, or the broadcast output
+         *         shape does not match this tensor's shape.
          */
         Tensor& operator*=(const Tensor& other);
         /**
@@ -203,8 +206,9 @@ namespace lighter
          * @throws std::runtime_error If this tensor is a leaf requiring
          *         gradients while gradient tracking is enabled.
          * @throws std::logic_error If this tensor is not contiguous.
-         * @throws std::invalid_argument If devices or dtypes differ, or the
-         *         broadcast output shape does not match this tensor's shape.
+         * @throws std::invalid_argument If devices differ, @p other cannot be
+         *         safely cast to this tensor's dtype, or the broadcast output
+         *         shape does not match this tensor's shape.
          */
         Tensor& operator/=(const Tensor& other);
         /**
@@ -522,8 +526,8 @@ namespace lighter
          * @param exponent Exponent tensor, broadcastable with this tensor.
          * @return Result of @ref lighter::pow(const lighter::Tensor&,const
          *         lighter::Tensor&).
-         * @throws std::invalid_argument If the operands have different dtypes
-         *         or devices, or their shapes cannot be broadcast together.
+         * @throws std::invalid_argument If the operands are on different
+         *         devices, or their shapes cannot be broadcast together.
          */
         Tensor pow(const Tensor& exponent) const;
         /**

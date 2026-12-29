@@ -23,8 +23,9 @@ namespace lighter
     /**
      * @brief Sums all elements of a tensor into a 0-D scalar tensor.
      * @param input Input tensor.
-     * @return A newly allocated 0-D tensor containing the total sum with the
-     *         same dtype and device as @p input.
+     * @return A newly allocated 0-D tensor containing the total sum on
+     *         @p input's device. Boolean and integral inputs are widened to
+     *         `DType::INT64`; floating-point inputs keep their dtype.
      */
     Tensor sum(const Tensor& input);
 
@@ -54,9 +55,11 @@ namespace lighter
      * @brief Computes the mean of all elements of a tensor into a 0-D scalar
      *        tensor.
      * @param input Input tensor.
-     * @return A newly allocated 0-D tensor containing the mean with the same
-     *         dtype and device as @p input.
-     * @throws std::invalid_argument If @p input is empty.
+     * @return A newly allocated 0-D tensor containing the mean on @p input's
+     *         device. Integral inputs are promoted to `DType::FLOAT32`;
+     *         floating-point inputs keep their dtype.
+     * @throws std::invalid_argument If @p input is empty or has dtype
+     *         `DType::BOOL`.
      */
     Tensor mean(const Tensor& input);
 

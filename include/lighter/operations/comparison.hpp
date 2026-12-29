@@ -15,8 +15,8 @@ namespace lighter
      * @param rhs Right operand.
      * @return A newly allocated `DType::BOOL` tensor with the broadcasted shape
      *         and the operands' device.
-     * @throws std::invalid_argument If the operands have different dtypes or
-     *         devices, or their shapes cannot be broadcast together.
+     * @throws std::invalid_argument If the operands are on different devices,
+     *         or their shapes cannot be broadcast together.
      *
      * Follows IEEE 754 semantics for floating-point `NaN` (`NaN == NaN` is
      * `false`). Not differentiable.
@@ -69,8 +69,8 @@ namespace lighter
      * @param rhs Right operand.
      * @return A newly allocated `DType::BOOL` tensor with the broadcasted shape
      *         and the operands' device.
-     * @throws std::invalid_argument If the operands have different dtypes or
-     *         devices, or their shapes cannot be broadcast together.
+     * @throws std::invalid_argument If the operands are on different devices,
+     *         or their shapes cannot be broadcast together.
      *
      * Follows IEEE 754 semantics for floating-point `NaN` (`NaN != NaN` is
      * `true`). Not differentiable.
@@ -123,8 +123,8 @@ namespace lighter
      * @param rhs Right operand.
      * @return A newly allocated `DType::BOOL` tensor with the broadcasted shape
      *         and the operands' device.
-     * @throws std::invalid_argument If the operands have different dtypes or
-     *         devices, or their shapes cannot be broadcast together.
+     * @throws std::invalid_argument If the operands are on different devices,
+     *         or their shapes cannot be broadcast together.
      *
      * Not differentiable.
      */
@@ -161,8 +161,8 @@ namespace lighter
      * @param rhs Right operand.
      * @return A newly allocated `DType::BOOL` tensor with the broadcasted shape
      *         and the operands' device.
-     * @throws std::invalid_argument If the operands have different dtypes or
-     *         devices, or their shapes cannot be broadcast together.
+     * @throws std::invalid_argument If the operands are on different devices,
+     *         or their shapes cannot be broadcast together.
      *
      * Not differentiable.
      */
@@ -200,8 +200,8 @@ namespace lighter
      * @param rhs Right operand.
      * @return A newly allocated `DType::BOOL` tensor with the broadcasted shape
      *         and the operands' device.
-     * @throws std::invalid_argument If the operands have different dtypes or
-     *         devices, or their shapes cannot be broadcast together.
+     * @throws std::invalid_argument If the operands are on different devices,
+     *         or their shapes cannot be broadcast together.
      *
      * Not differentiable.
      */
@@ -239,8 +239,8 @@ namespace lighter
      * @param rhs Right operand.
      * @return A newly allocated `DType::BOOL` tensor with the broadcasted shape
      *         and the operands' device.
-     * @throws std::invalid_argument If the operands have different dtypes or
-     *         devices, or their shapes cannot be broadcast together.
+     * @throws std::invalid_argument If the operands are on different devices,
+     *         or their shapes cannot be broadcast together.
      *
      * Not differentiable.
      */

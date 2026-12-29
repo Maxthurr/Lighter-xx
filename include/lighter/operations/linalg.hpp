@@ -14,10 +14,11 @@ namespace lighter
      * @param lhs Left operand tensor.
      * @param rhs Right operand tensor.
      * @return A newly allocated tensor containing the matrix product with the
-     *         operands' dtype and device.
-     * @throws std::invalid_argument If the operands have different dtypes or
-     *         devices, have rank 0, have a boolean dtype, or have incompatible
-     *         inner or batch dimensions.
+     *         promoted dtype (@ref dtype::promote_types) and the operands'
+     *         device.
+     * @throws std::invalid_argument If the operands are on different devices,
+     *         have rank 0, have a boolean dtype, or have incompatible inner or
+     *         batch dimensions.
      *
      * \f[
      *   C_{i,j} = \sum_{p=0}^{K-1} A_{i,p}\, B_{p,j}
