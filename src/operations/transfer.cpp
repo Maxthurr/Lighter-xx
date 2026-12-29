@@ -94,8 +94,8 @@ namespace lighter
         }
 
         attach_transfer_grad_fn(result, input, [&] {
-            return std::make_shared<autograd::detail::ToDeviceBackward>(
-                input.device());
+            return std::make_shared<autograd::detail::ToBackward>(
+                input.device(), input.dtype());
         });
         return result;
     }
@@ -118,13 +118,15 @@ namespace lighter
                     auto* dst = static_cast<DstT*>(result.data());
 
                     if (result.device() == Device::CPU)
-                        cpu::cast_copy<SrcT, DstT>(src, dst, offset_calculator,
-                                                   result.size());
+                        cpu::cast_copy<SrcT, DstT>(
+                            src, dst, offset_calculator, result.size(),
+                            input.storage_offset(), input.is_contiguous());
                     else if (result.device() == Device::CUDA)
                     {
 #if defined(LIGHTER_ENABLE_CUDA)
-                        cuda::cast_copy<SrcT, DstT>(src, dst, offset_calculator,
-                                                    result.size());
+                        cuda::cast_copy<SrcT, DstT>(
+                            src, dst, offset_calculator, result.size(),
+                            input.storage_offset(), input.is_contiguous());
 #else
                         throw std::logic_error("CUDA is not enabled");
 #endif
@@ -150,36 +152,40 @@ namespace lighter
         dispatch_cast(input, result);
 
         attach_transfer_grad_fn(result, input, [&] {
-            return std::make_shared<autograd::detail::ToDTypeBackward>(
-                input.dtype());
+            return std::make_shared<autograd::detail::ToBackward>(
+                input.device(), input.dtype());
         });
         return result;
     }
 
     Tensor to(const Tensor& input, Device device, DType dtype)
     {
+        if (device == input.device() && dtype == input.dtype())
+            return input;
+        if (dtype == input.dtype())
+            return to(input, device);
+        if (device == input.device())
+            return to(input, dtype);
+
         if (!dtype::can_cast(input.dtype(), dtype))
             throw std::invalid_argument(
                 "Unsupported dtype conversion requested");
 
-        if (device == input.device() && dtype == input.dtype())
-            return input;
-        if (device == input.device())
-            return to(input, dtype);
-        if (dtype == input.dtype())
-            return to(input, device);
-
         Tensor result = [&] {
+            if (input.size() == 0)
+                return Tensor::empty(input.shape(), dtype, device);
+
             NoGrad guard;
-            // Transfer to device before casting if the target datatype is
-            // bigger
-            if (dtype::size(dtype) <= dtype::size(input.dtype()))
+            const std::size_t src_size = dtype::size(input.dtype());
+            const std::size_t dst_size = dtype::size(dtype);
+            if (dst_size < src_size ||
+                (dst_size == src_size && !input.is_contiguous()))
                 return to(to(input, dtype), device);
             return to(to(input, device), dtype);
         }();
 
         attach_transfer_grad_fn(result, input, [&] {
-            return std::make_shared<autograd::detail::ToDeviceDTypeBackward>(
+            return std::make_shared<autograd::detail::ToBackward>(
                 input.device(), input.dtype());
         });
         return result;
