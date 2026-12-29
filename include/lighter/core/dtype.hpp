@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <lighter/macros.hpp>
+#include <span>
 #include <stdexcept>
 #include <string_view>
 #include <utility>
@@ -84,6 +85,316 @@ namespace lighter
                 throw std::invalid_argument("Invalid data type");
             }
         }
+
+        /**
+         * @brief Returns `true` if @p type is @ref DType::BOOL.
+         * @throws std::invalid_argument If @p type is not a valid @ref DType
+         * value.
+         */
+        [[nodiscard]] constexpr bool is_boolean(DType type)
+        {
+            switch (type)
+            {
+            case DType::BOOL:
+                return true;
+            case DType::INT8:
+            case DType::UINT8:
+            case DType::INT32:
+            case DType::INT64:
+            case DType::FLOAT16:
+            case DType::FLOAT32:
+            case DType::FLOAT64:
+                return false;
+            default:
+                throw std::invalid_argument("Invalid data type");
+            }
+        }
+
+        /**
+         * @brief Returns `true` if @p type is an integer type (`INT8`, `UINT8`,
+         *        `INT32`, or `INT64`).
+         * @throws std::invalid_argument If @p type is not a valid @ref DType
+         * value.
+         */
+        [[nodiscard]] constexpr bool is_integral(DType type)
+        {
+            switch (type)
+            {
+            case DType::INT8:
+            case DType::UINT8:
+            case DType::INT32:
+            case DType::INT64:
+                return true;
+            case DType::BOOL:
+            case DType::FLOAT16:
+            case DType::FLOAT32:
+            case DType::FLOAT64:
+                return false;
+            default:
+                throw std::invalid_argument("Invalid data type");
+            }
+        }
+
+        /**
+         * @brief Returns `true` if @p type can represent negative values
+         *        (`INT8`, `INT32`, `INT64`, `FLOAT16`, `FLOAT32`, `FLOAT64`).
+         * @throws std::invalid_argument If @p type is not a valid @ref DType
+         * value.
+         */
+        [[nodiscard]] constexpr bool is_signed(DType type)
+        {
+            switch (type)
+            {
+            case DType::INT8:
+            case DType::INT32:
+            case DType::INT64:
+            case DType::FLOAT16:
+            case DType::FLOAT32:
+            case DType::FLOAT64:
+                return true;
+            case DType::BOOL:
+            case DType::UINT8:
+                return false;
+            default:
+                throw std::invalid_argument("Invalid data type");
+            }
+        }
+
+        /**
+         * @brief Returns `true` if @p type is an unsigned integer type
+         *        (`UINT8`).
+         * @throws std::invalid_argument If @p type is not a valid @ref DType
+         * value.
+         */
+        [[nodiscard]] constexpr bool is_unsigned(DType type)
+        {
+            switch (type)
+            {
+            case DType::UINT8:
+                return true;
+            case DType::BOOL:
+            case DType::INT8:
+            case DType::INT32:
+            case DType::INT64:
+            case DType::FLOAT16:
+            case DType::FLOAT32:
+            case DType::FLOAT64:
+                return false;
+            default:
+                throw std::invalid_argument("Invalid data type");
+            }
+        }
+
+        /**
+         * @brief Returns `true` if @p type is a floating-point type (`FLOAT16`,
+         *        `FLOAT32`, or `FLOAT64`).
+         * @throws std::invalid_argument If @p type is not a valid @ref DType
+         * value.
+         */
+        [[nodiscard]] constexpr bool is_floating_point(DType type)
+        {
+            switch (type)
+            {
+            case DType::FLOAT16:
+            case DType::FLOAT32:
+            case DType::FLOAT64:
+                return true;
+            case DType::BOOL:
+            case DType::INT8:
+            case DType::UINT8:
+            case DType::INT32:
+            case DType::INT64:
+                return false;
+            default:
+                throw std::invalid_argument("Invalid data type");
+            }
+        }
+
+        /**
+         * @brief Returns `true` if @p type is an integral or floating-point
+         *        type (everything except `BOOL`).
+         * @throws std::invalid_argument If @p type is not a valid @ref DType
+         * value.
+         */
+        [[nodiscard]] constexpr bool is_numeric(DType type)
+        {
+            return is_integral(type) || is_floating_point(type);
+        }
+
+        /**
+         * @brief Returns `true` if @p type is supported by @ref dispatch.
+         *
+         * Currently `FLOAT16` is valid but not yet supported.
+         * @throws std::invalid_argument If @p type is not a valid @ref DType
+         * value.
+         */
+        [[nodiscard]] constexpr bool is_supported(DType type)
+        {
+            switch (type)
+            {
+            case DType::BOOL:
+            case DType::INT8:
+            case DType::UINT8:
+            case DType::INT32:
+            case DType::INT64:
+            case DType::FLOAT32:
+            case DType::FLOAT64:
+                return true;
+            case DType::FLOAT16:
+                return false;
+            default:
+                throw std::invalid_argument("Invalid data type");
+            }
+        }
+
+        /**
+         * @brief Returns the common promoted @ref DType for two operand types.
+         *
+         * Promotion follows a PyTorch-style hierarchy:
+         * - `BOOL` promotes to the other operand's type.
+         * - Floating-point types always dominate integral types, keeping the
+         *   floating-point width (`INT64 + FLOAT32 -> FLOAT32`).
+         * - Within the same family, the wider type wins.
+         * - `UINT8 + INT8 -> INT32` (no `INT16` exists in @ref DType).
+         *
+         * The result is symmetric: `promote_types(a, b) == promote_types(b,
+         * a)`.
+         *
+         * @throws std::invalid_argument If either argument is not a valid
+         *         @ref DType value.
+         */
+        [[nodiscard]] constexpr DType promote_types(DType lhs, DType rhs)
+        {
+            // Check for bool first to throw if a type is invalid
+            const bool lhs_bool = is_boolean(lhs);
+            const bool rhs_bool = is_boolean(rhs);
+
+            if (lhs == rhs)
+                return lhs;
+            if (lhs_bool)
+                return rhs;
+            if (rhs_bool)
+                return lhs;
+
+            const bool lhs_float = is_floating_point(lhs);
+            const bool rhs_float = is_floating_point(rhs);
+            if (lhs_float && rhs_float)
+                return size(lhs) >= size(rhs) ? lhs : rhs;
+            if (lhs_float)
+                return lhs;
+            if (rhs_float)
+                return rhs;
+
+            if ((lhs == DType::UINT8 && rhs == DType::INT8) ||
+                (lhs == DType::INT8 && rhs == DType::UINT8))
+                return DType::INT32;
+
+            return size(lhs) >= size(rhs) ? lhs : rhs;
+        }
+
+        /**
+         * @brief Returns the common promoted @ref DType across a sequence of
+         *        operand types.
+         * @throws std::invalid_argument If @p dtypes is empty or contains an
+         *         invalid @ref DType value.
+         */
+        [[nodiscard]] constexpr DType
+        promote_types(std::span<const DType> dtypes)
+        {
+            if (dtypes.empty())
+                throw std::invalid_argument(
+                    "promote_types requires at least one dtype");
+
+            DType result = dtypes.front();
+            for (std::size_t i = 1; i < dtypes.size(); ++i)
+                result = promote_types(result, dtypes[i]);
+            return result;
+        }
+
+        /**
+         * @brief Returns `true` if casting @p from to @p to is a lossless,
+         *        same-or-wider kind-preserving conversion.
+         *
+         * Rejects floating-to-integer casts, narrowing conversions, and
+         * signed/unsigned mismatches (`UINT8 -> INT8`, `INT* -> UINT8`).
+         *
+         * @throws std::invalid_argument If either argument is not a valid
+         *         @ref DType value.
+         */
+        [[nodiscard]] constexpr bool is_safe_cast(DType from, DType to)
+        {
+            const bool from_bool = is_boolean(from);
+            const bool to_bool = is_boolean(to);
+
+            if (from == to)
+                return true;
+            if (from_bool)
+                return true;
+            if (to_bool)
+                return false;
+
+            const bool from_float = is_floating_point(from);
+            const bool to_float = is_floating_point(to);
+            if (from_float)
+                return to_float && size(from) <= size(to);
+            if (to_float)
+            {
+                if (from == DType::INT32)
+                    return to == DType::FLOAT64;
+                if (from == DType::INT64)
+                    return false;
+                return true;
+            }
+
+            if (from == DType::UINT8)
+                return to == DType::INT32 || to == DType::INT64;
+            if (to == DType::UINT8)
+                return false;
+
+            return size(from) <= size(to);
+        }
+
+        /**
+         * @brief Returns `true` if an explicit cast from @p from to @p to is
+         *        supported.
+         * @throws std::invalid_argument If either argument is not a valid
+         *         @ref DType value.
+         */
+        [[nodiscard]] constexpr bool can_cast(DType from, DType to)
+        {
+            return is_supported(from) && is_supported(to);
+        }
+
+        namespace detail
+        {
+            /**
+             * @brief Returns the output dtype for operations that require a
+             *        floating-point result (e.g. `div`, `mean`, `log`, `sqrt`).
+             *
+             * Preserves floating-point types and promotes `BOOL`/integral types
+             * to @ref DType::FLOAT32.
+             * @throws std::invalid_argument If @p type is not a valid
+             *         @ref DType value.
+             */
+            [[nodiscard]] constexpr DType float_result_type(DType type)
+            {
+                return is_floating_point(type) ? type : DType::FLOAT32;
+            }
+
+            /**
+             * @brief Returns the accumulation/output dtype for sum-like
+             *        reductions.
+             *
+             * Widens `BOOL` and integral types to @ref DType::INT64 to avoid
+             * overflow; preserves floating-point types.
+             * @throws std::invalid_argument If @p type is not a valid
+             *         @ref DType value.
+             */
+            [[nodiscard]] constexpr DType accumulation_type(DType type)
+            {
+                return is_floating_point(type) ? type : DType::INT64;
+            }
+        } // namespace detail
 
         /**
          * @brief Maps a data type to its corresponding C++ scalar type.
@@ -177,6 +488,95 @@ namespace lighter
             default:
                 throw std::invalid_argument("Invalid data type");
             }
+        }
+
+        /**
+         * @brief Invokes a templated callable for a supported floating-point
+         *        @ref DType (`FLOAT32` or `FLOAT64`).
+         * @throws std::invalid_argument If @p type is not a supported
+         *         floating-point type.
+         */
+        template <typename F>
+        decltype(auto) dispatch_floating(DType type, F&& function)
+        {
+            switch (type)
+            {
+            case DType::FLOAT32:
+                return std::forward<F>(function)
+                    .template operator()<type_of_t<DType::FLOAT32>>();
+            case DType::FLOAT64:
+                return std::forward<F>(function)
+                    .template operator()<type_of_t<DType::FLOAT64>>();
+            case DType::FLOAT16:
+                throw std::invalid_argument(
+                    "FLOAT16 dispatch is not supported yet");
+            case DType::BOOL:
+            case DType::INT8:
+            case DType::UINT8:
+            case DType::INT32:
+            case DType::INT64:
+                throw std::invalid_argument(
+                    "Expected a floating-point data type");
+            default:
+                throw std::invalid_argument("Invalid data type");
+            }
+        }
+
+        /**
+         * @brief Invokes a templated callable for a supported numeric
+         *        @ref DType (integral or floating-point, excluding `BOOL` and
+         *        `FLOAT16`).
+         * @throws std::invalid_argument If @p type is not a supported numeric
+         *         type.
+         */
+        template <typename F>
+        decltype(auto) dispatch_numeric(DType type, F&& function)
+        {
+            switch (type)
+            {
+            case DType::INT8:
+                return std::forward<F>(function)
+                    .template operator()<type_of_t<DType::INT8>>();
+            case DType::UINT8:
+                return std::forward<F>(function)
+                    .template operator()<type_of_t<DType::UINT8>>();
+            case DType::INT32:
+                return std::forward<F>(function)
+                    .template operator()<type_of_t<DType::INT32>>();
+            case DType::INT64:
+                return std::forward<F>(function)
+                    .template operator()<type_of_t<DType::INT64>>();
+            case DType::FLOAT32:
+                return std::forward<F>(function)
+                    .template operator()<type_of_t<DType::FLOAT32>>();
+            case DType::FLOAT64:
+                return std::forward<F>(function)
+                    .template operator()<type_of_t<DType::FLOAT64>>();
+            case DType::FLOAT16:
+                throw std::invalid_argument(
+                    "FLOAT16 dispatch is not supported yet");
+            case DType::BOOL:
+                throw std::invalid_argument("Expected a numeric data type");
+            default:
+                throw std::invalid_argument("Invalid data type");
+            }
+        }
+
+        /**
+         * @brief Invokes a templated callable `operator()<FirstT, SecondT>()`
+         *        for a pair of supported runtime @ref DType values.
+         * @throws std::invalid_argument If either argument is `FLOAT16` or
+         *         invalid.
+         */
+        template <typename F>
+        decltype(auto) dispatch_pair(DType first, DType second, F&& function)
+        {
+            return dispatch(first, [&]<typename FirstT>() {
+                return dispatch(second, [&]<typename SecondT>() {
+                    return std::forward<F>(function)
+                        .template operator()<FirstT, SecondT>();
+                });
+            });
         }
 
         /**
