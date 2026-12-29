@@ -1,45 +1,15 @@
-#include "autograd/autograd_tensor_access.hpp"
-#include "autograd/grad_mode.hpp"
 #include "autograd/nodes/unary.hpp"
 #include "operations/detail/unary_elementwise.hpp"
 #include "operations/functors/unary_functors.hpp"
+#include "operations/utils.hpp"
 
-#include <lighter/core/dtype.hpp>
 #include <lighter/operations/arithmetic.hpp>
-#include <lighter/operations/transfer.hpp>
 #include <memory>
-#include <optional>
-#include <utility>
 
 namespace lighter
 {
-    namespace
-    {
-        template <typename MakeNode>
-        void attach_unary_grad_fn(Tensor& result, const Tensor& input,
-                                  MakeNode make_node)
-        {
-            if (!autograd::detail::get_grad_enabled() || !input.requires_grad())
-                return;
-
-            auto grad_fn = make_node();
-            grad_fn->add_edge(
-                autograd::detail::AutogradTensorAccess::make_edge(input));
-            autograd::detail::AutogradTensorAccess::prepare_operation_result(
-                result, input, false, std::move(grad_fn));
-        }
-        template <typename Fn>
-        Tensor with_float_input(const Tensor& input, Fn&& fn)
-        {
-            const DType target =
-                dtype::detail::float_result_type(input.dtype());
-            std::optional<Tensor> cast_input;
-            if (input.dtype() != target)
-                cast_input.emplace(input.to(target));
-            const Tensor& promoted = cast_input ? *cast_input : input;
-            return std::forward<Fn>(fn)(promoted);
-        }
-    } // namespace
+    using ops::detail::attach_unary_grad_fn;
+    using ops::detail::with_float_input;
 
     // --- Elementary ---
 

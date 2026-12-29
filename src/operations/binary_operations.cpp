@@ -1,9 +1,8 @@
-#include "autograd/autograd_tensor_access.hpp"
-#include "autograd/grad_mode.hpp"
 #include "autograd/nodes/binary.hpp"
 #include "operations/detail/add_into_view.hpp"
 #include "operations/detail/binary_elementwise.hpp"
 #include "operations/functors/binary_functors.hpp"
+#include "operations/utils.hpp"
 
 #include <format>
 #include <lighter/autograd/no_grad.hpp>
@@ -20,40 +19,8 @@ namespace lighter
 {
     namespace
     {
-        template <typename MakeNode>
-        void attach_binary_grad_fn(Tensor& result, const Tensor& lhs,
-                                   const Tensor& rhs, MakeNode make_node)
-        {
-            if (!autograd::detail::get_grad_enabled() ||
-                (!lhs.requires_grad() && !rhs.requires_grad()))
-                return;
-
-            auto grad_fn = make_node();
-            grad_fn->add_edge(
-                autograd::detail::AutogradTensorAccess::make_edge(lhs));
-            grad_fn->add_edge(
-                autograd::detail::AutogradTensorAccess::make_edge(rhs));
-
-            const Tensor& tracked_input = lhs.requires_grad() ? lhs : rhs;
-            autograd::detail::AutogradTensorAccess::prepare_operation_result(
-                result, tracked_input, false, std::move(grad_fn));
-        }
-
-        template <typename Fn>
-        Tensor with_promoted_binary(const Tensor& lhs, const Tensor& rhs,
-                                    DType target_dtype, Fn&& fn)
-        {
-            std::optional<Tensor> lhs_cast;
-            std::optional<Tensor> rhs_cast;
-            if (lhs.dtype() != target_dtype)
-                lhs_cast.emplace(lhs.to(target_dtype));
-            if (rhs.dtype() != target_dtype)
-                rhs_cast.emplace(rhs.to(target_dtype));
-
-            const Tensor& lhs_p = lhs_cast ? *lhs_cast : lhs;
-            const Tensor& rhs_p = rhs_cast ? *rhs_cast : rhs;
-            return std::forward<Fn>(fn)(lhs_p, rhs_p);
-        }
+        using ops::detail::attach_binary_grad_fn;
+        using ops::detail::with_promoted_binary;
 
         template <typename Op>
         Tensor binary_comparison(const Tensor& lhs, const Tensor& rhs, Op op)

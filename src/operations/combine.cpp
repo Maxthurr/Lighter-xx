@@ -1,11 +1,10 @@
 #include "autograd/nodes/combine.hpp"
 
-#include "autograd/autograd_tensor_access.hpp"
-#include "autograd/grad_mode.hpp"
 #include "backends/cpu/operations/combine.hpp"
 #if defined(LIGHTER_ENABLE_CUDA)
 #include "backends/cuda/operations/combine.cuh"
 #endif
+#include "operations/utils.hpp"
 
 #include <cstddef>
 #include <format>
@@ -34,16 +33,7 @@ namespace lighter
             bool any_requires_grad;
         };
 
-        std::size_t normalize_dim(std::ptrdiff_t dim, std::size_t rank,
-                                  const char* op_name)
-        {
-            const auto signed_rank = static_cast<std::ptrdiff_t>(rank);
-            if (dim < -signed_rank || dim >= signed_rank)
-                throw std::invalid_argument(std::format(
-                    "{} dim {} is out of range for tensor of rank {}", op_name,
-                    dim, rank));
-            return static_cast<std::size_t>(dim < 0 ? dim + signed_rank : dim);
-        }
+        using ops::detail::normalize_dim;
 
         CatPlan make_cat_plan(const std::vector<Tensor>& tensors,
                               std::ptrdiff_t dim)
@@ -161,22 +151,13 @@ namespace lighter
                                 const std::vector<Tensor>& tensors,
                                 CatPlan& plan)
         {
-            if (!autograd::detail::get_grad_enabled() ||
-                !plan.any_requires_grad)
+            if (!plan.any_requires_grad)
                 return;
 
-            auto grad_fn = std::make_shared<autograd::detail::CatBackward>(
-                plan.cat_dim, std::move(plan.dim_sizes));
-            const Tensor* tracked = nullptr;
-            for (const auto& t : tensors)
-            {
-                if (!tracked && t.requires_grad())
-                    tracked = &t;
-                grad_fn->add_edge(
-                    autograd::detail::AutogradTensorAccess::make_edge(t));
-            }
-            autograd::detail::AutogradTensorAccess::prepare_operation_result(
-                result, *tracked, false, std::move(grad_fn));
+            ops::detail::attach_multi_grad_fn(result, tensors, [&] {
+                return std::make_shared<autograd::detail::CatBackward>(
+                    plan.cat_dim, std::move(plan.dim_sizes));
+            });
         }
     } // namespace
 

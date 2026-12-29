@@ -1,7 +1,5 @@
 #include "autograd/nodes/linalg.hpp"
 
-#include "autograd/autograd_tensor_access.hpp"
-#include "autograd/grad_mode.hpp"
 #include "backends/cpu/operations/matmul.hpp"
 #if defined(LIGHTER_ENABLE_CUDA)
 #include "backends/cuda/operations/matmul.cuh"
@@ -10,6 +8,7 @@
 #include "core/offset_calculator/offset_calculator.hpp"
 #include "memory/strided_copy.hpp"
 #include "operations/detail/pre_op.hpp"
+#include "operations/utils.hpp"
 
 #include <cstddef>
 #include <format>
@@ -124,25 +123,6 @@ namespace lighter
                 }
             });
         }
-
-        void attach_matmul_grad_fn(Tensor& result, const Tensor& lhs,
-                                   const Tensor& rhs)
-        {
-            if (!autograd::detail::get_grad_enabled() ||
-                (!lhs.requires_grad() && !rhs.requires_grad()))
-                return;
-
-            auto grad_fn =
-                std::make_shared<autograd::detail::MatmulBackward>(lhs, rhs);
-            grad_fn->add_edge(
-                autograd::detail::AutogradTensorAccess::make_edge(lhs));
-            grad_fn->add_edge(
-                autograd::detail::AutogradTensorAccess::make_edge(rhs));
-
-            const Tensor& tracked_input = lhs.requires_grad() ? lhs : rhs;
-            autograd::detail::AutogradTensorAccess::prepare_operation_result(
-                result, tracked_input, false, std::move(grad_fn));
-        }
     } // namespace
 
     Tensor matmul(const Tensor& lhs, const Tensor& rhs)
@@ -162,7 +142,10 @@ namespace lighter
         Tensor result =
             Tensor::empty(plan.out_shape, lhs.dtype(), lhs.device());
         dispatch_batched_matmul(lhs_c, rhs_c, result, plan);
-        attach_matmul_grad_fn(result, lhs, rhs);
+
+        ops::detail::attach_binary_grad_fn(result, lhs, rhs, [&] {
+            return std::make_shared<autograd::detail::MatmulBackward>(lhs, rhs);
+        });
 
         return result;
     }

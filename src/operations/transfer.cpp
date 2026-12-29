@@ -1,7 +1,5 @@
 #include "autograd/nodes/transfer.hpp"
 
-#include "autograd/autograd_tensor_access.hpp"
-#include "autograd/grad_mode.hpp"
 #include "backends/cpu/operations/cast.hpp"
 #if defined(LIGHTER_ENABLE_CUDA)
 #include "backends/cuda/operations/cast.cuh"
@@ -9,6 +7,7 @@
 #include "core/offset_calculator/offset_calculator.hpp"
 #include "memory/data_transfer.hpp"
 #include "memory/strided_copy.hpp"
+#include "operations/utils.hpp"
 
 #include <cstddef>
 #include <lighter/autograd/no_grad.hpp>
@@ -16,26 +15,10 @@
 #include <lighter/operations/transfer.hpp>
 #include <memory>
 #include <stdexcept>
-#include <utility>
 
 namespace lighter
 {
-    namespace
-    {
-        template <typename MakeNode>
-        void attach_transfer_grad_fn(Tensor& result, const Tensor& input,
-                                     MakeNode make_node)
-        {
-            if (!autograd::detail::get_grad_enabled() || !input.requires_grad())
-                return;
-
-            auto grad_fn = make_node();
-            grad_fn->add_edge(
-                autograd::detail::AutogradTensorAccess::make_edge(input));
-            autograd::detail::AutogradTensorAccess::prepare_operation_result(
-                result, input, false, std::move(grad_fn));
-        }
-    } // namespace
+    using ops::detail::attach_unary_grad_fn;
 
     Tensor copy(const Tensor& input)
     {
@@ -58,7 +41,7 @@ namespace lighter
             }
         }
 
-        attach_transfer_grad_fn(result, input, [] {
+        attach_unary_grad_fn(result, input, [] {
             return std::make_shared<autograd::detail::CopyBackward>();
         });
         return result;
@@ -93,7 +76,7 @@ namespace lighter
             }
         }
 
-        attach_transfer_grad_fn(result, input, [&] {
+        attach_unary_grad_fn(result, input, [&] {
             return std::make_shared<autograd::detail::ToBackward>(
                 input.device(), input.dtype());
         });
@@ -151,7 +134,7 @@ namespace lighter
         Tensor result = Tensor::empty(input.shape(), dtype, input.device());
         dispatch_cast(input, result);
 
-        attach_transfer_grad_fn(result, input, [&] {
+        attach_unary_grad_fn(result, input, [&] {
             return std::make_shared<autograd::detail::ToBackward>(
                 input.device(), input.dtype());
         });
@@ -184,7 +167,7 @@ namespace lighter
             return to(to(input, device), dtype);
         }();
 
-        attach_transfer_grad_fn(result, input, [&] {
+        attach_unary_grad_fn(result, input, [&] {
             return std::make_shared<autograd::detail::ToBackward>(
                 input.device(), input.dtype());
         });

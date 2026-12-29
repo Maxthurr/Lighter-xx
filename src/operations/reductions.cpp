@@ -1,5 +1,3 @@
-#include "autograd/autograd_tensor_access.hpp"
-#include "autograd/grad_mode.hpp"
 #include "autograd/nodes/reduction.hpp"
 #include "backends/cpu/operations/reduction.hpp"
 #if defined(LIGHTER_ENABLE_CUDA)
@@ -11,6 +9,7 @@
 #include "operations/detail/binary_elementwise.hpp"
 #include "operations/functors/binary_functors.hpp"
 #include "operations/functors/reduction_functors.hpp"
+#include "operations/utils.hpp"
 
 #include <cstddef>
 #include <lighter/autograd/no_grad.hpp>
@@ -35,17 +34,10 @@ namespace lighter
                               const std::vector<std::ptrdiff_t>& dims)
         {
             std::vector<bool> is_reduced(ndim, false);
-            const auto signed_ndim = static_cast<std::ptrdiff_t>(ndim);
-
             for (std::ptrdiff_t raw_dim : dims)
             {
-                std::ptrdiff_t dim =
-                    raw_dim < 0 ? raw_dim + signed_ndim : raw_dim;
-                if (dim < 0 || dim >= signed_ndim)
-                    throw std::invalid_argument(
-                        "Reduction dimension out of range");
-
-                const auto idx = static_cast<std::size_t>(dim);
+                const std::size_t idx =
+                    ops::detail::normalize_dim(raw_dim, ndim, "Reduction");
                 if (is_reduced[idx])
                     throw std::invalid_argument(
                         "Duplicate dimension in reduction");
@@ -57,15 +49,10 @@ namespace lighter
         void attach_sum_grad_fn(Tensor& result, const Tensor& input,
                                 std::vector<std::size_t> unsqueeze_dims)
         {
-            if (!autograd::detail::get_grad_enabled() || !input.requires_grad())
-                return;
-
-            auto grad_fn = std::make_shared<autograd::detail::SumBackward>(
-                input.shape(), std::move(unsqueeze_dims));
-            grad_fn->add_edge(
-                autograd::detail::AutogradTensorAccess::make_edge(input));
-            autograd::detail::AutogradTensorAccess::prepare_operation_result(
-                result, input, false, std::move(grad_fn));
+            ops::detail::attach_unary_grad_fn(result, input, [&] {
+                return std::make_shared<autograd::detail::SumBackward>(
+                    input.shape(), std::move(unsqueeze_dims));
+            });
         }
 
         struct ReductionPlan
@@ -136,15 +123,10 @@ namespace lighter
                                      std::vector<std::ptrdiff_t> dims,
                                      std::vector<std::size_t> unsqueeze_dims)
         {
-            if (!autograd::detail::get_grad_enabled() || !input.requires_grad())
-                return;
-
-            auto grad_fn = std::make_shared<Node>(input, std::move(dims),
-                                                  std::move(unsqueeze_dims));
-            grad_fn->add_edge(
-                autograd::detail::AutogradTensorAccess::make_edge(input));
-            autograd::detail::AutogradTensorAccess::prepare_operation_result(
-                result, input, false, std::move(grad_fn));
+            ops::detail::attach_unary_grad_fn(result, input, [&] {
+                return std::make_shared<Node>(input, std::move(dims),
+                                              std::move(unsqueeze_dims));
+            });
         }
 
         // Extracts output strides corresponding to non-reduced axes,
@@ -177,12 +159,7 @@ namespace lighter
         std::size_t normalize_single_dim(std::size_t ndim,
                                          std::ptrdiff_t raw_dim)
         {
-            const auto signed_ndim = static_cast<std::ptrdiff_t>(ndim);
-            const std::ptrdiff_t dim =
-                raw_dim < 0 ? raw_dim + signed_ndim : raw_dim;
-            if (dim < 0 || dim >= signed_ndim)
-                throw std::invalid_argument("Reduction dimension out of range");
-            return static_cast<std::size_t>(dim);
+            return ops::detail::normalize_dim(raw_dim, ndim, "Reduction");
         }
 
         // Attaches a MaxDimBackward / MinDimBackward node storing the winning
@@ -192,15 +169,10 @@ namespace lighter
                                          const Tensor& indices, std::size_t dim,
                                          bool keepdim)
         {
-            if (!autograd::detail::get_grad_enabled() || !input.requires_grad())
-                return;
-
-            auto grad_fn = std::make_shared<BackwardNode>(
-                indices, input.shape(), dim, keepdim);
-            grad_fn->add_edge(
-                autograd::detail::AutogradTensorAccess::make_edge(input));
-            autograd::detail::AutogradTensorAccess::prepare_operation_result(
-                values, input, false, std::move(grad_fn));
+            ops::detail::attach_unary_grad_fn(values, input, [&] {
+                return std::make_shared<BackwardNode>(indices, input.shape(),
+                                                      dim, keepdim);
+            });
         }
 
         // Computes offset calculators and launches CPU/CUDA generic reduce.

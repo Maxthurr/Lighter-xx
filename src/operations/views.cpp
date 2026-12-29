@@ -9,6 +9,7 @@
 #include "autograd/autograd_tensor_access.hpp"
 #include "autograd/grad_mode.hpp"
 #include "memory/strided_copy.hpp"
+#include "operations/utils.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -74,35 +75,7 @@ namespace lighter
 
     namespace
     {
-        /**
-         * @brief Attaches a single-input autograd backward node to @p result
-         *        when gradient tracking is active.
-         *
-         * Returns immediately without invoking @p make_node if grad mode is
-         * disabled or if `!input.requires_grad()`.
-         *
-         * @tparam MakeNode Zero-argument callable returning a
-         *         `std::shared_ptr` to an `AutogradNode` subclass.
-         * @param result Operation output tensor to attach `grad_fn` to.
-         * @param input Forward input tensor whose edge is added at index `0`.
-         * @param make_node Factory invoked lazily only when tracking is needed.
-         *
-         * @note Calls `AutogradTensorAccess::prepare_operation_result()` with
-         *       `is_view = false` when recording the node on @p result.
-         */
-        template <typename MakeNode>
-        void attach_unary_grad_fn(Tensor& result, const Tensor& input,
-                                  MakeNode make_node)
-        {
-            if (!autograd::detail::get_grad_enabled() || !input.requires_grad())
-                return;
-
-            auto grad_fn = make_node();
-            grad_fn->add_edge(
-                autograd::detail::AutogradTensorAccess::make_edge(input));
-            autograd::detail::AutogradTensorAccess::prepare_operation_result(
-                result, input, false, std::move(grad_fn));
-        }
+        using ops::detail::attach_unary_grad_fn;
 
         /**
          * @brief Multiplies two signed offsets while rejecting
