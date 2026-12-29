@@ -9,6 +9,7 @@
 #include <lighter/operations/arithmetic.hpp>
 #include <lighter/operations/combine.hpp>
 #include <lighter/operations/comparison.hpp>
+#include <lighter/operations/indexing.hpp>
 #include <lighter/operations/linalg.hpp>
 #include <lighter/operations/random.hpp>
 #include <lighter/operations/reductions.hpp>

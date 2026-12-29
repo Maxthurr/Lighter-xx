@@ -125,6 +125,7 @@ add_library(lighter_operations OBJECT
     src/operations/activations.cpp
     src/operations/binary_operations.cpp
     src/operations/combine.cpp
+    src/operations/indexing.cpp
     src/operations/linalg.cpp
     src/operations/random.cpp
     src/operations/reductions.cpp
@@ -228,6 +229,7 @@ if (LIGHTER_ENABLE_CUDA)
         src/operations/activations.cpp
         src/operations/binary_operations.cpp
         src/operations/combine.cpp
+        src/operations/indexing.cpp
         src/operations/linalg.cpp
         src/operations/reductions.cpp
         src/operations/transfer.cpp
