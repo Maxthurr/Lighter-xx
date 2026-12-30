@@ -98,7 +98,8 @@ namespace lighter::nn
         auto ptr = std::make_shared<Tensor>(std::move(tensor));
         if (!state_dict_.insert(name, ptr))
             throw std::invalid_argument(std::format(
-                "A parameter with key '{}' already exists in this module",
+                "Module::register_parameter: a parameter with key '{}' already "
+                "exists in this module",
                 name));
 
         return ptr;

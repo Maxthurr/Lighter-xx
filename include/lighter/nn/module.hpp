@@ -158,11 +158,14 @@ namespace lighter::nn
         {
             if (!module)
                 throw std::invalid_argument(std::format(
-                    "Cannot register null module with name '{}'", name));
+                    "Module::register_module: cannot register null module with "
+                    "name '{}'",
+                    name));
 
             if (!modules_.insert(name, module))
                 throw std::invalid_argument(std::format(
-                    "A module with name '{}' already exists in this module",
+                    "Module::register_module: a module with name '{}' already "
+                    "exists in this module",
                     name));
 
             return module;

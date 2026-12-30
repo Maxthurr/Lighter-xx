@@ -54,7 +54,7 @@ namespace lighter
                 {
                     if (size > std::numeric_limits<std::size_t>::max() / dim)
                         throw std::overflow_error(
-                            "Tensor element count overflows size_t.");
+                            "Tensor: element count overflows size_t.");
 
                     size *= dim;
                 }
@@ -63,7 +63,7 @@ namespace lighter
             if (size > static_cast<std::size_t>(
                            std::numeric_limits<std::ptrdiff_t>::max()))
                 throw std::overflow_error(
-                    "Tensor element count exceeds ptrdiff_t range.");
+                    "Tensor: element count exceeds ptrdiff_t range.");
 
             std::vector<std::ptrdiff_t> strides(shape.size(), 1);
             std::ptrdiff_t stride = 1;
@@ -74,14 +74,14 @@ namespace lighter
                     static_cast<std::size_t>(
                         std::numeric_limits<std::ptrdiff_t>::max()))
                     throw std::overflow_error(
-                        "Tensor dimension exceeds ptrdiff_t range.");
+                        "Tensor: dimension exceeds ptrdiff_t range.");
 
                 strides[axis] = stride;
                 const auto dimension = static_cast<std::ptrdiff_t>(shape[axis]);
                 if (dimension != 0 &&
                     stride >
                         std::numeric_limits<std::ptrdiff_t>::max() / dimension)
-                    throw std::overflow_error("Tensor stride overflows.");
+                    throw std::overflow_error("Tensor: stride overflows.");
 
                 stride *= dimension;
             }
@@ -94,7 +94,8 @@ namespace lighter
         {
             const std::size_t itemsize = lighter::dtype::size(dtype);
             if (size > std::numeric_limits<std::size_t>::max() / itemsize)
-                throw std::overflow_error("Tensor byte size overflows size_t.");
+                throw std::overflow_error(
+                    "Tensor: byte size overflows size_t.");
 
             return size * itemsize;
         }
@@ -190,10 +191,12 @@ namespace lighter
     {
         if (size() != 1)
             throw std::invalid_argument(
-                "Implicit gradient requires a single-element tensor");
+                "Tensor::backward: implicit gradient requires a "
+                "single-element tensor");
 
         if (!requires_grad())
-            throw std::runtime_error("Tensor does not require gradients");
+            throw std::runtime_error(
+                "Tensor::backward: tensor does not require gradients");
 
         Tensor gradient = Tensor::ones_like(*this);
         auto& meta = ensure_autograd_meta();
@@ -208,17 +211,19 @@ namespace lighter
     void Tensor::backward(const Tensor& gradient)
     {
         if (!requires_grad())
-            throw std::runtime_error("This tensor does not require gradients");
+            throw std::runtime_error(
+                "Tensor::backward: this tensor does not require gradients");
 
         if (shape() != gradient.shape())
             throw std::invalid_argument(
-                "Gradient does not match the tensor's shape");
+                "Tensor::backward: gradient does not match the tensor's shape");
         if (dtype() != gradient.dtype())
             throw std::invalid_argument(
-                "Gradient does not match the tensor's dtype");
+                "Tensor::backward: gradient does not match the tensor's dtype");
         if (device() != gradient.device())
             throw std::invalid_argument(
-                "Gradient does not match the tensor's device");
+                "Tensor::backward: gradient does not match the tensor's "
+                "device");
 
         auto& meta = ensure_autograd_meta();
         auto root = meta.grad_fn;
@@ -262,7 +267,7 @@ namespace lighter
     {
         if (metadata_.size != 1)
             throw std::invalid_argument(
-                "Tensor must have exactly one element to call item().");
+                "Tensor::item: tensor must have exactly one element.");
 
         return dtype::dispatch(dtype_, [&]<typename T>() -> Scalar {
             T value{};

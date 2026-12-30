@@ -53,7 +53,7 @@ namespace lighter
             case DType::FLOAT64:
                 return 8;
             default:
-                throw std::invalid_argument("Invalid data type");
+                throw std::invalid_argument("dtype::size: Invalid data type");
             }
         }
 
@@ -83,7 +83,7 @@ namespace lighter
             case DType::FLOAT64:
                 return "float64";
             default:
-                throw std::invalid_argument("Invalid data type");
+                throw std::invalid_argument("dtype::name: Invalid data type");
             }
         }
 
@@ -107,7 +107,8 @@ namespace lighter
             case DType::FLOAT64:
                 return false;
             default:
-                throw std::invalid_argument("Invalid data type");
+                throw std::invalid_argument(
+                    "dtype::is_boolean: Invalid data type");
             }
         }
 
@@ -132,7 +133,8 @@ namespace lighter
             case DType::FLOAT64:
                 return false;
             default:
-                throw std::invalid_argument("Invalid data type");
+                throw std::invalid_argument(
+                    "dtype::is_integral: Invalid data type");
             }
         }
 
@@ -157,7 +159,8 @@ namespace lighter
             case DType::UINT8:
                 return false;
             default:
-                throw std::invalid_argument("Invalid data type");
+                throw std::invalid_argument(
+                    "dtype::is_signed: Invalid data type");
             }
         }
 
@@ -182,7 +185,8 @@ namespace lighter
             case DType::FLOAT64:
                 return false;
             default:
-                throw std::invalid_argument("Invalid data type");
+                throw std::invalid_argument(
+                    "dtype::is_unsigned: Invalid data type");
             }
         }
 
@@ -207,7 +211,8 @@ namespace lighter
             case DType::INT64:
                 return false;
             default:
-                throw std::invalid_argument("Invalid data type");
+                throw std::invalid_argument(
+                    "dtype::is_floating_point: Invalid data type");
             }
         }
 
@@ -232,7 +237,8 @@ namespace lighter
             case DType::BOOL:
                 return false;
             default:
-                throw std::invalid_argument("Invalid data type");
+                throw std::invalid_argument(
+                    "dtype::is_numeric: Invalid data type");
             }
         }
 
@@ -258,7 +264,8 @@ namespace lighter
             case DType::FLOAT16:
                 return false;
             default:
-                throw std::invalid_argument("Invalid data type");
+                throw std::invalid_argument(
+                    "dtype::is_supported: Invalid data type");
             }
         }
 
@@ -268,7 +275,8 @@ namespace lighter
             {
                 const auto index = static_cast<std::size_t>(type);
                 if (index > static_cast<std::size_t>(DType::FLOAT64))
-                    throw std::invalid_argument("Invalid data type");
+                    throw std::invalid_argument(
+                        "dtype::detail::to_index: Invalid data type");
                 return index;
             }
         } // namespace detail
@@ -329,7 +337,7 @@ namespace lighter
         {
             if (dtypes.empty())
                 throw std::invalid_argument(
-                    "promote_types requires at least one dtype");
+                    "dtype::promote_types: requires at least one dtype");
 
             DType result = dtypes.front();
             for (std::size_t i = 1; i < dtypes.size(); ++i)
@@ -522,7 +530,7 @@ namespace lighter
                     .template operator()<type_of_t<DType::INT64>>();
             case DType::FLOAT16:
                 throw std::invalid_argument(
-                    "FLOAT16 dispatch is not supported yet");
+                    "dtype::dispatch: FLOAT16 dispatch is not supported yet");
             case DType::FLOAT32:
                 return std::forward<F>(function)
                     .template operator()<type_of_t<DType::FLOAT32>>();
@@ -530,7 +538,8 @@ namespace lighter
                 return std::forward<F>(function)
                     .template operator()<type_of_t<DType::FLOAT64>>();
             default:
-                throw std::invalid_argument("Invalid data type");
+                throw std::invalid_argument(
+                    "dtype::dispatch: Invalid data type");
             }
         }
 
@@ -553,16 +562,19 @@ namespace lighter
                     .template operator()<type_of_t<DType::FLOAT64>>();
             case DType::FLOAT16:
                 throw std::invalid_argument(
-                    "FLOAT16 dispatch is not supported yet");
+                    "dtype::dispatch_floating: FLOAT16 dispatch is not "
+                    "supported yet");
             case DType::BOOL:
             case DType::INT8:
             case DType::UINT8:
             case DType::INT32:
             case DType::INT64:
                 throw std::invalid_argument(
-                    "Expected a floating-point data type");
+                    "dtype::dispatch_floating: Expected a floating-point data "
+                    "type");
             default:
-                throw std::invalid_argument("Invalid data type");
+                throw std::invalid_argument(
+                    "dtype::dispatch_floating: Invalid data type");
             }
         }
 
@@ -598,11 +610,14 @@ namespace lighter
                     .template operator()<type_of_t<DType::FLOAT64>>();
             case DType::FLOAT16:
                 throw std::invalid_argument(
-                    "FLOAT16 dispatch is not supported yet");
+                    "dtype::dispatch_numeric: FLOAT16 dispatch is not "
+                    "supported yet");
             case DType::BOOL:
-                throw std::invalid_argument("Expected a numeric data type");
+                throw std::invalid_argument(
+                    "dtype::dispatch_numeric: Expected a numeric data type");
             default:
-                throw std::invalid_argument("Invalid data type");
+                throw std::invalid_argument(
+                    "dtype::dispatch_numeric: Invalid data type");
             }
         }
 

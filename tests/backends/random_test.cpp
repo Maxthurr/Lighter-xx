@@ -25,10 +25,9 @@ namespace
 
     std::size_t hamming_distance(Uint32x4 a, Uint32x4 b)
     {
-        return static_cast<std::size_t>(std::popcount(a.x ^ b.x) +
-                                        std::popcount(a.y ^ b.y) +
-                                        std::popcount(a.z ^ b.z) +
-                                        std::popcount(a.w ^ b.w));
+        return static_cast<std::size_t>(
+            std::popcount(a.x ^ b.x) + std::popcount(a.y ^ b.y) +
+            std::popcount(a.z ^ b.z) + std::popcount(a.w ^ b.w));
     }
 
     Uint32x4 flip_bit(Uint32x4 ctr, std::size_t bit)
@@ -112,8 +111,8 @@ TEST(PhiloxRandomTest, PassesAvalancheCheck)
         const Uint32x4 ref = philox4x32_10(ctr, base_key);
         for (std::size_t bit = 0; bit < 128; ++bit)
         {
-            ctr_total_flips +=
-                hamming_distance(ref, philox4x32_10(flip_bit(ctr, bit), base_key));
+            ctr_total_flips += hamming_distance(
+                ref, philox4x32_10(flip_bit(ctr, bit), base_key));
             ++ctr_tests;
         }
     }
@@ -295,10 +294,10 @@ TEST(PhiloxRandomTest, BoxMullerFloatAndDoubleAreStandardNormal)
         for (std::size_t b = 0; b < k_blocks; ++b)
         {
             const Uint32x4 r = philox4x32_10(make_counter(b), key);
-            const auto p0 = box_muller(uniform_open_float(r.x),
-                                       uniform_float(r.y));
-            const auto p1 = box_muller(uniform_open_float(r.z),
-                                       uniform_float(r.w));
+            const auto p0 =
+                box_muller(uniform_open_float(r.x), uniform_float(r.y));
+            const auto p1 =
+                box_muller(uniform_open_float(r.z), uniform_float(r.w));
 
             for (const auto& p : {p0, p1})
             {

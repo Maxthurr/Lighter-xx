@@ -13,13 +13,15 @@ namespace lighter::autograd::detail
     Gradients AccumulateGrad::backward(const Gradients& grad_outputs)
     {
         if (grad_outputs.size() != 1)
-            throw std::invalid_argument(
-                std::format("Expected 1 element for grad_outputs but got {}",
-                            grad_outputs.size()));
+            throw std::invalid_argument(std::format(
+                "AccumulateGrad::apply: expected 1 element for grad_outputs "
+                "but got {}",
+                grad_outputs.size()));
 
         auto& meta = state_->meta;
         if (!meta)
-            throw std::logic_error("Tensor metadata should not be null");
+            throw std::logic_error(
+                "AccumulateGrad::apply: tensor metadata should not be null");
 
         if (!meta->requires_grad)
             return {};

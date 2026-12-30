@@ -165,7 +165,7 @@ namespace lighter::random::cpu
             return;
         default:
             throw std::invalid_argument(
-                "uniform_ only supports FLOAT32 and FLOAT64 tensors");
+                "uniform_: only supports FLOAT32 and FLOAT64 tensors");
         }
     }
 
@@ -188,7 +188,7 @@ namespace lighter::random::cpu
             return;
         default:
             throw std::invalid_argument(
-                "normal_ only supports FLOAT32 and FLOAT64 tensors");
+                "normal_: only supports FLOAT32 and FLOAT64 tensors");
         }
     }
 } // namespace lighter::random::cpu

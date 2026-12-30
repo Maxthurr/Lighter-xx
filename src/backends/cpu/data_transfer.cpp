@@ -12,7 +12,8 @@ namespace lighter::memory
             return;
 
         if (src_device != Device::CPU || dst_device != Device::CPU)
-            throw std::runtime_error("CUDA support is not enabled");
+            throw std::runtime_error(
+                "cpu::copy_memory: CUDA support is not enabled");
 
         std::memcpy(dst, src, size);
     }

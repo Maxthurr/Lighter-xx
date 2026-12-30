@@ -7,7 +7,8 @@ namespace lighter::nn
     {
         if (layers_.empty())
             throw std::logic_error(
-                "Cannot call forward on an empty Sequential module");
+                "Sequential::forward: cannot call forward on an empty "
+                "Sequential module");
 
         Tensor current = input;
         for (const auto& layer : layers_)

@@ -84,21 +84,22 @@ namespace lighter
         {
             if (autograd::detail::get_grad_enabled() && self.requires_grad() &&
                 self.is_leaf())
-                throw std::runtime_error("A leaf tensor that requires "
-                                         "gradients cannot be modified in "
-                                         "place");
+                throw std::runtime_error(std::format(
+                    "In-place {}: a leaf tensor that requires gradients cannot "
+                    "be modified in place",
+                    op_name));
 
             detail::check_device(self, other);
             if (!self.is_contiguous())
                 throw std::logic_error(std::format(
-                    "In-place {} requires a contiguous tensor", op_name));
+                    "In-place {}: requires a contiguous tensor", op_name));
 
             std::optional<Tensor> cast_rhs;
             if (other.dtype() != self.dtype())
             {
                 if (!dtype::is_safe_cast(other.dtype(), self.dtype()))
                     throw std::invalid_argument(std::format(
-                        "In-place {} cannot safely cast '{}' to '{}'", op_name,
+                        "In-place {}: cannot safely cast '{}' to '{}'", op_name,
                         dtype::name(other.dtype()), dtype::name(self.dtype())));
                 NoGrad guard;
                 cast_rhs.emplace(other.to(self.dtype()));
@@ -109,7 +110,7 @@ namespace lighter
                 self.shape(), self.strides(), rhs.shape(), rhs.strides());
             if (broadcast.output_shape != self.shape())
                 throw std::invalid_argument(std::format(
-                    "In-place {} output shape does not match tensor shape",
+                    "In-place {}: output shape does not match tensor shape",
                     op_name));
 
             detail::binary_elementwise_into(self, rhs, self, broadcast, op);

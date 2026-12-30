@@ -100,8 +100,8 @@ namespace lighter
             {
                 if (!std::in_range<std::ptrdiff_t>(index))
                     throw std::out_of_range(
-                        std::format("Tensor index {} cannot be represented as "
-                                    "ptrdiff_t.",
+                        std::format("Tensor::operator[]: index {} cannot be "
+                                    "represented as ptrdiff_t.",
                                     index));
 
                 return static_cast<std::ptrdiff_t>(index);
@@ -167,8 +167,8 @@ namespace lighter
     {
         if (size() != data.size())
             throw std::invalid_argument(
-                std::format("Data size does not match given shape, expected {} "
-                            "but got {} elements",
+                std::format("Tensor::Tensor: data size does not match given "
+                            "shape, expected {} but got {} elements",
                             size(), data.size()));
 
         vector_to_storage(data, [this](const void* source) {
@@ -228,8 +228,8 @@ namespace lighter
     {
         if (dtype_ != dtype::dtype_of_v<ItemType>)
             throw std::invalid_argument(std::format(
-                "Requested type '{}' does not match the tensor's "
-                "dtype '{}'",
+                "Tensor::to_vector: requested type '{}' does not match the "
+                "tensor's dtype '{}'",
                 dtype::name(dtype_), dtype::name(dtype::dtype_of_v<ItemType>)));
 
         if (metadata_.size == 0)

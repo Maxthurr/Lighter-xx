@@ -50,7 +50,7 @@ namespace lighter
                 return random::elements_per_block<double>();
             default:
                 throw std::invalid_argument(std::format(
-                    "{} only supports FLOAT32 and FLOAT64 tensors", op_name));
+                    "{}: only supports FLOAT32 and FLOAT64 tensors", op_name));
             }
         }
 
@@ -58,13 +58,14 @@ namespace lighter
         {
             if (autograd::detail::get_grad_enabled() &&
                 tensor.requires_grad() && tensor.is_leaf())
-                throw std::runtime_error(
-                    "A leaf tensor that requires gradients cannot be modified "
-                    "in place");
+                throw std::runtime_error(std::format(
+                    "{}: a leaf tensor that requires gradients cannot be "
+                    "modified in place",
+                    op_name));
 
             if (!tensor.is_contiguous())
-                throw std::logic_error(std::format(
-                    "In-place {} requires a contiguous tensor", op_name));
+                throw std::logic_error(
+                    std::format("{}: requires a contiguous tensor", op_name));
         }
         template <typename FillCpu, typename FillCuda>
         Tensor& fill_random_inplace(Tensor& tensor, const char* op_name,
@@ -97,10 +98,10 @@ namespace lighter
                 break;
 #else
                 throw std::invalid_argument(
-                    "CUDA is not available in this Lighter++ version");
+                    "random: CUDA is not available in this Lighter++ version");
 #endif
             default:
-                throw std::invalid_argument("Invalid device");
+                throw std::invalid_argument("random: invalid device");
             }
 
             autograd::detail::AutogradTensorAccess::bump_version(tensor);
@@ -139,15 +140,16 @@ namespace lighter
         validate_inplace_random(tensor, "uniform_");
         if (low > high)
             throw std::invalid_argument(
-                "uniform_ requires low to be less than or equal to high");
+                "uniform_: requires low to be less than or equal to high");
 
-        return fill_random_inplace(
-            tensor, "uniform_", low, high, random::cpu::fill_uniform,
+        return fill_random_inplace(tensor, "uniform_", low, high,
+                                   random::cpu::fill_uniform,
 #if defined(LIGHTER_ENABLE_CUDA)
-            random::cuda::fill_uniform
+                                   random::cuda::fill_uniform
 #else
-            [](void*, DType, std::size_t, double, double, std::uint64_t,
-               std::uint64_t) {}
+                                   [](void*, DType, std::size_t, double, double,
+                                      std::uint64_t, std::uint64_t) {
+                                   }
 #endif
         );
     }
@@ -157,15 +159,16 @@ namespace lighter
         validate_inplace_random(tensor, "normal_");
         if (std < 0.0)
             throw std::invalid_argument(
-                "normal_ requires std to be non-negative");
+                "normal_: requires std to be non-negative");
 
-        return fill_random_inplace(
-            tensor, "normal_", mean, std, random::cpu::fill_normal,
+        return fill_random_inplace(tensor, "normal_", mean, std,
+                                   random::cpu::fill_normal,
 #if defined(LIGHTER_ENABLE_CUDA)
-            random::cuda::fill_normal
+                                   random::cuda::fill_normal
 #else
-            [](void*, DType, std::size_t, double, double, std::uint64_t,
-               std::uint64_t) {}
+                                   [](void*, DType, std::size_t, double, double,
+                                      std::uint64_t, std::uint64_t) {
+                                   }
 #endif
         );
     }
@@ -174,14 +177,18 @@ namespace lighter
                 Device device, bool requires_grad)
     {
         return make_random(shape, dtype, device, requires_grad, "rand",
-                           [](Tensor& out) { uniform_(out, 0.0, 1.0); });
+                           [](Tensor& out) {
+                               uniform_(out, 0.0, 1.0);
+                           });
     }
 
     Tensor randn(const std::vector<std::size_t>& shape, DType dtype,
                  Device device, bool requires_grad)
     {
         return make_random(shape, dtype, device, requires_grad, "randn",
-                           [](Tensor& out) { normal_(out, 0.0, 1.0); });
+                           [](Tensor& out) {
+                               normal_(out, 0.0, 1.0);
+                           });
     }
 
     Tensor Tensor::rand(std::vector<std::size_t> shape, DType dtype,
@@ -273,7 +280,7 @@ namespace lighter
     {
         if (dtype != DType::INT64 && dtype != DType::INT32)
             throw std::invalid_argument(
-                "randperm only supports INT64 and INT32 tensors");
+                "randperm: only supports INT64 and INT32 tensors");
 
         Tensor out = Tensor::empty({n}, dtype, Device::CPU);
         if (n > 0)

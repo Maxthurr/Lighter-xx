@@ -27,10 +27,11 @@ namespace lighter::memory
             return;
 #else
             throw std::invalid_argument(
-                "CUDA is not available in this Lighter++ version");
+                "memory::fill_memory: CUDA is not available in this Lighter++ "
+                "version");
 #endif
         default:
-            throw std::invalid_argument("Invalid device");
+            throw std::invalid_argument("memory::fill_memory: invalid device");
         }
     }
 } // namespace lighter::memory

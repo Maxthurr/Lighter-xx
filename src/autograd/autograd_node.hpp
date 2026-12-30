@@ -85,7 +85,8 @@ namespace lighter::autograd::detail
         {
             if (output_count_ == 0)
                 throw std::invalid_argument(
-                    "An autograd node must have at least one output");
+                    "AutogradNode::AutogradNode: an autograd node must have "
+                    "at least one output");
         }
 
         /** @brief Virtual destructor for polymorphic graph ownership. */
@@ -128,7 +129,8 @@ namespace lighter::autograd::detail
         {
             if (!version.version_counter)
                 throw std::invalid_argument(
-                    "Cannot save a null tensor version counter");
+                    "AutogradNode::save_version: cannot save a null tensor "
+                    "version counter");
 
             saved_tensor_versions_.push_back(std::move(version));
         }
@@ -150,8 +152,9 @@ namespace lighter::autograd::detail
                 if (saved_version.version_counter->count() !=
                     saved_version.expected_version)
                     throw std::runtime_error(
-                        "A tensor needed for gradient computation was "
-                        "modified in place");
+                        "AutogradNode::validate_saved_tensor_versions: a "
+                        "tensor needed for gradient computation was modified "
+                        "in place");
             }
         }
 
@@ -201,9 +204,10 @@ namespace lighter::autograd::detail
         inline void validate_grad_output(const Gradients& grad_output)
         {
             if (grad_output.size() != output_count())
-                throw std::logic_error(
-                    std::format("Expected {} gradients but got {}",
-                                output_count(), grad_output.size()));
+                throw std::logic_error(std::format(
+                    "AutogradNode::check_grad_output_count: expected {} "
+                    "gradients but got {}",
+                    output_count(), grad_output.size()));
         }
 
     private:

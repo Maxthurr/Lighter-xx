@@ -26,12 +26,12 @@ namespace lighter::nn::init
                 selected = fan.out;
                 break;
             default:
-                throw std::invalid_argument("Invalid FanMode");
+                throw std::invalid_argument("nn::init: invalid FanMode");
             }
 
             if (selected == 0)
                 throw std::invalid_argument(
-                    "Fan size must be non-zero for initialization");
+                    "nn::init: fan size must be non-zero for initialization");
             return selected;
         }
     } // namespace
@@ -41,8 +41,8 @@ namespace lighter::nn::init
         const auto& shape = tensor.shape();
         if (shape.size() < 2)
             throw std::invalid_argument(
-                "Fan in and fan out cannot be computed for tensor with fewer "
-                "than 2 dimensions");
+                "nn::init::calculate_fan: fan in and fan out cannot be "
+                "computed for tensor with fewer than 2 dimensions");
 
         const std::size_t num_output_fmaps = shape[0];
         const std::size_t num_input_fmaps = shape[1];
@@ -68,7 +68,8 @@ namespace lighter::nn::init
         case Nonlinearity::LEAKY_RELU:
             return std::sqrt(2.0 / (1.0 + param * param));
         default:
-            throw std::invalid_argument("Invalid Nonlinearity");
+            throw std::invalid_argument(
+                "nn::init::calculate_gain: invalid Nonlinearity");
         }
     }
 
@@ -76,7 +77,7 @@ namespace lighter::nn::init
     {
         if (!tensor.is_contiguous())
             throw std::logic_error(
-                "In-place constant_ requires a contiguous tensor");
+                "nn::init::constant_: requires a contiguous tensor");
 
         NoGrad guard;
         if (tensor.size() > 0)
@@ -119,7 +120,7 @@ namespace lighter::nn::init
         const std::size_t fan_sum = fan.in + fan.out;
         if (fan_sum == 0)
             throw std::invalid_argument(
-                "fan_in + fan_out must be non-zero for Xavier initialization");
+                "nn::init::xavier_uniform_: fan_in + fan_out must be non-zero");
 
         const double bound =
             gain * std::sqrt(6.0 / static_cast<double>(fan_sum));
@@ -132,7 +133,7 @@ namespace lighter::nn::init
         const std::size_t fan_sum = fan.in + fan.out;
         if (fan_sum == 0)
             throw std::invalid_argument(
-                "fan_in + fan_out must be non-zero for Xavier initialization");
+                "nn::init::xavier_normal_: fan_in + fan_out must be non-zero");
 
         const double std = gain * std::sqrt(2.0 / static_cast<double>(fan_sum));
         return init::normal_(tensor, 0.0, std);

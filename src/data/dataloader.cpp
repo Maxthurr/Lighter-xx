@@ -76,7 +76,8 @@ namespace lighter::data
         , indices_(dataset.size())
     {
         if (batch_size_ == 0)
-            throw std::invalid_argument("DataLoader batch_size must be > 0");
+            throw std::invalid_argument(
+                "DataLoader::DataLoader: batch_size must be > 0");
 
         std::iota(indices_.begin(), indices_.end(), std::size_t{0});
     }

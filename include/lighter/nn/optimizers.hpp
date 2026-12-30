@@ -35,8 +35,9 @@ namespace lighter::nn
             for (const auto& param : params_)
             {
                 if (!param)
-                    throw std::invalid_argument("Invalid parameter list: list "
-                                                "contains a null pointer.");
+                    throw std::invalid_argument(
+                        "Optimizer::Optimizer: parameter list contains a null "
+                        "pointer.");
             }
         }
 
@@ -62,8 +63,8 @@ namespace lighter::nn
     };
 
     /**
-     * @brief Stochastic Gradient Descent (SGD) optimizer with optional momentum
-     *        and L2 weight decay.
+     * @brief Stochastic Gradient Descent (SGD) optimizer with optional
+     * momentum and L2 weight decay.
      *
      * For each parameter \f$\theta\f$ with gradient \f$g\f$:
      * \f[
@@ -71,7 +72,8 @@ namespace lighter::nn
      *   b_t = \mu b_{t-1} + d, \quad
      *   \theta \leftarrow \theta - \eta b_t
      * \f]
-     * (with \f$b_0 = d\f$ on the first step, and \f$b_t = d\f$ when momentum
+     * (with \f$b_0 = d\f$ on the first step, and \f$b_t = d\f$ when
+     * momentum
      * \f$\mu = 0\f$).
      */
     class SGD : public Optimizer
@@ -79,19 +81,21 @@ namespace lighter::nn
     public:
         /**
          * @brief Constructs an `SGD` optimizer.
-         * @param params Non-null shared handles to the parameters to optimize.
+         * @param params Non-null shared handles to the parameters to
+         * optimize.
          * @param lr Learning rate (must be non-negative).
          * @param momentum Momentum factor (defaults to `0.0`; must be
          *                 non-negative).
-         * @param weight_decay L2 weight decay factor (defaults to `0.0`; must
-         *                     be non-negative).
-         * @throws std::invalid_argument If any handle in @p params is null or
-         *         if @p lr, @p momentum, or @p weight_decay is negative.
+         * @param weight_decay L2 weight decay factor (defaults to `0.0`;
+         * must be non-negative).
+         * @throws std::invalid_argument If any handle in @p params is null
+         * or if @p lr, @p momentum, or @p weight_decay is negative.
          */
         SGD(std::vector<std::shared_ptr<Tensor>> params, double lr,
             double momentum = 0.0, double weight_decay = 0.0);
 
-        /** @brief Performs one SGD update step over all parameters with grads.
+        /** @brief Performs one SGD update step over all parameters with
+         * grads.
          */
         void step() override;
 
@@ -116,7 +120,8 @@ namespace lighter::nn
      * @brief Adaptive Moment Estimation (Adam) optimizer with optional L2
      *        weight decay.
      *
-     * For each parameter \f$\theta\f$ with gradient \f$g\f$ at step \f$t\f$:
+     * For each parameter \f$\theta\f$ with gradient \f$g\f$ at step
+     * \f$t\f$:
      * \f[
      *   d = g + \lambda \theta, \quad
      *   m_t = \beta_1 m_{t-1} + (1 - \beta_1) d, \quad
@@ -134,24 +139,27 @@ namespace lighter::nn
     public:
         /**
          * @brief Constructs an `Adam` optimizer.
-         * @param params Non-null shared handles to the parameters to optimize.
-         * @param lr Learning rate (defaults to `1e-3`; must be non-negative).
+         * @param params Non-null shared handles to the parameters to
+         * optimize.
+         * @param lr Learning rate (defaults to `1e-3`; must be
+         * non-negative).
          * @param beta1 Exponential decay rate for the first moment (in `[0,
          *              1)`).
-         * @param beta2 Exponential decay rate for the second moment (in `[0,
-         *              1)`).
+         * @param beta2 Exponential decay rate for the second moment (in
+         * `[0, 1)`).
          * @param eps Small constant added for numerical stability (must be
          *            positive).
-         * @param weight_decay L2 weight decay factor (defaults to `0.0`; must
-         *                     be non-negative).
-         * @throws std::invalid_argument If any handle in @p params is null or
-         *         if any hyperparameter is out of range.
+         * @param weight_decay L2 weight decay factor (defaults to `0.0`;
+         * must be non-negative).
+         * @throws std::invalid_argument If any handle in @p params is null
+         * or if any hyperparameter is out of range.
          */
         Adam(std::vector<std::shared_ptr<Tensor>> params, double lr = 1e-3,
              double beta1 = 0.9, double beta2 = 0.999, double eps = 1e-8,
              double weight_decay = 0.0);
 
-        /** @brief Performs one Adam update step over all parameters with grads.
+        /** @brief Performs one Adam update step over all parameters with
+         * grads.
          */
         void step() override;
 
@@ -202,18 +210,20 @@ namespace lighter::nn
     public:
         /**
          * @brief Constructs an `AdamW` optimizer.
-         * @param params Non-null shared handles to the parameters to optimize.
-         * @param lr Learning rate (defaults to `1e-3`; must be non-negative).
+         * @param params Non-null shared handles to the parameters to
+         * optimize.
+         * @param lr Learning rate (defaults to `1e-3`; must be
+         * non-negative).
          * @param beta1 Exponential decay rate for the first moment (in `[0,
          *              1)`).
-         * @param beta2 Exponential decay rate for the second moment (in `[0,
-         *              1)`).
+         * @param beta2 Exponential decay rate for the second moment (in
+         * `[0, 1)`).
          * @param eps Small constant added for numerical stability (must be
          *            positive).
          * @param weight_decay Decoupled weight decay factor (defaults to
          *                     `0.01`; must be non-negative).
-         * @throws std::invalid_argument If any handle in @p params is null or
-         *         if any hyperparameter is out of range.
+         * @throws std::invalid_argument If any handle in @p params is null
+         * or if any hyperparameter is out of range.
          */
         AdamW(std::vector<std::shared_ptr<Tensor>> params, double lr = 1e-3,
               double beta1 = 0.9, double beta2 = 0.999, double eps = 1e-8,

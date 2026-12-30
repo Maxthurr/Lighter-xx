@@ -24,7 +24,7 @@ namespace lighter::cpu
             const auto offsets = offset_calc(i);
             const std::int64_t idx = index[offsets[1]];
             if (idx < 0 || static_cast<std::size_t>(idx) >= dim_size)
-                throw std::out_of_range("gather index out of range");
+                throw std::out_of_range("gather: index out of range");
         }
 
         const tbb::blocked_range<std::size_t> range(
@@ -53,7 +53,7 @@ namespace lighter::cpu
                 const auto offsets = offset_calc(i);
                 const std::int64_t idx = index[offsets[1]];
                 if (idx < 0 || static_cast<std::size_t>(idx) >= dim_size)
-                    throw std::out_of_range("scatter_add index out of range");
+                    throw std::out_of_range("scatter_add: index out of range");
             }
 
             const tbb::blocked_range<std::size_t> range(
@@ -101,7 +101,7 @@ namespace lighter::cpu
             const auto offsets = in_offset_calc(i);
             const std::int64_t cls = indices[offsets[0]];
             if (cls < 0 || static_cast<std::size_t>(cls) >= num_classes)
-                throw std::out_of_range("one_hot index out of range");
+                throw std::out_of_range("one_hot: index out of range");
         }
 
         const tbb::blocked_range<std::size_t> range(

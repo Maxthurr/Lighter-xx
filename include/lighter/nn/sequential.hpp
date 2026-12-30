@@ -22,11 +22,10 @@ namespace lighter::nn
      * `forward(const Tensor&) const` returning a @ref Tensor.
      */
     template <typename T>
-    concept UnaryModule =
-        std::derived_from<T, Module> &&
-        requires(const T& module, const Tensor& input) {
-            { module.forward(input) } -> std::same_as<Tensor>;
-        };
+    concept UnaryModule = std::derived_from<T, Module> &&
+                          requires(const T& module, const Tensor& input) {
+                              { module.forward(input) } -> std::same_as<Tensor>;
+                          };
 
     /**
      * @brief Container module that passes an input tensor sequentially through
@@ -53,7 +52,8 @@ namespace lighter::nn
         template <typename... Args>
             requires((sizeof...(Args) > 0) &&
                      (UnaryModule<std::remove_cvref_t<Args>> && ...) &&
-                     (std::move_constructible<std::remove_cvref_t<Args>> && ...))
+                     (std::move_constructible<std::remove_cvref_t<Args>> &&
+                      ...))
         explicit Sequential(Args&&... args);
 
         /**

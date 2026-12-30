@@ -15,7 +15,8 @@ namespace lighter::nn
     {
         if (in_features_ == 0 || out_features_ == 0)
             throw std::invalid_argument(
-                "Linear in_features and out_features must be non-zero");
+                "Linear::Linear: in_features and out_features must be "
+                "non-zero");
 
         weight_ =
             register_parameter("weight", Tensor({out_features_, in_features_},

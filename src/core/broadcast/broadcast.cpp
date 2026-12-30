@@ -47,7 +47,8 @@ namespace lighter::detail
                 output_dim = lhs_dim;
             else
                 throw std::invalid_argument(
-                    "Incompatible tensor shapes for broadcasting");
+                    "make_broadcast_meta: incompatible tensor shapes for "
+                    "broadcasting");
 
             metadata.output_shape[ndim - 1 - i] = output_dim;
             metadata.lhs_strides[ndim - 1 - i] =

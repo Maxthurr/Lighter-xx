@@ -111,12 +111,12 @@ namespace lighter
                             src, dst, offset_calculator, result.size(),
                             input.storage_offset(), input.is_contiguous());
 #else
-                        throw std::logic_error("CUDA is not enabled");
+                        throw std::logic_error("to: CUDA is not enabled");
 #endif
                     }
                     else
                     {
-                        throw std::invalid_argument("Invalid device");
+                        throw std::invalid_argument("to: invalid device");
                     }
                 });
         }
@@ -126,7 +126,7 @@ namespace lighter
     {
         if (!dtype::can_cast(input.dtype(), dtype))
             throw std::invalid_argument(
-                "Unsupported dtype conversion requested");
+                "to: unsupported dtype conversion requested");
 
         if (dtype == input.dtype())
             return input;
@@ -152,7 +152,7 @@ namespace lighter
 
         if (!dtype::can_cast(input.dtype(), dtype))
             throw std::invalid_argument(
-                "Unsupported dtype conversion requested");
+                "to: unsupported dtype conversion requested");
 
         Tensor result = [&] {
             if (input.size() == 0)

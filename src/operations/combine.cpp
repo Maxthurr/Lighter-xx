@@ -42,13 +42,13 @@ namespace lighter
         {
             if (tensors.empty())
                 throw std::invalid_argument(
-                    "cat requires a non-empty list of tensors");
+                    "cat: requires a non-empty list of tensors");
 
             const Tensor& first = tensors.front();
             const std::size_t rank = first.ndim();
             if (rank == 0)
                 throw std::invalid_argument(
-                    "cat does not support 0-D scalar tensors");
+                    "cat: does not support 0-D scalar tensors");
 
             CatPlan plan{
                 .cat_dim = normalize_dim(dim, rank, "cat"),
@@ -66,10 +66,10 @@ namespace lighter
             {
                 if (t.device() != plan.device)
                     throw std::invalid_argument(
-                        "cat requires all tensors to share the same device");
+                        "cat: requires all tensors to share the same device");
                 if (t.ndim() != rank)
                     throw std::invalid_argument(
-                        "cat requires all tensors to have the same rank");
+                        "cat: requires all tensors to have the same rank");
 
                 if (t.dtype() != plan.dtype)
                 {
@@ -81,7 +81,7 @@ namespace lighter
                 {
                     if (d != plan.cat_dim && t.shape()[d] != plan.out_shape[d])
                         throw std::invalid_argument(std::format(
-                            "cat shape mismatch on dimension {} ({} vs {})", d,
+                            "cat: shape mismatch on dimension {} ({} vs {})", d,
                             t.shape()[d], plan.out_shape[d]));
                 }
 
@@ -118,7 +118,7 @@ namespace lighter
                         input.storage_offset(), outer, inner, len,
                         plan.total_cat_size, dim_offset, input.is_contiguous());
 #else
-                    throw std::logic_error("CUDA is not enabled");
+                    throw std::logic_error("cat: CUDA is not enabled");
 #endif
                 }
             });
@@ -191,7 +191,7 @@ namespace lighter
     {
         if (tensors.empty())
             throw std::invalid_argument(
-                "stack requires a non-empty list of tensors");
+                "stack: requires a non-empty list of tensors");
 
         const Tensor& first = tensors.front();
         const std::size_t stack_dim =
@@ -203,7 +203,7 @@ namespace lighter
         {
             if (t.shape() != first.shape())
                 throw std::invalid_argument(
-                    "stack requires all tensors to share the same shape");
+                    "stack: requires all tensors to share the same shape");
             unsqueezed.push_back(
                 t.unsqueeze(static_cast<std::ptrdiff_t>(stack_dim)));
         }

@@ -44,7 +44,8 @@ namespace lighter::detail
                     static_cast<ResultT*>(result.data()), offset_calculator,
                     result.size(), op);
 #else
-                throw std::logic_error("CUDA is not enabled");
+                throw std::logic_error(
+                    "binary_elementwise: CUDA is not enabled");
 #endif
             }
         };

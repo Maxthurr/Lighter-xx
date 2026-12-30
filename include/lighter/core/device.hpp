@@ -31,7 +31,8 @@ namespace lighter
             case Device::CUDA:
                 return "cuda";
             default:
-                throw std::invalid_argument("Invalid device type");
+                throw std::invalid_argument(
+                    "device::name: Invalid device type");
             }
         }
     } // namespace device

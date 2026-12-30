@@ -48,8 +48,8 @@ namespace lighter::autograd::detail
             if (saved_version_.version_counter->count() !=
                 saved_version_.expected_version)
                 throw std::runtime_error(
-                    "A tensor needed for gradient computation was modified in "
-                    "place");
+                    "SavedVariable::unpack: a tensor needed for gradient "
+                    "computation was modified in place");
 
             return data_;
         }

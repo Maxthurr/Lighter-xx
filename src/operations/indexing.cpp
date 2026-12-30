@@ -43,25 +43,25 @@ namespace lighter
         {
             if (base.device() != index.device())
                 throw std::invalid_argument(std::format(
-                    "{} inputs must be on the same device", op_name));
+                    "{}: inputs must be on the same device", op_name));
             if (base.ndim() == 0)
                 throw std::invalid_argument(
-                    std::format("{} requires rank >= 1", op_name));
+                    std::format("{}: requires rank >= 1", op_name));
             if (!dtype::is_integral(index.dtype()))
                 throw std::invalid_argument(std::format(
-                    "{} index must have an integral dtype", op_name));
+                    "{}: index must have an integral dtype", op_name));
 
             const std::size_t dim =
                 ops::detail::normalize_dim(raw_dim, base.ndim(), op_name);
             if (index.ndim() != base.ndim())
                 throw std::invalid_argument(std::format(
-                    "{} index must have the same rank as input", op_name));
+                    "{}: index must have the same rank as input", op_name));
 
             for (std::size_t d = 0; d < base.ndim(); ++d)
             {
                 if (d != dim && index.shape()[d] != base.shape()[d])
                     throw std::invalid_argument(std::format(
-                        "{} index shape must match input shape on all "
+                        "{}: index shape must match input shape on all "
                         "dimensions except dim",
                         op_name));
             }
@@ -88,21 +88,21 @@ namespace lighter
             if (autograd::detail::get_grad_enabled() && self.requires_grad() &&
                 self.is_leaf())
                 throw std::runtime_error(
-                    "A leaf tensor that requires gradients cannot be modified "
-                    "in place");
+                    "scatter_add_: a leaf tensor that requires gradients "
+                    "cannot be modified in place");
 
             const std::size_t dim =
                 validate_indexed_op(self, raw_dim, index, "scatter_add_");
             if (self.device() != src.device())
                 throw std::invalid_argument(
-                    "scatter_add_ inputs must be on the same device");
+                    "scatter_add_: inputs must be on the same device");
             if (index.shape() != src.shape())
                 throw std::invalid_argument(
-                    "scatter_add_ index and src must share the same shape");
+                    "scatter_add_: index and src must share the same shape");
             if (src.dtype() != self.dtype() &&
                 !dtype::is_safe_cast(src.dtype(), self.dtype()))
                 throw std::invalid_argument(
-                    "scatter_add_ cannot safely cast src dtype to self dtype");
+                    "scatter_add_: cannot safely cast src dtype to self dtype");
             return dim;
         }
 
@@ -132,7 +132,8 @@ namespace lighter
                                          dim_stride, dim_size, src.size(),
                                          unique_indices);
 #else
-                    throw std::logic_error("CUDA is not enabled");
+                    throw std::logic_error(
+                        "scatter_add_: CUDA is not enabled");
 #endif
                 }
             });
@@ -174,7 +175,7 @@ namespace lighter
                                             offset_calc, dim_stride, dim_size,
                                             output.size());
 #else
-                    throw std::logic_error("CUDA is not enabled");
+                    throw std::logic_error("gather: CUDA is not enabled");
 #endif
                 }
             });
@@ -217,12 +218,12 @@ namespace lighter
     {
         if (!dtype::is_integral(indices.dtype()))
             throw std::invalid_argument(
-                "one_hot requires an integral index tensor");
+                "one_hot: requires an integral index tensor");
         if (num_classes == 0)
             throw std::invalid_argument(
-                "one_hot requires num_classes to be at least 1");
+                "one_hot: requires num_classes to be at least 1");
         if (!dtype::is_supported(dtype))
-            throw std::invalid_argument("Unsupported dtype for one_hot");
+            throw std::invalid_argument("one_hot: unsupported dtype");
 
         std::optional<Tensor> cast_indices;
         const Tensor& indices_i64 =
@@ -252,7 +253,7 @@ namespace lighter
                     cuda::one_hot_forward<T>(idx_ptr, out_ptr, in_calc,
                                              num_classes, indices_i64.size());
 #else
-                    throw std::logic_error("CUDA is not enabled");
+                    throw std::logic_error("one_hot: CUDA is not enabled");
 #endif
                 }
             });

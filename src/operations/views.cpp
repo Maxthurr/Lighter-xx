@@ -104,7 +104,7 @@ namespace lighter
                 if ((rhs > 0 && lhs > max / rhs) ||
                     (rhs < 0 && rhs < min / lhs))
                     throw std::overflow_error(std::format(
-                        "Tensor indexing overflow while calculating {}.",
+                        "checked_multiply: overflow while calculating {}.",
                         calculation));
             }
             else if (lhs < 0)
@@ -112,7 +112,7 @@ namespace lighter
                 if ((rhs > 0 && lhs < min / rhs) ||
                     (rhs < 0 && lhs < max / rhs))
                     throw std::overflow_error(std::format(
-                        "Tensor indexing overflow while calculating {}.",
+                        "checked_multiply: overflow while calculating {}.",
                         calculation));
             }
 
@@ -136,7 +136,7 @@ namespace lighter
 
             if ((rhs > 0 && lhs > max - rhs) || (rhs < 0 && lhs < min - rhs))
                 throw std::overflow_error(
-                    "Tensor indexing overflow while calculating the offset.");
+                    "checked_add: overflow while calculating the offset.");
 
             return lhs + rhs;
         }
@@ -163,8 +163,8 @@ namespace lighter
             if (dimension > static_cast<std::size_t>(
                                 std::numeric_limits<std::ptrdiff_t>::max()))
                 throw std::overflow_error(std::format(
-                    "Cannot index a dimension of size {}: it exceeds the "
-                    "maximum supported size {}.",
+                    "normalize_index: cannot index a dimension of size {}: it "
+                    "exceeds the maximum supported size {}.",
                     dimension, std::numeric_limits<std::ptrdiff_t>::max()));
 
             const auto extent = static_cast<std::ptrdiff_t>(dimension);
@@ -174,8 +174,8 @@ namespace lighter
 
             if (index < 0 || index >= extent)
                 throw std::out_of_range(std::format(
-                    "Tensor index {} is out of bounds for a dimension of "
-                    "size {} (valid indices are {} through {}).",
+                    "normalize_index: index {} is out of bounds for a "
+                    "dimension of size {} (valid indices are {} through {}).",
                     requested_index, dimension, -extent, extent - 1));
 
             return index;
@@ -233,12 +233,12 @@ namespace lighter
         {
             if (slice.step == 0)
                 throw std::invalid_argument(
-                    "Slice step cannot be zero; provide a non-zero step.");
+                    "slice: step cannot be zero; provide a non-zero step.");
 
             if (dimension > static_cast<std::size_t>(
                                 std::numeric_limits<std::ptrdiff_t>::max()))
                 throw std::overflow_error(std::format(
-                    "Cannot slice a dimension of size {}: it exceeds "
+                    "slice: cannot slice a dimension of size {}: it exceeds "
                     "the maximum supported size {}.",
                     dimension, std::numeric_limits<std::ptrdiff_t>::max()));
 
@@ -313,7 +313,8 @@ namespace lighter
         {
             if (state.axis >= state.input_shape.size())
                 throw std::out_of_range(std::format(
-                    "Too many indices for a tensor with {} dimensions.",
+                    "index_tensor: too many indices for a tensor with {} "
+                    "dimensions.",
                     state.input_shape.size()));
         }
 
@@ -444,7 +445,7 @@ namespace lighter
         {
             if (rhs != 0 && lhs > std::numeric_limits<std::size_t>::max() / rhs)
                 throw std::overflow_error(
-                    "Reshape target element count overflows size_t");
+                    "reshape: target element count overflows size_t");
             return lhs * rhs;
         }
 
@@ -481,15 +482,14 @@ namespace lighter
                 {
                     if (inferred_axis.has_value())
                         throw std::invalid_argument(
-                            "Only one dimension can be inferred (-1) in "
-                            "reshape");
+                            "reshape: only one dimension can be inferred (-1)");
                     inferred_axis = i;
                     target.push_back(0);
                     continue;
                 }
                 if (dim < -1)
                     throw std::invalid_argument(
-                        "Reshape dimensions must be non-negative or -1");
+                        "reshape: dimensions must be non-negative or -1");
 
                 const auto size = static_cast<std::size_t>(dim);
                 target.push_back(size);
@@ -502,12 +502,12 @@ namespace lighter
             {
                 if (has_zero)
                     throw std::invalid_argument(
-                        "Cannot infer reshape dimension (-1) alongside a "
+                        "reshape: cannot infer dimension (-1) alongside a "
                         "zero-sized dimension");
                 if (input_size % known_product != 0)
                     throw std::invalid_argument(std::format(
-                        "Cannot reshape tensor of {} elements into requested "
-                        "shape",
+                        "reshape: cannot reshape tensor of {} elements into "
+                        "requested shape",
                         input_size));
 
                 target[*inferred_axis] = input_size / known_product;
@@ -517,8 +517,8 @@ namespace lighter
             const std::size_t total = has_zero ? 0 : known_product;
             if (total != input_size)
                 throw std::invalid_argument(std::format(
-                    "Cannot reshape tensor of {} elements into shape of {} "
-                    "elements",
+                    "reshape: cannot reshape tensor of {} elements into shape "
+                    "of {} elements",
                     input_size, total));
 
             return target;
@@ -765,7 +765,7 @@ namespace lighter
                     d += ndims;
 
                 if (d < 0 || d >= ndims)
-                    throw std::invalid_argument("Index out of bounds");
+                    throw std::invalid_argument("squeeze: index out of bounds");
 
                 std::vector<std::size_t> new_shape = input.shape();
                 std::vector<std::ptrdiff_t> new_strides = input.strides();
@@ -810,7 +810,7 @@ namespace lighter
             dim += ndims + 1;
 
         if (dim < 0 || dim > ndims)
-            throw std::invalid_argument("Index out of bounds");
+            throw std::invalid_argument("unsqueeze: index out of bounds");
 
         const auto stride =
             dim < ndims ? checked_multiply(
@@ -898,8 +898,8 @@ namespace lighter
 
                 if (size > std::numeric_limits<std::size_t>::max() / dimension)
                     throw std::overflow_error(
-                        "The indexed tensor's element count exceeds the "
-                        "maximum representable size.");
+                        "index_tensor: element count exceeds the maximum "
+                        "representable size.");
 
                 size *= dimension;
             }

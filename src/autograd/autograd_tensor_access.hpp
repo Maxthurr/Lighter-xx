@@ -33,13 +33,15 @@ namespace lighter::autograd::detail
         {
             if (!tensor.requires_grad())
                 throw std::invalid_argument(
-                    "Cannot create a gradient accumulator for a tensor that "
+                    "AutogradTensorAccess::get_or_create_grad_accumulator: "
+                    "cannot create a gradient accumulator for a tensor that "
                     "does not require gradients");
 
             auto& meta = metadata(tensor);
             if (!meta.is_leaf || meta.grad_fn)
                 throw std::logic_error(
-                    "Cannot create a gradient accumulator for a non-leaf "
+                    "AutogradTensorAccess::get_or_create_grad_accumulator: "
+                    "cannot create a gradient accumulator for a non-leaf "
                     "tensor");
 
             if (auto accumulator = meta.grad_accumulator.lock())

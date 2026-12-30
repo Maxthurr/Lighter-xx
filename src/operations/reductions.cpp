@@ -46,10 +46,10 @@ namespace lighter
             for (std::ptrdiff_t raw_dim : dims)
             {
                 const std::size_t idx =
-                    ops::detail::normalize_dim(raw_dim, ndim, "Reduction");
+                    ops::detail::normalize_dim(raw_dim, ndim, "reduction");
                 if (is_reduced[idx])
                     throw std::invalid_argument(
-                        "Duplicate dimension in reduction");
+                        "reduction: duplicate dimension in reduction");
                 is_reduced[idx] = true;
             }
             return is_reduced;
@@ -225,7 +225,7 @@ namespace lighter
                                     reduce_offset_calc, input.size(),
                                     output.size(), plan.reduce_numel, op);
 #else
-                    throw std::logic_error("CUDA is not enabled");
+                    throw std::logic_error("reduction: CUDA is not enabled");
 #endif
                 }
             });
@@ -269,7 +269,7 @@ namespace lighter
                         out_offset_calc, reduce_offset_calc, indices.size(),
                         plan.reduce_numel, op);
 #else
-                    throw std::logic_error("CUDA is not enabled");
+                    throw std::logic_error("reduction: CUDA is not enabled");
 #endif
                 }
             });
@@ -296,7 +296,8 @@ namespace lighter
 
             if (plan.reduce_numel == 0)
                 throw std::invalid_argument(
-                    "Cannot compute extremum of empty reduction");
+                    "reduce_extremum: cannot compute extremum of empty "
+                    "reduction");
 
             Tensor output = make_identity_output(plan.out_shape, input.dtype(),
                                                  input.device(), op);
@@ -325,7 +326,8 @@ namespace lighter
                 make_reduction_plan(input, is_reduced, keepdim);
             if (plan.reduce_numel == 0)
                 throw std::invalid_argument(
-                    "Cannot compute extremum of empty reduction");
+                    "reduce_extremum: cannot compute extremum of empty "
+                    "reduction");
 
             Tensor indices =
                 Tensor::empty(plan.out_shape, DType::INT64, input.device());
@@ -400,7 +402,7 @@ namespace lighter
                         static_cast<T*>(out.data()), out_offset_calc,
                         dim_stride, grad.size());
 #else
-                    throw std::logic_error("CUDA is not enabled");
+                    throw std::logic_error("reduction: CUDA is not enabled");
 #endif
                 }
             });
@@ -464,7 +466,7 @@ namespace lighter
                 bool keepdim)
     {
         if (dtype::is_boolean(input.dtype()))
-            throw std::invalid_argument("mean does not support bool tensors");
+            throw std::invalid_argument("mean: does not support bool tensors");
 
         if (dims.empty())
             return input.to(dtype::detail::float_result_type(input.dtype()));
@@ -478,7 +480,7 @@ namespace lighter
 
         if (reduce_numel == 0)
             throw std::invalid_argument(
-                "Cannot compute mean of empty reduction");
+                "mean: cannot compute mean of empty reduction");
 
         Tensor total = sum(input, dims, keepdim);
         const DType out_dtype = dtype::detail::float_result_type(total.dtype());
@@ -497,7 +499,7 @@ namespace lighter
 
         if (target_shape.size() > in_shape.size())
             throw std::invalid_argument(
-                "Target shape has more dimensions than input tensor");
+                "sum_to: target shape has more dimensions than input tensor");
 
         const std::size_t leading_dims = in_shape.size() - target_shape.size();
         std::vector<std::ptrdiff_t> reduce_dims;
@@ -511,7 +513,8 @@ namespace lighter
             {
                 if (target_shape[j] != 1)
                     throw std::invalid_argument(
-                        "Input shape cannot be reduced to target shape");
+                        "sum_to: input shape cannot be reduced to target "
+                        "shape");
 
                 reduce_dims.push_back(static_cast<std::ptrdiff_t>(i));
             }
@@ -633,7 +636,7 @@ namespace lighter
     {
         if (input.size() == 0)
             throw std::invalid_argument(
-                "Cannot compute extremum of empty reduction");
+                "argmax: cannot compute extremum of empty reduction");
 
         if (input.ndim() == 0)
             return Tensor::zeros({}, DType::INT64, input.device());
@@ -653,7 +656,7 @@ namespace lighter
     {
         if (input.size() == 0)
             throw std::invalid_argument(
-                "Cannot compute extremum of empty reduction");
+                "argmax: cannot compute extremum of empty reduction");
 
         if (input.ndim() == 0)
             return Tensor::zeros({}, DType::INT64, input.device());

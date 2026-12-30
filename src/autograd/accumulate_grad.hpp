@@ -48,8 +48,8 @@ namespace lighter::autograd::detail
         {
             if (!state_)
                 throw std::invalid_argument(
-                    "Cannot initialize a gradient accumulator with a null "
-                    "autograd state");
+                    "AccumulateGrad::AccumulateGrad: cannot initialize a "
+                    "gradient accumulator with a null autograd state");
         }
 
         /**

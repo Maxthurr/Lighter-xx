@@ -27,8 +27,8 @@ namespace
 
 TEST(NNActivationsTest, AllModulesMatchFreeFunctionsAndSupportCallOperator)
 {
-    const lighter::Tensor x(std::vector<float>{-2.0f, -0.5f, 0.0f, 0.5f, 2.0f, 3.0f},
-                            {2, 3});
+    const lighter::Tensor x(
+        std::vector<float>{-2.0f, -0.5f, 0.0f, 0.5f, 2.0f, 3.0f}, {2, 3});
 
     lighter::nn::ReLU relu;
     EXPECT_TRUE(relu.parameters().empty());

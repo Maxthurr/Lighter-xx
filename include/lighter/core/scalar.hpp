@@ -126,16 +126,16 @@ namespace lighter
                                 v > static_cast<V>(
                                         std::numeric_limits<T>::max()))
                                 throw std::out_of_range(
-                                    "Scalar value is outside target dtype "
-                                    "range");
+                                    "Scalar::to_checked: value is outside "
+                                    "target dtype range");
                             return static_cast<T>(v);
                         }
                         else
                         {
                             if (!std::isfinite(v))
                                 throw std::invalid_argument(
-                                    "Cannot convert a non-finite scalar to an "
-                                    "integer dtype");
+                                    "Scalar::to_checked: cannot convert a "
+                                    "non-finite scalar to an integer dtype");
 
                             const long double truncated =
                                 std::trunc(static_cast<long double>(v));
@@ -145,8 +145,8 @@ namespace lighter
                                 truncated > static_cast<long double>(
                                                 std::numeric_limits<T>::max()))
                                 throw std::out_of_range(
-                                    "Scalar value is outside target dtype "
-                                    "range");
+                                    "Scalar::to_checked: value is outside "
+                                    "target dtype range");
 
                             return static_cast<T>(truncated);
                         }

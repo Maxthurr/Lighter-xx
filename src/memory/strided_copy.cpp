@@ -28,10 +28,11 @@ namespace lighter::memory
             cuda::strided_copy(src, dst, shape, strides, src_offset, dtype);
             return;
 #else
-            throw std::runtime_error("CUDA support is not enabled");
+            throw std::runtime_error(
+                "memory::strided_copy: CUDA support is not enabled");
 #endif
         default:
-            throw std::invalid_argument("Invalid device");
+            throw std::invalid_argument("memory::strided_copy: invalid device");
         }
     }
 } // namespace lighter::memory

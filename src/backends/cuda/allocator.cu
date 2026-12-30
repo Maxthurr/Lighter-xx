@@ -24,7 +24,8 @@ namespace lighter::memory::cuda
             return nullptr;
 
         if (!cuda_device_available())
-            throw std::runtime_error("CUDA is unavailable on this device.");
+            throw std::runtime_error(
+                "cuda::allocate: CUDA is unavailable on this device.");
 
         void* ptr = nullptr;
         lighter::cuda::check_cuda_error(cudaMalloc(&ptr, size),

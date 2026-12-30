@@ -45,7 +45,8 @@ namespace lighter::nn
         {
             if (reduction != Reduction::NONE && reduction != Reduction::SUM &&
                 reduction != Reduction::MEAN)
-                throw std::invalid_argument("Unknown reduction type");
+                throw std::invalid_argument(
+                    "Loss::Loss: Unknown reduction type");
         }
 
         /**
@@ -75,7 +76,8 @@ namespace lighter::nn
             case Reduction::MEAN:
                 return loss.mean();
             default:
-                throw std::logic_error("Unknown reduction type");
+                throw std::logic_error(
+                    "Loss::apply_reduction: Unknown reduction type");
             }
         }
 
@@ -161,7 +163,8 @@ namespace lighter::nn
         {
             if (eps <= 0.0 || eps >= 0.5)
                 throw std::invalid_argument(
-                    "BCELoss eps must be in the open interval (0, 0.5)");
+                    "BCELoss::BCELoss: eps must be in the open interval "
+                    "(0, 0.5)");
         }
 
         /**

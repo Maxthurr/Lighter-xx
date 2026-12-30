@@ -20,19 +20,19 @@ namespace lighter::nn
         {
             if (lr < 0.0)
                 throw std::invalid_argument(std::string(name) +
-                                            " lr must be non-negative");
+                                            ": lr must be non-negative");
             if (beta1 < 0.0 || beta1 >= 1.0)
                 throw std::invalid_argument(std::string(name) +
-                                            " beta1 must be in [0, 1)");
+                                            ": beta1 must be in [0, 1)");
             if (beta2 < 0.0 || beta2 >= 1.0)
                 throw std::invalid_argument(std::string(name) +
-                                            " beta2 must be in [0, 1)");
+                                            ": beta2 must be in [0, 1)");
             if (eps <= 0.0)
                 throw std::invalid_argument(std::string(name) +
-                                            " eps must be positive");
+                                            ": eps must be positive");
             if (weight_decay < 0.0)
                 throw std::invalid_argument(
-                    std::string(name) + " weight_decay must be non-negative");
+                    std::string(name) + ": weight_decay must be non-negative");
         }
 
         void adam_update_param(Tensor& param, const Tensor& g,
@@ -73,12 +73,12 @@ namespace lighter::nn
         , velocities_(momentum != 0.0 ? params_.size() : 0)
     {
         if (lr_ < 0.0)
-            throw std::invalid_argument("SGD lr must be non-negative");
+            throw std::invalid_argument("SGD: lr must be non-negative");
         if (momentum_ < 0.0)
-            throw std::invalid_argument("SGD momentum must be non-negative");
+            throw std::invalid_argument("SGD: momentum must be non-negative");
         if (weight_decay_ < 0.0)
             throw std::invalid_argument(
-                "SGD weight_decay must be non-negative");
+                "SGD: weight_decay must be non-negative");
     }
 
     void SGD::step()

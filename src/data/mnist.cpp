@@ -25,8 +25,8 @@ namespace lighter::data
         {
             std::uint32_t value = 0;
             if (!file.read(reinterpret_cast<char*>(&value), sizeof(value)))
-                throw std::runtime_error(
-                    std::format("Failed to read IDX header from '{}'", path));
+                throw std::runtime_error(std::format(
+                    "MNISTDataset: failed to read IDX header from '{}'", path));
 
             if constexpr (std::endian::native == std::endian::little)
                 value = std::byteswap(value);
@@ -40,14 +40,15 @@ namespace lighter::data
             std::ifstream file(path, std::ios::binary);
             if (!file)
                 throw std::runtime_error(std::format(
-                    "Failed to open MNIST {} file '{}'", kind, path.string()));
+                    "MNISTDataset: failed to open MNIST {} file '{}'", kind,
+                    path.string()));
 
             const std::uint32_t magic = read_be_u32(file, path.string());
             if (magic != expected_magic)
-                throw std::runtime_error(
-                    std::format("Invalid MNIST {} magic number {} in '{}' "
-                                "(expected {})",
-                                kind, magic, path.string(), expected_magic));
+                throw std::runtime_error(std::format(
+                    "MNISTDataset: invalid MNIST {} magic number {} in '{}' "
+                    "(expected {})",
+                    kind, magic, path.string(), expected_magic));
 
             return file;
         }
@@ -60,9 +61,9 @@ namespace lighter::data
             std::vector<std::uint8_t> buffer(count);
             if (count > 0 && !file.read(reinterpret_cast<char*>(buffer.data()),
                                         static_cast<std::streamsize>(count)))
-                throw std::runtime_error(
-                    std::format("Unexpected EOF reading MNIST {} from '{}'",
-                                kind, path.string()));
+                throw std::runtime_error(std::format(
+                    "MNISTDataset: unexpected EOF reading MNIST {} from '{}'",
+                    kind, path.string()));
             return buffer;
         }
     } // namespace
@@ -94,8 +95,8 @@ namespace lighter::data
         // Validate that image and label files agree
         if (img_count != lbl_count)
             throw std::runtime_error(
-                std::format("MNIST image count ({}) does not match label count "
-                            "({})",
+                std::format("MNISTDataset: image count ({}) does not match "
+                            "label count ({})",
                             img_count, lbl_count));
 
         // Preload raw bytes into memory
@@ -113,8 +114,10 @@ namespace lighter::data
     Sample MNISTDataset::get(std::size_t index) const
     {
         if (index >= count_)
-            throw std::out_of_range(std::format(
-                "MNISTDataset index {} out of range (size {})", index, count_));
+            throw std::out_of_range(
+                std::format("MNISTDataset::get: index {} out of range (size "
+                            "{})",
+                            index, count_));
 
         const std::size_t num_pixels = rows_ * cols_;
         const std::size_t offset = index * num_pixels;
@@ -127,8 +130,9 @@ namespace lighter::data
         const std::uint8_t label = labels_[index];
         if (label >= num_classes)
             throw std::runtime_error(std::format(
-                "Invalid MNIST label {} at index {} (expected 0..9)", label,
-                index));
+                "MNISTDataset::get: invalid MNIST label {} at index {} "
+                "(expected 0..9)",
+                label, index));
 
         return {
             Tensor(std::move(pixels), {num_pixels}, Device::CPU),

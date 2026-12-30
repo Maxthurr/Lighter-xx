@@ -103,7 +103,8 @@ namespace lighter::autograd::detail
                 visit_states.try_emplace(node.get(), VisitState::UNVISITED)
                     .first;
             if (visit_state->second == VisitState::VISITING)
-                throw std::logic_error("Cycle detected in autograd graph");
+                throw std::logic_error(
+                    "backward: cycle detected in autograd graph");
             if (visit_state->second == VisitState::VISITED)
                 return;
             visit_state->second = VisitState::VISITING;
@@ -118,7 +119,7 @@ namespace lighter::autograd::detail
                     continue;
                 if (edge.input_number >= edge.grad_fn->output_count())
                     throw std::logic_error(
-                        "Invalid autograd edge input number");
+                        "backward: invalid autograd edge input number");
 
                 graph_dfs(graph, visit_states, edge.grad_fn);
                 ++graph.nodes.at(edge.grad_fn.get()).dependencies;
@@ -184,7 +185,8 @@ namespace lighter::autograd::detail
 
                 if (input_grads.size() != edges.size())
                     throw std::logic_error(std::format(
-                        "Invalid number of gradients. Expected {} but got {}",
+                        "backward: invalid number of gradients. Expected {} "
+                        "but got {}",
                         edges.size(), input_grads.size()));
 
                 for (std::size_t i = 0; i < edges.size(); ++i)
@@ -203,7 +205,7 @@ namespace lighter::autograd::detail
 
                     if (!destination.dependencies)
                         throw std::logic_error(
-                            "Autograd dependency count underflow");
+                            "backward: autograd dependency count underflow");
 
                     if (--destination.dependencies == 0)
                         graph.ready_queue.push(edge.grad_fn.get());
@@ -216,10 +218,12 @@ namespace lighter::autograd::detail
                   const Tensor& initial_gradient)
     {
         if (!root)
-            throw std::invalid_argument("Cannot process a null autograd root");
+            throw std::invalid_argument(
+                "backward: cannot process a null autograd root");
         if (!root->output_count())
             throw std::invalid_argument(
-                "Autograd root has no outputs, cannot compute a gradient");
+                "backward: autograd root has no outputs, cannot compute a "
+                "gradient");
 
         GraphTask graph = discover(root);
 

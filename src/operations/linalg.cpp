@@ -42,10 +42,10 @@ namespace lighter
             if (dtype::is_boolean(lhs.dtype()) ||
                 dtype::is_boolean(rhs.dtype()))
                 throw std::invalid_argument(
-                    "matmul does not support bool tensors");
+                    "matmul: does not support bool tensors");
             if (lhs.ndim() < 2 || rhs.ndim() < 2)
                 throw std::invalid_argument(std::format(
-                    "matmul currently requires rank >= 2 (got {}-D and {}-D)",
+                    "matmul: currently requires rank >= 2 (got {}-D and {}-D)",
                     lhs.ndim(), rhs.ndim()));
             return common;
         }
@@ -61,7 +61,7 @@ namespace lighter
 
             if (k != k_rhs)
                 throw std::invalid_argument(
-                    std::format("matmul inner dimensions do not match ({} vs "
+                    std::format("matmul: inner dimensions do not match ({} vs "
                                 "{})",
                                 k, k_rhs));
 
@@ -119,7 +119,7 @@ namespace lighter
                             lhs_base, rhs_base, out_base, plan.m, plan.k,
                             plan.n, batch_offset_calc, plan.batch_count);
 #else
-                        throw std::logic_error("CUDA is not enabled");
+                        throw std::logic_error("matmul: CUDA is not enabled");
 #endif
                     }
                 }

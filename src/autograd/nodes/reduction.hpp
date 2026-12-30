@@ -69,9 +69,9 @@ namespace lighter::autograd::detail
         Gradients backward(const Gradients& grad_output) override
         {
             if (grad_output.size() != output_count())
-                throw std::logic_error(
-                    std::format("Expected {} gradients but got {}",
-                                output_count(), grad_output.size()));
+                throw std::logic_error(std::format(
+                    "MaxDimBackward::apply: expected {} gradients but got {}",
+                    output_count(), grad_output.size()));
 
             const auto& grad = grad_output[0];
             if (!grad.has_value())
