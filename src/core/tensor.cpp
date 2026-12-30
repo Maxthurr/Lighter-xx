@@ -7,8 +7,6 @@
 #include "memory/fill_memory.hpp"
 
 #include <algorithm>
-#include <cmath>
-#include <concepts>
 #include <cstddef>
 #include <lighter/core/device.hpp>
 #include <lighter/core/dtype.hpp>
@@ -101,24 +99,6 @@ namespace lighter
             return size * itemsize;
         }
 
-        template <typename T> T checked_integer_value(double value)
-        {
-            if (!std::isfinite(value))
-                throw std::invalid_argument(
-                    "Cannot fill an integer tensor with a non-finite value");
-
-            const long double truncated =
-                std::trunc(static_cast<long double>(value));
-            if (truncated < static_cast<long double>(
-                                std::numeric_limits<T>::lowest()) ||
-                truncated >
-                    static_cast<long double>(std::numeric_limits<T>::max()))
-                throw std::out_of_range(
-                    "Fill value is outside the tensor dtype range");
-
-            return static_cast<T>(truncated);
-        }
-
     } // namespace
 
 #pragma endregion
@@ -163,30 +143,15 @@ namespace lighter
         return full(std::move(shape), 1, dtype, device);
     }
 
-    Tensor Tensor::full(std::vector<std::size_t> shape, double value,
+    Tensor Tensor::full(std::vector<std::size_t> shape, Scalar value,
                         DType dtype, Device device)
     {
         Tensor tensor{std::move(shape), dtype, device};
 
         dtype::dispatch(dtype, [&]<typename T> {
-            if constexpr (std::same_as<T, bool>)
-            {
-                const bool typed_value = value != 0;
-                memory::fill_memory(tensor.data(), dtype, &typed_value,
-                                    tensor.device(), tensor.size());
-            }
-            else if constexpr (std::integral<T>)
-            {
-                const T typed_value = checked_integer_value<T>(value);
-                memory::fill_memory(tensor.data(), dtype, &typed_value,
-                                    tensor.device(), tensor.size());
-            }
-            else
-            {
-                const T typed_value = static_cast<T>(value);
-                memory::fill_memory(tensor.data(), dtype, &typed_value,
-                                    tensor.device(), tensor.size());
-            }
+            const T typed_value = value.to_checked<T>();
+            memory::fill_memory(tensor.data(), dtype, &typed_value,
+                                tensor.device(), tensor.size());
         });
 
         return tensor;
@@ -213,7 +178,7 @@ namespace lighter
                     device.value_or(tensor.device()));
     }
 
-    Tensor Tensor::full_like(const Tensor& tensor, double value,
+    Tensor Tensor::full_like(const Tensor& tensor, Scalar value,
                              std::optional<DType> dtype,
                              std::optional<Device> device)
     {
@@ -292,6 +257,19 @@ namespace lighter
 
 #pragma endregion
 #pragma region Private
+
+    Scalar Tensor::item() const
+    {
+        if (metadata_.size != 1)
+            throw std::invalid_argument(
+                "Tensor must have exactly one element to call item().");
+
+        return dtype::dispatch(dtype_, [&]<typename T>() -> Scalar {
+            T value{};
+            get_item(&value, sizeof(T));
+            return Scalar(value);
+        });
+    }
 
     void Tensor::get_item(void* dst, std::size_t size) const
     {

@@ -2,6 +2,8 @@
 #include <gtest/gtest.h>
 #include <lighter/core/dtype.hpp>
 #include <lighter/core/scalar.hpp>
+#include <lighter/core/tensor.hpp>
+#include <lighter/operations/arithmetic.hpp>
 #include <limits>
 #include <stdexcept>
 
@@ -93,4 +95,35 @@ TEST(ScalarTest, PromoteTypeWithScalarFollowsPyTorchRules)
                  std::invalid_argument);
     EXPECT_THROW((void)dt::promote_type_with_scalar(DType::INT32, invalid),
                  std::invalid_argument);
+}
+
+TEST(ScalarTest, TensorItemAndScalarPromotion)
+{
+    const lighter::Tensor t_i32(std::vector<std::int32_t>{4}, {},
+                                lighter::Device::CPU);
+    const Scalar s = t_i32.item();
+    EXPECT_TRUE(s.is_integral());
+    EXPECT_EQ(s.to<std::int32_t>(), 4);
+    EXPECT_FLOAT_EQ(t_i32.item<float>(), 4.0f);
+    EXPECT_DOUBLE_EQ(t_i32.item<double>(), 4.0);
+
+    // float32 + double literal stays float32
+    const lighter::Tensor t_f32(std::vector<float>{1.0f, 2.0f}, {2},
+                                lighter::Device::CPU);
+    EXPECT_EQ((t_f32 + 0.5).dtype(), DType::FLOAT32);
+
+    // int32 + 0.5 promotes to float32
+    const lighter::Tensor t_prom = t_i32 + 0.5;
+    EXPECT_EQ(t_prom.dtype(), DType::FLOAT32);
+    EXPECT_FLOAT_EQ(t_prom.item<float>(), 4.5f);
+
+    // div(int, 1.0) promotes to float32
+    const lighter::Tensor t_div = t_i32 / 1.0;
+    EXPECT_EQ(t_div.dtype(), DType::FLOAT32);
+    EXPECT_FLOAT_EQ(t_div.item<float>(), 4.0f);
+
+    // pow(int, 0.5) uses sqrt fast path and returns float32
+    const lighter::Tensor t_sqrt = t_i32.pow(0.5);
+    EXPECT_EQ(t_sqrt.dtype(), DType::FLOAT32);
+    EXPECT_FLOAT_EQ(t_sqrt.item<float>(), 2.0f);
 }

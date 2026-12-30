@@ -3,6 +3,7 @@
 #include <cstddef>
 #include <lighter/core/device.hpp>
 #include <lighter/core/dtype.hpp>
+#include <lighter/core/scalar.hpp>
 #include <lighter/memory/storage.hpp>
 #include <memory>
 #include <optional>
@@ -149,7 +150,7 @@ namespace lighter
          * @throws std::invalid_argument If @p other cannot be represented in
          *         this tensor's integer dtype.
          */
-        Tensor& operator+=(double other);
+        Tensor& operator+=(Scalar other);
         /**
          * @brief Subtracts another tensor from this tensor in place.
          * @param other Right-hand operand, broadcastable to this tensor's
@@ -173,7 +174,7 @@ namespace lighter
          * @throws std::invalid_argument If @p other cannot be represented in
          *         this tensor's integer dtype.
          */
-        Tensor& operator-=(double other);
+        Tensor& operator-=(Scalar other);
         /**
          * @brief Multiplies this tensor by another tensor in place.
          * @param other Right-hand operand, broadcastable to this tensor's
@@ -197,7 +198,7 @@ namespace lighter
          * @throws std::invalid_argument If @p other cannot be represented in
          *         this tensor's integer dtype.
          */
-        Tensor& operator*=(double other);
+        Tensor& operator*=(Scalar other);
         /**
          * @brief Divides this tensor by another tensor in place.
          * @param other Right-hand operand, broadcastable to this tensor's
@@ -221,7 +222,7 @@ namespace lighter
          * @throws std::invalid_argument If @p other cannot be represented in
          *         this tensor's integer dtype.
          */
-        Tensor& operator/=(double other);
+        Tensor& operator/=(Scalar other);
 
         /**
          * @brief Creates a tensor with uninitialized values.
@@ -244,7 +245,7 @@ namespace lighter
          * @brief Creates a tensor filled with a scalar value.
          * @param value Value converted to the requested dtype.
          */
-        static Tensor full(std::vector<std::size_t> shape, double value,
+        static Tensor full(std::vector<std::size_t> shape, Scalar value,
                            DType dtype = DType::FLOAT32,
                            Device device = Device::CPU);
         /**
@@ -328,7 +329,7 @@ namespace lighter
          * @param device Optional device override; defaults to @p tensor's
          *               device.
          */
-        static Tensor full_like(const Tensor& tensor, double value,
+        static Tensor full_like(const Tensor& tensor, Scalar value,
                                 std::optional<DType> dtype = std::nullopt,
                                 std::optional<Device> device = std::nullopt);
 
@@ -537,7 +538,7 @@ namespace lighter
          * @throws std::invalid_argument If @p exponent cannot be represented in
          *         this tensor's integer dtype.
          */
-        Tensor pow(double exponent) const;
+        Tensor pow(Scalar exponent) const;
 
         /** @brief Returns element-wise sine. */
         Tensor sin() const;
@@ -622,14 +623,21 @@ namespace lighter
             requires(sizeof...(Indices) > 0);
 
         /**
-         * @brief Returns the tensor's sole element as a host scalar.
-         * @tparam ItemType Host type corresponding to the tensor's dtype.
+         * @brief Returns the tensor's sole element as a @ref Scalar.
          * @throws std::invalid_argument If the tensor does not contain exactly
-         *         one element or @p ItemType does not match its dtype.
+         *         one element.
+         */
+        Scalar item() const;
+
+        /**
+         * @brief Returns the tensor's sole element converted to @p ItemType.
+         * @tparam ItemType Arithmetic host type to convert the element to.
+         * @throws std::invalid_argument If the tensor does not contain exactly
+         *         one element.
          */
         template <typename ItemType>
         ItemType item() const
-            requires requires { dtype::dtype_of_v<ItemType>; };
+            requires(std::is_arithmetic_v<ItemType>);
 
         /**
          * @brief Copies all elements of this tensor into a host `std::vector`.

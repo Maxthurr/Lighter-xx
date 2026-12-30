@@ -15,13 +15,13 @@
 #include <stdexcept>
 
 #define LIGHTER_DEFINE_SCALAR_OVERLOADS(name)                                  \
-    Tensor name(const Tensor& lhs, double rhs)                                 \
+    Tensor name(const Tensor& lhs, Scalar rhs)                                 \
     {                                                                          \
-        return name(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));    \
+        return name(lhs, make_scalar_tensor(rhs, lhs));                        \
     }                                                                          \
-    Tensor name(double lhs, const Tensor& rhs)                                 \
+    Tensor name(Scalar lhs, const Tensor& rhs)                                 \
     {                                                                          \
-        return name(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);    \
+        return name(make_scalar_tensor(lhs, rhs), rhs);                        \
     }
 
 namespace lighter
@@ -63,6 +63,19 @@ namespace lighter
                 lhs, rhs, target, [&](const Tensor& l, const Tensor& r) {
                     return detail::binary_elementwise<Op, bool>(l, r, op);
                 });
+        }
+
+        DType float_scalar_target(const Tensor& ref, Scalar value)
+        {
+            return dtype::detail::float_result_type(
+                dtype::promote_type_with_scalar(ref.dtype(), value.dtype()));
+        }
+
+        Tensor make_scalar_tensor(Scalar value, const Tensor& ref)
+        {
+            const DType target =
+                dtype::promote_type_with_scalar(ref.dtype(), value.dtype());
+            return Tensor::full({}, value, target, ref.device());
         }
 
         template <typename Op>
@@ -110,7 +123,7 @@ namespace lighter
         return binary_inplace(*this, other, "addition", ops::detail::Add{});
     }
 
-    Tensor& Tensor::operator+=(double other)
+    Tensor& Tensor::operator+=(Scalar other)
     {
         return *this += Tensor::full({}, other, dtype(), device());
     }
@@ -120,7 +133,7 @@ namespace lighter
         return binary_inplace(*this, other, "subtraction", ops::detail::Sub{});
     }
 
-    Tensor& Tensor::operator-=(double other)
+    Tensor& Tensor::operator-=(Scalar other)
     {
         return *this -= Tensor::full({}, other, dtype(), device());
     }
@@ -131,7 +144,7 @@ namespace lighter
                               ops::detail::Mul{});
     }
 
-    Tensor& Tensor::operator*=(double other)
+    Tensor& Tensor::operator*=(Scalar other)
     {
         return *this *= Tensor::full({}, other, dtype(), device());
     }
@@ -141,7 +154,7 @@ namespace lighter
         return binary_inplace(*this, other, "division", ops::detail::Div{});
     }
 
-    Tensor& Tensor::operator/=(double other)
+    Tensor& Tensor::operator/=(Scalar other)
     {
         return *this /= Tensor::full({}, other, dtype(), device());
     }
@@ -156,18 +169,22 @@ namespace lighter
             });
     }
 
-    Tensor add(const Tensor& lhs, double rhs)
+    Tensor add(const Tensor& lhs, Scalar rhs)
     {
-        if (rhs == 0.0)
+        const DType target =
+            dtype::promote_type_with_scalar(lhs.dtype(), rhs.dtype());
+        if (rhs.is_equal(0.0) && target == lhs.dtype())
             return lhs.copy();
-        return add(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
+        return add(lhs, Tensor::full({}, rhs, target, lhs.device()));
     }
 
-    Tensor add(double lhs, const Tensor& rhs)
+    Tensor add(Scalar lhs, const Tensor& rhs)
     {
-        if (lhs == 0.0)
+        const DType target =
+            dtype::promote_type_with_scalar(rhs.dtype(), lhs.dtype());
+        if (lhs.is_equal(0.0) && target == rhs.dtype())
             return rhs.copy();
-        return add(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
+        return add(Tensor::full({}, lhs, target, rhs.device()), rhs);
     }
 
     Tensor sub(const Tensor& lhs, const Tensor& rhs)
@@ -180,18 +197,22 @@ namespace lighter
             });
     }
 
-    Tensor sub(const Tensor& lhs, double rhs)
+    Tensor sub(const Tensor& lhs, Scalar rhs)
     {
-        if (rhs == 0.0)
+        const DType target =
+            dtype::promote_type_with_scalar(lhs.dtype(), rhs.dtype());
+        if (rhs.is_equal(0.0) && target == lhs.dtype())
             return lhs.copy();
-        return sub(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
+        return sub(lhs, Tensor::full({}, rhs, target, lhs.device()));
     }
 
-    Tensor sub(double lhs, const Tensor& rhs)
+    Tensor sub(Scalar lhs, const Tensor& rhs)
     {
-        if (lhs == 0.0)
+        const DType target =
+            dtype::promote_type_with_scalar(rhs.dtype(), lhs.dtype());
+        if (lhs.is_equal(0.0) && target == rhs.dtype())
             return neg(rhs);
-        return sub(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
+        return sub(Tensor::full({}, lhs, target, rhs.device()), rhs);
     }
 
     Tensor mul(const Tensor& lhs, const Tensor& rhs)
@@ -203,22 +224,32 @@ namespace lighter
             });
     }
 
-    Tensor mul(const Tensor& lhs, double rhs)
+    Tensor mul(const Tensor& lhs, Scalar rhs)
     {
-        if (rhs == 1.0)
-            return lhs.copy();
-        if (rhs == -1.0)
-            return neg(lhs);
-        return mul(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
+        const DType target =
+            dtype::promote_type_with_scalar(lhs.dtype(), rhs.dtype());
+        if (target == lhs.dtype())
+        {
+            if (rhs.is_equal(1.0))
+                return lhs.copy();
+            if (rhs.is_equal(-1.0))
+                return neg(lhs);
+        }
+        return mul(lhs, Tensor::full({}, rhs, target, lhs.device()));
     }
 
-    Tensor mul(double lhs, const Tensor& rhs)
+    Tensor mul(Scalar lhs, const Tensor& rhs)
     {
-        if (lhs == 1.0)
-            return rhs.copy();
-        if (lhs == -1.0)
-            return neg(rhs);
-        return mul(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
+        const DType target =
+            dtype::promote_type_with_scalar(rhs.dtype(), lhs.dtype());
+        if (target == rhs.dtype())
+        {
+            if (lhs.is_equal(1.0))
+                return rhs.copy();
+            if (lhs.is_equal(-1.0))
+                return neg(rhs);
+        }
+        return mul(Tensor::full({}, lhs, target, rhs.device()), rhs);
     }
 
     Tensor div(const Tensor& lhs, const Tensor& rhs)
@@ -229,20 +260,20 @@ namespace lighter
                 return std::make_shared<autograd::detail::DivBackward>(l, r);
             });
     }
-    Tensor div(const Tensor& lhs, double rhs)
+    Tensor div(const Tensor& lhs, Scalar rhs)
     {
-        // TODO Promote integer/bool inputs to float for +/-1.0 and
-        // TODO non-integer scalar values once the Scalar type replaces double.
-        if (rhs == 1.0)
-            return lhs.copy();
-        if (rhs == -1.0)
-            return neg(lhs);
-        return div(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
+        const DType target = float_scalar_target(lhs, rhs);
+        if (rhs.is_equal(1.0))
+            return lhs.dtype() == target ? lhs.copy() : lhs.to(target);
+        if (rhs.is_equal(-1.0))
+            return neg(lhs.dtype() == target ? lhs : lhs.to(target));
+        return div(lhs, Tensor::full({}, rhs, target, lhs.device()));
     }
 
-    Tensor div(double lhs, const Tensor& rhs)
+    Tensor div(Scalar lhs, const Tensor& rhs)
     {
-        return div(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
+        const DType target = float_scalar_target(rhs, lhs);
+        return div(Tensor::full({}, lhs, target, rhs.device()), rhs);
     }
 
     Tensor pow(const Tensor& lhs, const Tensor& rhs)
@@ -254,26 +285,32 @@ namespace lighter
                                                                        result);
             });
     }
-    Tensor pow(const Tensor& lhs, double rhs)
+    Tensor pow(const Tensor& lhs, Scalar rhs)
     {
-        if (rhs == 0.0)
-            return Tensor::ones_like(lhs);
-        if (rhs == 1.0)
-            return lhs.copy();
-        if (rhs == -1.0)
+        if (rhs.is_equal(-1.0))
             return div(1.0, lhs);
-        if (rhs == 2.0)
-            return mul(lhs, lhs);
-        if (rhs == 0.5)
+        if (rhs.is_equal(0.5))
             return sqrt(lhs);
-        if (rhs == -0.5)
+        if (rhs.is_equal(-0.5))
             return div(1.0, sqrt(lhs));
-        return pow(lhs, Tensor::full({}, rhs, lhs.dtype(), lhs.device()));
+
+        const DType target =
+            dtype::promote_type_with_scalar(lhs.dtype(), rhs.dtype());
+        if (target == lhs.dtype())
+        {
+            if (rhs.is_equal(0.0))
+                return Tensor::ones_like(lhs);
+            if (rhs.is_equal(1.0))
+                return lhs.copy();
+            if (rhs.is_equal(2.0))
+                return mul(lhs, lhs);
+        }
+        return pow(lhs, Tensor::full({}, rhs, target, lhs.device()));
     }
 
-    Tensor pow(double lhs, const Tensor& rhs)
+    Tensor pow(Scalar lhs, const Tensor& rhs)
     {
-        return pow(Tensor::full({}, lhs, rhs.dtype(), rhs.device()), rhs);
+        return pow(make_scalar_tensor(lhs, rhs), rhs);
     }
 
     Tensor Tensor::pow(const Tensor& exponent) const
@@ -281,7 +318,7 @@ namespace lighter
         return lighter::pow(*this, exponent);
     }
 
-    Tensor Tensor::pow(double exponent) const
+    Tensor Tensor::pow(Scalar exponent) const
     {
         return lighter::pow(*this, exponent);
     }

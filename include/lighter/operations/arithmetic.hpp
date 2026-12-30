@@ -5,6 +5,8 @@
 
 #pragma once
 
+#include <concepts>
+#include <lighter/core/scalar.hpp>
 #include <lighter/core/tensor.hpp>
 
 namespace lighter
@@ -39,7 +41,7 @@ namespace lighter
      * @throws std::invalid_argument If @p rhs cannot be represented in @p
      *         lhs's integer dtype.
      */
-    Tensor add(const Tensor& lhs, double rhs);
+    Tensor add(const Tensor& lhs, Scalar rhs);
 
     /**
      * @brief Adds each element of a tensor to a scalar value.
@@ -49,7 +51,7 @@ namespace lighter
      * @throws std::invalid_argument If @p lhs cannot be represented in @p
      *         rhs's integer dtype.
      */
-    Tensor add(double lhs, const Tensor& rhs);
+    Tensor add(Scalar lhs, const Tensor& rhs);
 
     /**
      * @brief Element-wise tensor addition.
@@ -69,7 +71,7 @@ namespace lighter
      * @param rhs Scalar value converted to @p lhs's dtype.
      * @return Result of @ref lighter::add(const lighter::Tensor&,double).
      */
-    inline Tensor operator+(const Tensor& lhs, double rhs)
+    inline Tensor operator+(const Tensor& lhs, Scalar rhs)
     {
         return add(lhs, rhs);
     }
@@ -80,7 +82,7 @@ namespace lighter
      * @param rhs Right tensor operand.
      * @return Result of @ref lighter::add(double,const lighter::Tensor&).
      */
-    inline Tensor operator+(double lhs, const Tensor& rhs)
+    inline Tensor operator+(Scalar lhs, const Tensor& rhs)
     {
         return add(lhs, rhs);
     }
@@ -107,7 +109,7 @@ namespace lighter
      * @throws std::invalid_argument If @p rhs cannot be represented in @p
      *         lhs's integer dtype.
      */
-    Tensor sub(const Tensor& lhs, double rhs);
+    Tensor sub(const Tensor& lhs, Scalar rhs);
 
     /**
      * @brief Subtracts each element of a tensor from a scalar value.
@@ -117,7 +119,7 @@ namespace lighter
      * @throws std::invalid_argument If @p lhs cannot be represented in @p
      *         rhs's integer dtype.
      */
-    Tensor sub(double lhs, const Tensor& rhs);
+    Tensor sub(Scalar lhs, const Tensor& rhs);
 
     /**
      * @brief Element-wise tensor subtraction.
@@ -137,7 +139,7 @@ namespace lighter
      * @param rhs Scalar value converted to @p lhs's dtype.
      * @return Result of @ref lighter::sub(const lighter::Tensor&,double).
      */
-    inline Tensor operator-(const Tensor& lhs, double rhs)
+    inline Tensor operator-(const Tensor& lhs, Scalar rhs)
     {
         return sub(lhs, rhs);
     }
@@ -148,7 +150,7 @@ namespace lighter
      * @param rhs Right tensor operand.
      * @return Result of @ref lighter::sub(double,const lighter::Tensor&).
      */
-    inline Tensor operator-(double lhs, const Tensor& rhs)
+    inline Tensor operator-(Scalar lhs, const Tensor& rhs)
     {
         return sub(lhs, rhs);
     }
@@ -202,18 +204,23 @@ namespace lighter
     /** @brief Element-wise truncation toward zero. */
     Tensor trunc(const Tensor& input);
 
-    /** @brief Element-wise natural logarithm (promotes non-floating inputs to `FLOAT32`). */
+    /** @brief Element-wise natural logarithm (promotes non-floating inputs to
+     * `FLOAT32`). */
     Tensor log(const Tensor& input);
-    /** @brief Element-wise exponential (`e^x`; promotes non-floating inputs to `FLOAT32`). */
+    /** @brief Element-wise exponential (`e^x`; promotes non-floating inputs to
+     * `FLOAT32`). */
     Tensor exp(const Tensor& input);
-    /** @brief Element-wise square root (promotes non-floating inputs to `FLOAT32`). */
+    /** @brief Element-wise square root (promotes non-floating inputs to
+     * `FLOAT32`). */
     Tensor sqrt(const Tensor& input);
 
     /** @brief Element-wise sine (promotes non-floating inputs to `FLOAT32`). */
     Tensor sin(const Tensor& input);
-    /** @brief Element-wise cosine (promotes non-floating inputs to `FLOAT32`). */
+    /** @brief Element-wise cosine (promotes non-floating inputs to `FLOAT32`).
+     */
     Tensor cos(const Tensor& input);
-    /** @brief Element-wise hyperbolic tangent (promotes non-floating inputs to `FLOAT32`). */
+    /** @brief Element-wise hyperbolic tangent (promotes non-floating inputs to
+     * `FLOAT32`). */
     Tensor tanh(const Tensor& input);
 
     /**
@@ -238,7 +245,7 @@ namespace lighter
      * @throws std::invalid_argument If @p rhs cannot be represented in @p
      *         lhs's integer dtype.
      */
-    Tensor mul(const Tensor& lhs, double rhs);
+    Tensor mul(const Tensor& lhs, Scalar rhs);
 
     /**
      * @brief Multiplies a scalar value by each element of a tensor.
@@ -248,7 +255,7 @@ namespace lighter
      * @throws std::invalid_argument If @p lhs cannot be represented in @p
      *         rhs's integer dtype.
      */
-    Tensor mul(double lhs, const Tensor& rhs);
+    Tensor mul(Scalar lhs, const Tensor& rhs);
 
     /**
      * @brief Element-wise tensor multiplication.
@@ -268,7 +275,7 @@ namespace lighter
      * @param rhs Scalar value converted to @p lhs's dtype.
      * @return Result of @ref lighter::mul(const lighter::Tensor&,double).
      */
-    inline Tensor operator*(const Tensor& lhs, double rhs)
+    inline Tensor operator*(const Tensor& lhs, Scalar rhs)
     {
         return mul(lhs, rhs);
     }
@@ -279,7 +286,7 @@ namespace lighter
      * @param rhs Right tensor operand.
      * @return Result of @ref lighter::mul(double,const lighter::Tensor&).
      */
-    inline Tensor operator*(double lhs, const Tensor& rhs)
+    inline Tensor operator*(Scalar lhs, const Tensor& rhs)
     {
         return mul(lhs, rhs);
     }
@@ -310,7 +317,7 @@ namespace lighter
      * For integer dtypes, division follows C++ integer division semantics and
      * truncates toward zero.
      */
-    Tensor div(const Tensor& lhs, double rhs);
+    Tensor div(const Tensor& lhs, Scalar rhs);
 
     /**
      * @brief Divides a scalar value by each element of a tensor.
@@ -323,7 +330,7 @@ namespace lighter
      * For integer dtypes, division follows C++ integer division semantics and
      * truncates toward zero.
      */
-    Tensor div(double lhs, const Tensor& rhs);
+    Tensor div(Scalar lhs, const Tensor& rhs);
 
     /**
      * @brief Element-wise tensor division.
@@ -343,7 +350,7 @@ namespace lighter
      * @param rhs Scalar denominator converted to @p lhs's dtype.
      * @return Result of @ref lighter::div(const lighter::Tensor&,double).
      */
-    inline Tensor operator/(const Tensor& lhs, double rhs)
+    inline Tensor operator/(const Tensor& lhs, Scalar rhs)
     {
         return div(lhs, rhs);
     }
@@ -354,7 +361,7 @@ namespace lighter
      * @param rhs Denominator tensor.
      * @return Result of @ref lighter::div(double,const lighter::Tensor&).
      */
-    inline Tensor operator/(double lhs, const Tensor& rhs)
+    inline Tensor operator/(Scalar lhs, const Tensor& rhs)
     {
         return div(lhs, rhs);
     }
@@ -390,7 +397,7 @@ namespace lighter
      * are converted to `double`, evaluated with `std::pow`, and cast back to
      * @p lhs's dtype.
      */
-    Tensor pow(const Tensor& lhs, double rhs);
+    Tensor pow(const Tensor& lhs, Scalar rhs);
 
     /**
      * @brief Raises a scalar base to each element of an exponent tensor.
@@ -404,7 +411,7 @@ namespace lighter
      * are converted to `double`, evaluated with `std::pow`, and cast back to
      * @p rhs's dtype.
      */
-    Tensor pow(double lhs, const Tensor& rhs);
+    Tensor pow(Scalar lhs, const Tensor& rhs);
 
     /**
      * @brief Computes the element-wise maximum of two tensors.
@@ -433,7 +440,14 @@ namespace lighter
      *
      * Propagates `NaN` for floating-point operands.
      */
-    Tensor max(const Tensor& lhs, double rhs);
+    Tensor max(const Tensor& lhs, Scalar rhs);
+
+    /** @brief Exact floating-point overload avoiding `double -> ptrdiff_t`
+     *         ambiguity with `reductions.hpp`'s `max(Tensor, dim)`. */
+    template <std::floating_point T> inline Tensor max(const Tensor& lhs, T rhs)
+    {
+        return max(lhs, Scalar(rhs));
+    }
 
     /**
      * @brief Computes the element-wise maximum of a scalar value and a tensor.
@@ -445,7 +459,7 @@ namespace lighter
      *
      * Propagates `NaN` for floating-point operands.
      */
-    Tensor max(double lhs, const Tensor& rhs);
+    Tensor max(Scalar lhs, const Tensor& rhs);
 
     /**
      * @brief Computes the element-wise minimum of two tensors.
@@ -474,7 +488,14 @@ namespace lighter
      *
      * Propagates `NaN` for floating-point operands.
      */
-    Tensor min(const Tensor& lhs, double rhs);
+    Tensor min(const Tensor& lhs, Scalar rhs);
+
+    /** @brief Exact floating-point overload avoiding `double -> ptrdiff_t`
+     *         ambiguity with `reductions.hpp`'s `min(Tensor, dim)`. */
+    template <std::floating_point T> inline Tensor min(const Tensor& lhs, T rhs)
+    {
+        return min(lhs, Scalar(rhs));
+    }
 
     /**
      * @brief Computes the element-wise minimum of a scalar value and a tensor.
@@ -486,5 +507,5 @@ namespace lighter
      *
      * Propagates `NaN` for floating-point operands.
      */
-    Tensor min(double lhs, const Tensor& rhs);
+    Tensor min(Scalar lhs, const Tensor& rhs);
 } // namespace lighter

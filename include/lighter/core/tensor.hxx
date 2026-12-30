@@ -200,34 +200,16 @@ namespace lighter
     }
 
     /**
-     * @tparam ItemType Host scalar type with a defined `dtype::dtype_of_v`.
-     * @return The single element copied from the tensor's device storage into
-     *         host memory.
-     * @throws std::invalid_argument If `ItemType` does not match this tensor's
-     *                               runtime @ref dtype() or if
-     *                               `metadata_.size != 1`.
-     *
-     * @note Exact dtype matching is enforced — no implicit numeric conversion
-     *       (such as `float` to `double` or `int32_t` to `int64_t`) is
-     *       performed.
+     * @tparam ItemType Arithmetic host scalar type.
+     * @return The single element converted to @p ItemType via
+     * `Scalar::to<T>()`.
+     * @throws std::invalid_argument If `metadata_.size != 1`.
      */
     template <typename ItemType>
     ItemType Tensor::item() const
-        requires requires { dtype::dtype_of_v<ItemType>; }
+        requires(std::is_arithmetic_v<ItemType>)
     {
-        if (dtype_ != dtype::dtype_of_v<ItemType>)
-            throw std::invalid_argument(std::format(
-                "Requested type '{}' does not match the tensor's "
-                "dtype '{}'",
-                dtype::name(dtype_), dtype::name(dtype::dtype_of_v<ItemType>)));
-
-        if (metadata_.size != 1)
-            throw std::invalid_argument(
-                "Tensor must have exactly one element to call item().");
-
-        ItemType i{};
-        get_item(&i, dtype::size(dtype_));
-        return i;
+        return item().to<ItemType>();
     }
 
     /**
