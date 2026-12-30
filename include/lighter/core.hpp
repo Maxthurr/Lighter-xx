@@ -7,4 +7,5 @@
 
 #include <lighter/core/device.hpp>
 #include <lighter/core/dtype.hpp>
+#include <lighter/core/scalar.hpp>
 #include <lighter/core/tensor.hpp>

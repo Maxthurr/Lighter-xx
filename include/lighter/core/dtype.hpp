@@ -338,6 +338,32 @@ namespace lighter
         }
 
         /**
+         * @brief Returns the promoted @ref DType when combining a tensor with
+         *        a scalar value (PyTorch-style).
+         *
+         * Preserves the tensor's precision when combining floating-point
+         * tensors with floating-point scalars (e.g. `FLOAT32 + double ->
+         * FLOAT32`), promotes non-floating tensors with floating-point scalars
+         * to `FLOAT32`, and promotes `BOOL` tensors with integral scalars to
+         * `INT64`.
+         *
+         * @throws std::invalid_argument If either argument is not a valid
+         *         @ref DType value.
+         */
+        [[nodiscard]] constexpr DType
+        promote_type_with_scalar(DType tensor_dtype, DType scalar_dtype)
+        {
+            // Validate both inputs up front.
+            (void)detail::to_index(tensor_dtype);
+            if (is_boolean(scalar_dtype))
+                return tensor_dtype;
+            if (is_integral(scalar_dtype))
+                return is_boolean(tensor_dtype) ? DType::INT64 : tensor_dtype;
+            return is_floating_point(tensor_dtype) ? tensor_dtype :
+                                                     DType::FLOAT32;
+        }
+
+        /**
          * @brief Returns `true` if casting @p from to @p to is a lossless,
          *        same-or-wider kind-preserving conversion.
          *
