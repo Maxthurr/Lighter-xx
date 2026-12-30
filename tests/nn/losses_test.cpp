@@ -1,6 +1,8 @@
 #include <cmath>
 #include <cstddef>
+#include <cstdint>
 #include <gtest/gtest.h>
+#include <lighter/backend/cuda/availability.hpp>
 #include <lighter/core/tensor.hpp>
 #include <lighter/nn/losses.hpp>
 #include <lighter/operations/activations.hpp>
@@ -125,12 +127,10 @@ TEST(NNLossesTest, CrossEntropyLossForwardAndBackward)
     EXPECT_EQ(ce.dim(), -1);
     auto loss = ce(logits, targets);
 
-    const float expected_0 =
-        -std::log(std::exp(2.0f) /
-                  (std::exp(2.0f) + std::exp(1.0f) + std::exp(0.1f)));
-    const float expected_1 =
-        -std::log(std::exp(2.5f) /
-                  (std::exp(0.5f) + std::exp(2.5f) + std::exp(0.2f)));
+    const float expected_0 = -std::log(
+        std::exp(2.0f) / (std::exp(2.0f) + std::exp(1.0f) + std::exp(0.1f)));
+    const float expected_1 = -std::log(
+        std::exp(2.5f) / (std::exp(0.5f) + std::exp(2.5f) + std::exp(0.2f)));
     EXPECT_NEAR(scalar(loss), 0.5f * (expected_0 + expected_1), 1e-5f);
 
     loss.backward();
@@ -143,3 +143,56 @@ TEST(NNLossesTest, CrossEntropyLossForwardAndBackward)
         EXPECT_NEAR(g[i], (probs[i] - t[i]) / 2.0f, 1e-5f)
             << "grad mismatch at " << i;
 }
+
+TEST(NNLossesTest, NLLLossForwardAndBackwardCPU)
+{
+    lighter::Tensor log_probs(
+        std::vector<float>{-0.5f, -1.2f, -2.0f, -1.5f, -0.3f, -2.5f}, {2, 3},
+        lighter::Device::CPU, true);
+    const lighter::Tensor targets(std::vector<std::int64_t>{0, 1}, {2},
+                                  lighter::Device::CPU);
+
+    lighter::nn::NLLLoss nll;
+    EXPECT_EQ(nll.dim(), -1);
+    auto loss = nll(log_probs, targets);
+    EXPECT_NEAR(scalar(loss), 0.5f * (0.5f + 0.3f), 1e-6f);
+
+    lighter::nn::NLLLoss nll_none(-1, lighter::nn::Reduction::NONE);
+    EXPECT_EQ(to_vec(nll_none(log_probs, targets)),
+              (std::vector<float>{0.5f, 0.3f}));
+
+    lighter::nn::NLLLoss nll_sum(-1, lighter::nn::Reduction::SUM);
+    EXPECT_NEAR(scalar(nll_sum(log_probs, targets)), 0.8f, 1e-6f);
+
+    loss.backward();
+    ASSERT_TRUE(log_probs.grad().has_value());
+    EXPECT_EQ(to_vec(*log_probs.grad()),
+              (std::vector<float>{-0.5f, 0.0f, 0.0f, 0.0f, -0.5f, 0.0f}));
+
+    const lighter::Tensor bad_targets(std::vector<std::int64_t>{0, 3}, {2},
+                                      lighter::Device::CPU);
+    EXPECT_THROW((void)nll(log_probs, bad_targets), std::out_of_range);
+}
+
+#ifdef LIGHTER_ENABLE_CUDA
+TEST(NNLossesTest, NLLLossForwardAndBackwardCUDA)
+{
+    if (!lighter::cuda::is_available())
+        GTEST_SKIP() << "CUDA device unavailable";
+
+    lighter::Tensor log_probs(
+        std::vector<float>{-0.5f, -1.2f, -2.0f, -1.5f, -0.3f, -2.5f}, {2, 3},
+        lighter::Device::CUDA, true);
+    const lighter::Tensor targets(std::vector<std::int64_t>{0, 1}, {2},
+                                  lighter::Device::CUDA);
+
+    lighter::nn::NLLLoss nll;
+    auto loss = nll(log_probs, targets);
+    EXPECT_NEAR(loss.item<float>(), 0.4f, 1e-6f);
+
+    loss.backward();
+    ASSERT_TRUE(log_probs.grad().has_value());
+    EXPECT_EQ(log_probs.grad()->to_vector<float>(),
+              (std::vector<float>{-0.5f, 0.0f, 0.0f, 0.0f, -0.5f, 0.0f}));
+}
+#endif

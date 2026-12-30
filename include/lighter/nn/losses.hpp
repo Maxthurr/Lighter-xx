@@ -10,6 +10,7 @@
 #include <lighter/nn/module.hpp>
 #include <lighter/operations/activations.hpp>
 #include <lighter/operations/arithmetic.hpp>
+#include <lighter/operations/indexing.hpp>
 #include <lighter/operations/reductions.hpp>
 #include <stdexcept>
 
@@ -207,6 +208,54 @@ namespace lighter::nn
                                 (1.0 + (-logits.abs()).exp()).log();
             return reduce(loss);
         }
+    };
+
+    /**
+     * @brief Negative log-likelihood loss for log-probabilities and integer
+     *        class indices, built on @ref lighter::gather.
+     *
+     * \f[
+     *   \ell(x, y) = -x_y
+     * \f]
+     */
+    class NLLLoss : public Loss
+    {
+    public:
+        /**
+         * @brief Constructs an `NLLLoss` module.
+         * @param dim Class dimension (supports negative indexing; defaults to
+         *            `-1`).
+         * @param reduction Reduction applied to the per-sample losses.
+         */
+        explicit NLLLoss(std::ptrdiff_t dim = -1,
+                         Reduction reduction = Reduction::MEAN)
+            : Loss(reduction)
+            , dim_(dim)
+        {}
+
+        /**
+         * @brief Computes NLL loss between @p log_probs and integer
+         *        class-index @p target (`rank = log_probs.ndim() - 1`).
+         * @param log_probs Log-probability tensor of rank `>= 1`.
+         * @param target Integral class-index tensor with shape equal to
+         *               @p log_probs's shape with @p dim removed.
+         * @return Reduced loss tensor.
+         */
+        Tensor forward(const Tensor& log_probs, const Tensor& target) const
+        {
+            const Tensor gathered =
+                lighter::gather(log_probs, dim_, target.unsqueeze(dim_));
+            return reduce(-gathered.squeeze(dim_));
+        }
+
+        /**
+         * @brief Returns the class dimension along which targets index.
+         * @return Class dimension index.
+         */
+        [[nodiscard]] std::ptrdiff_t dim() const noexcept { return dim_; }
+
+    private:
+        std::ptrdiff_t dim_;
     };
 
     /**
