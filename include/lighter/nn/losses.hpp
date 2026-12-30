@@ -6,6 +6,7 @@
 #pragma once
 
 #include <cstddef>
+#include <lighter/core/dtype.hpp>
 #include <lighter/core/tensor.hpp>
 #include <lighter/nn/module.hpp>
 #include <lighter/operations/activations.hpp>
@@ -259,16 +260,12 @@ namespace lighter::nn
     };
 
     /**
-     * @brief Cross-entropy loss from raw logits and one-hot/probability
-     *        targets.
+     * @brief Cross-entropy loss from raw logits and either integer class-index
+     *        targets or one-hot/probability targets.
      *
      * \f[
      *   \ell(x, y) = -\sum_{c} y_c \, \log\mathrm{softmax}(x)_c
      * \f]
-     *
-     * @note Expects @p target to have the same shape, dtype, and device as
-     *       @p logits (one-hot or soft probability distribution along @p dim).
-     *       Integer class-index targets are not yet supported.
      */
     class CrossEntropyLoss : public Loss
     {
@@ -286,15 +283,22 @@ namespace lighter::nn
         {}
 
         /**
-         * @brief Computes cross-entropy between raw @p logits and one-hot or
-         *        probability @p target.
+         * @brief Computes cross-entropy between raw @p logits and either
+         *        integer class-index @p target (`rank = logits.ndim() - 1`) or
+         *        one-hot/probability @p target (`shape = logits.shape()`).
          * @param logits Unnormalized class scores.
-         * @param target One-hot or probability targets matching @p logits.
+         * @param target Class-index or one-hot/probability targets.
          * @return Reduced loss tensor.
          */
         Tensor forward(const Tensor& logits, const Tensor& target) const
         {
             const Tensor log_probs = lighter::log_softmax(logits, dim_);
+
+            // Fast path for class-indices
+            if (dtype::is_integral(target.dtype()) &&
+                target.ndim() + 1 == logits.ndim())
+                return NLLLoss(dim_, reduction())(log_probs, target);
+
             const Tensor per_sample = -(target * log_probs).sum(dim_);
             return reduce(per_sample);
         }

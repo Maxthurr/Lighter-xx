@@ -6,6 +6,7 @@
 #include <lighter/core/tensor.hpp>
 #include <lighter/nn/losses.hpp>
 #include <lighter/operations/activations.hpp>
+#include <lighter/operations/indexing.hpp>
 #include <stdexcept>
 #include <vector>
 
@@ -195,4 +196,55 @@ TEST(NNLossesTest, NLLLossForwardAndBackwardCUDA)
     EXPECT_EQ(log_probs.grad()->to_vector<float>(),
               (std::vector<float>{-0.5f, 0.0f, 0.0f, 0.0f, -0.5f, 0.0f}));
 }
+
+TEST(NNLossesTest, CrossEntropyClassIndicesCUDA)
+{
+    if (!lighter::cuda::is_available())
+        GTEST_SKIP() << "CUDA device unavailable";
+
+    lighter::Tensor logits(
+        std::vector<float>{2.0f, 1.0f, 0.1f, 0.5f, 2.5f, 0.2f}, {2, 3},
+        lighter::Device::CUDA, true);
+    const lighter::Tensor class_targets(std::vector<std::int64_t>{0, 1}, {2},
+                                        lighter::Device::CUDA);
+    const lighter::Tensor one_hot_targets =
+        lighter::one_hot(class_targets, 3, lighter::DType::FLOAT32);
+
+    lighter::nn::CrossEntropyLoss ce;
+    auto loss = ce(logits, class_targets);
+    auto expected = ce(logits, one_hot_targets);
+    EXPECT_NEAR(loss.item<float>(), expected.item<float>(), 1e-5f);
+
+    loss.backward();
+    ASSERT_TRUE(logits.grad().has_value());
+    const auto probs = lighter::softmax(logits, -1).to_vector<float>();
+    const auto oh = one_hot_targets.to_vector<float>();
+    const auto g = logits.grad()->to_vector<float>();
+    for (std::size_t i = 0; i < 6; ++i)
+        EXPECT_NEAR(g[i], (probs[i] - oh[i]) / 2.0f, 1e-5f);
+}
 #endif
+
+TEST(NNLossesTest, CrossEntropyClassIndicesCPU)
+{
+    lighter::Tensor logits(
+        std::vector<float>{2.0f, 1.0f, 0.1f, 0.5f, 2.5f, 0.2f}, {2, 3},
+        lighter::Device::CPU, true);
+    const lighter::Tensor class_targets(std::vector<std::int64_t>{0, 1}, {2},
+                                        lighter::Device::CPU);
+    const lighter::Tensor one_hot_targets =
+        lighter::one_hot(class_targets, 3, lighter::DType::FLOAT32);
+
+    lighter::nn::CrossEntropyLoss ce;
+    auto loss = ce(logits, class_targets);
+    auto expected = ce(logits, one_hot_targets);
+    EXPECT_NEAR(scalar(loss), scalar(expected), 1e-6f);
+
+    loss.backward();
+    ASSERT_TRUE(logits.grad().has_value());
+    const auto probs = to_vec(lighter::softmax(logits, -1));
+    const auto oh = to_vec(one_hot_targets);
+    const auto g = to_vec(*logits.grad());
+    for (std::size_t i = 0; i < 6; ++i)
+        EXPECT_NEAR(g[i], (probs[i] - oh[i]) / 2.0f, 1e-5f);
+}
