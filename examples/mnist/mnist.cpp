@@ -92,11 +92,8 @@ namespace
                 total_loss += static_cast<double>(loss.item<float>()) *
                               static_cast<double>(batch_size);
 
-                // When CrossEntropyLoss will support class index, the
-                // targets.argmax(1) operation will be removed
-                correct += (logits.argmax(1) == targets.argmax(1))
-                               .sum()
-                               .item<std::int64_t>();
+                correct += static_cast<std::size_t>(
+                    (logits.argmax(1) == targets).sum().item<std::int64_t>());
                 total_samples += batch_size;
             }
         }

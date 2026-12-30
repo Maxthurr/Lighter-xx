@@ -58,9 +58,8 @@ namespace lighter::data
                                              const char* kind)
         {
             std::vector<std::uint8_t> buffer(count);
-            if (count > 0 &&
-                !file.read(reinterpret_cast<char*>(buffer.data()),
-                           static_cast<std::streamsize>(count)))
+            if (count > 0 && !file.read(reinterpret_cast<char*>(buffer.data()),
+                                        static_cast<std::streamsize>(count)))
                 throw std::runtime_error(
                     std::format("Unexpected EOF reading MNIST {} from '{}'",
                                 kind, path.string()));
@@ -101,13 +100,15 @@ namespace lighter::data
 
         // Preload raw bytes into memory
         count_ = img_count;
-        images_ =
-            read_bytes(images_file, count_ * rows_ * cols_, images_path,
-                       "images");
+        images_ = read_bytes(images_file, count_ * rows_ * cols_, images_path,
+                             "images");
         labels_ = read_bytes(labels_file, count_, labels_path, "labels");
     }
 
-    std::size_t MNISTDataset::size() const { return count_; }
+    std::size_t MNISTDataset::size() const
+    {
+        return count_;
+    }
 
     Sample MNISTDataset::get(std::size_t index) const
     {
@@ -123,15 +124,15 @@ namespace lighter::data
         for (std::size_t i = 0; i < num_pixels; ++i)
             pixels[i] = static_cast<float>(images_[offset + i]) * inv_255;
 
-        std::vector<float> target(num_classes, 0.0f);
         const std::uint8_t label = labels_[index];
         if (label >= num_classes)
             throw std::runtime_error(std::format(
                 "Invalid MNIST label {} at index {} (expected 0..9)", label,
                 index));
-        target[label] = 1.0f;
 
-        return {Tensor(std::move(pixels), {num_pixels}, Device::CPU),
-                Tensor(std::move(target), {num_classes}, Device::CPU)};
+        return {
+            Tensor(std::move(pixels), {num_pixels}, Device::CPU),
+            Tensor(std::vector<std::int64_t>{static_cast<std::int64_t>(label)},
+                   {}, Device::CPU)};
     }
 } // namespace lighter::data

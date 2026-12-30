@@ -75,7 +75,8 @@ TEST(MNISTDatasetTest, LoadsNormalizesAndOneHotEncodes)
 
     const auto s0 = ds.get(0);
     EXPECT_EQ(s0.input.shape(), (std::vector<std::size_t>{4}));
-    EXPECT_EQ(s0.target.shape(), (std::vector<std::size_t>{10}));
+    EXPECT_EQ(s0.target.shape(), (std::vector<std::size_t>{}));
+    EXPECT_EQ(s0.target.dtype(), lighter::DType::INT64);
 
     const auto p0 = to_vec(s0.input);
     EXPECT_FLOAT_EQ(p0[0], 0.0f);
@@ -83,14 +84,12 @@ TEST(MNISTDatasetTest, LoadsNormalizesAndOneHotEncodes)
     EXPECT_NEAR(p0[2], 128.0f / 255.0f, 1e-6f);
     EXPECT_NEAR(p0[3], 64.0f / 255.0f, 1e-6f);
 
-    const auto t0 = to_vec(s0.target);
-    for (std::size_t i = 0; i < 10; ++i)
-        EXPECT_FLOAT_EQ(t0[i], i == 3 ? 1.0f : 0.0f);
+    EXPECT_EQ(s0.target.item<std::int64_t>(), 3);
 
     const auto s1 = ds.get(1);
-    const auto t1 = to_vec(s1.target);
-    for (std::size_t i = 0; i < 10; ++i)
-        EXPECT_FLOAT_EQ(t1[i], i == 7 ? 1.0f : 0.0f);
+    EXPECT_EQ(s1.target.shape(), (std::vector<std::size_t>{}));
+    EXPECT_EQ(s1.target.dtype(), lighter::DType::INT64);
+    EXPECT_EQ(s1.target.item<std::int64_t>(), 7);
 
     EXPECT_THROW(static_cast<void>(ds.get(2)), std::out_of_range);
 }
