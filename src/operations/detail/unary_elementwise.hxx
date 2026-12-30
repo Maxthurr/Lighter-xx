@@ -9,11 +9,11 @@
 
 #include <lighter/core/device.hpp>
 #include <lighter/core/dtype.hpp>
-#include <stdexcept>
+#include <lighter/core/tensor.hpp>
 
 namespace lighter::detail
 {
-    template <typename Op>
+    template <typename Op, bool FloatOnly>
     void unary_elementwise_into(const Tensor& input, Tensor& result, Op op)
     {
         if (result.size() == 0)
@@ -23,7 +23,7 @@ namespace lighter::detail
             result.shape(), {result.strides(), input.strides()},
             {result.storage_offset(), input.storage_offset()});
 
-        dtype::dispatch(result.dtype(), [&]<typename T>() {
+        auto launch = [&]<typename T>() {
             if (result.device() == Device::CPU)
                 lighter::cpu::unary_elementwise<T>(
                     static_cast<const T*>(input.data()),
@@ -40,14 +40,20 @@ namespace lighter::detail
                 throw std::logic_error("CUDA is not enabled");
 #endif
             }
-        });
+        };
+
+        if constexpr (FloatOnly)
+            dtype::dispatch_floating(result.dtype(), launch);
+        else
+            dtype::dispatch(result.dtype(), launch);
     }
 
-    template <typename Op> Tensor unary_elementwise(const Tensor& input, Op op)
+    template <typename Op, bool FloatOnly>
+    Tensor unary_elementwise(const Tensor& input, Op op)
     {
         Tensor result =
             Tensor::empty(input.shape(), input.dtype(), input.device());
-        unary_elementwise_into(input, result, op);
+        unary_elementwise_into<Op, FloatOnly>(input, result, op);
         return result;
     }
 } // namespace lighter::detail

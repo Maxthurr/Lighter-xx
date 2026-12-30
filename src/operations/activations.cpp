@@ -10,7 +10,6 @@
 #include <lighter/operations/activations.hpp>
 #include <lighter/operations/reductions.hpp>
 #include <memory>
-#include <utility>
 
 namespace lighter
 {
@@ -108,27 +107,17 @@ namespace lighter
         Tensor leaky_relu_backward(const Tensor& grad, const Tensor& input,
                                    double alpha)
         {
-            return lighter::detail::binary_elementwise(
+            return lighter::detail::binary_elementwise<
+                ops::detail::LeakyReLUBackwardMask, void, true>(
                 grad, input, ops::detail::LeakyReLUBackwardMask{alpha});
         }
 
         Tensor elu_backward(const Tensor& grad, const Tensor& input,
                             double alpha)
         {
-            return lighter::detail::binary_elementwise(
+            return lighter::detail::binary_elementwise<
+                ops::detail::ELUBackwardMask, void, true>(
                 grad, input, ops::detail::ELUBackwardMask{alpha});
-        }
-
-        template <typename Fn>
-        Tensor with_float_input(const Tensor& input, Fn&& fn)
-        {
-            const DType target =
-                dtype::detail::float_result_type(input.dtype());
-            std::optional<Tensor> cast_input;
-            if (input.dtype() != target)
-                cast_input.emplace(input.to(target));
-            const Tensor& promoted = cast_input ? *cast_input : input;
-            return std::forward<Fn>(fn)(promoted);
         }
     } // namespace autograd::detail
 } // namespace lighter

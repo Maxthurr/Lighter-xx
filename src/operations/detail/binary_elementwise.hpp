@@ -8,7 +8,7 @@
 
 namespace lighter::detail
 {
-    template <typename Op, typename OutT = void>
+    template <typename Op, typename OutT = void, bool FloatOnly = false>
     Tensor binary_elementwise(const Tensor& lhs, const Tensor& rhs, Op op);
 } // namespace lighter::detail
 

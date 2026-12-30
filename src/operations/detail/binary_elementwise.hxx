@@ -9,12 +9,11 @@
 #include "core/offset_calculator/offset_calculator.hpp"
 #include "operations/detail/pre_op.hpp"
 
-#include <stdexcept>
 #include <type_traits>
 
 namespace lighter::detail
 {
-    template <typename Op, typename OutT = void>
+    template <typename Op, typename OutT = void, bool FloatOnly = false>
     void binary_elementwise_into(const Tensor& lhs, const Tensor& rhs,
                                  Tensor& result,
                                  const BroadcastMetadata& broadcast, Op op)
@@ -28,7 +27,7 @@ namespace lighter::detail
             {result.storage_offset(), lhs.storage_offset(),
              rhs.storage_offset()});
 
-        dtype::dispatch(lhs.dtype(), [&]<typename T>() {
+        auto launch = [&]<typename T>() {
             using ResultT = std::conditional_t<std::is_void_v<OutT>, T, OutT>;
             if (result.device() == Device::CPU)
                 lighter::cpu::binary_elementwise<T, Op, ResultT>(
@@ -48,10 +47,15 @@ namespace lighter::detail
                 throw std::logic_error("CUDA is not enabled");
 #endif
             }
-        });
+        };
+
+        if constexpr (FloatOnly)
+            dtype::dispatch_floating(lhs.dtype(), launch);
+        else
+            dtype::dispatch(lhs.dtype(), launch);
     }
 
-    template <typename Op, typename OutT>
+    template <typename Op, typename OutT, bool FloatOnly>
     Tensor binary_elementwise(const Tensor& lhs, const Tensor& rhs, Op op)
     {
         check_device_dtype(lhs, rhs);
@@ -65,7 +69,8 @@ namespace lighter::detail
         Tensor result =
             Tensor::empty(broadcast.output_shape, out_dtype, lhs.device());
 
-        binary_elementwise_into<Op, OutT>(lhs, rhs, result, broadcast, op);
+        binary_elementwise_into<Op, OutT, FloatOnly>(lhs, rhs, result,
+                                                     broadcast, op);
 
         return result;
     }

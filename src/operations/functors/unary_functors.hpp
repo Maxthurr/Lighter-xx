@@ -121,83 +121,59 @@ namespace lighter::ops::detail
 
     // --- Exponential, logarithmic, and root ---
 
-    /** @brief Functor for natural logarithm; evaluates via `double` and casts
-     *         back for non-floating types. */
+    /** @brief Functor for natural logarithm (floating-point only). */
     struct Log
     {
         template <typename T> LIGHTER_HOST_DEVICE T operator()(const T x) const
         {
-            if constexpr (std::is_floating_point_v<T>)
-                return std::log(x);
-            else
-                return static_cast<T>(std::log(static_cast<double>(x)));
+            return std::log(x);
         }
     };
 
-    /** @brief Functor for exponential (`e^x`); evaluates via `double` and casts
-     *         back for non-floating types. */
+    /** @brief Functor for exponential (`e^x`, floating-point only). */
     struct Exp
     {
         template <typename T> LIGHTER_HOST_DEVICE T operator()(const T x) const
         {
-            if constexpr (std::is_floating_point_v<T>)
-                return std::exp(x);
-            else
-                return static_cast<T>(std::exp(static_cast<double>(x)));
+            return std::exp(x);
         }
     };
 
-    /** @brief Functor for square root; evaluates via `double` and casts back
-     *         for non-floating types. */
+    /** @brief Functor for square root (floating-point only). */
     struct Sqrt
     {
         template <typename T> LIGHTER_HOST_DEVICE T operator()(const T x) const
         {
-            if constexpr (std::is_floating_point_v<T>)
-                return std::sqrt(x);
-            else
-                return static_cast<T>(std::sqrt(static_cast<double>(x)));
+            return std::sqrt(x);
         }
     };
 
     // --- Trigonometric and hyperbolic ---
 
-    /** @brief Functor for sine; evaluates via `double` and casts back for
-     *         non-floating types. */
+    /** @brief Functor for sine (floating-point only). */
     struct Sin
     {
         template <typename T> LIGHTER_HOST_DEVICE T operator()(const T x) const
         {
-            if constexpr (std::is_floating_point_v<T>)
-                return std::sin(x);
-            else
-                return static_cast<T>(std::sin(static_cast<double>(x)));
+            return std::sin(x);
         }
     };
 
-    /** @brief Functor for cosine; evaluates via `double` and casts back for
-     *         non-floating types. */
+    /** @brief Functor for cosine (floating-point only). */
     struct Cos
     {
         template <typename T> LIGHTER_HOST_DEVICE T operator()(const T x) const
         {
-            if constexpr (std::is_floating_point_v<T>)
-                return std::cos(x);
-            else
-                return static_cast<T>(std::cos(static_cast<double>(x)));
+            return std::cos(x);
         }
     };
 
-    /** @brief Functor for hyperbolic tangent; evaluates via `double` and casts
-     *         back for non-floating types. */
+    /** @brief Functor for hyperbolic tangent (floating-point only). */
     struct Tanh
     {
         template <typename T> LIGHTER_HOST_DEVICE T operator()(const T x) const
         {
-            if constexpr (std::is_floating_point_v<T>)
-                return std::tanh(x);
-            else
-                return static_cast<T>(std::tanh(static_cast<double>(x)));
+            return std::tanh(x);
         }
     };
 } // namespace lighter::ops::detail
